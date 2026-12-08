@@ -60,7 +60,42 @@ export interface SideInfo {
    * conversation databases (token-stats::REQ-004), the one side that checks a format; absent when none
    */
   unreadable?: number
+  /**
+   * The plan the side's agent is signed in to and the limit windows it last recorded on this machine (plan-usage,
+   * ADR-0059); absent when the agent records none. A display copy saved before the field existed restores without it.
+   */
+  planUsage?: PlanUsage
 }
+
+/**
+ * A side's plan usage, as the agent last recorded it (plan-usage, "The snapshot's plan usage"). Only these fields cross
+ * into the snapshot: the names and every sentence are made in the interface.
+ */
+export interface PlanUsage {
+  /** The plan's display name, as the agent gives it */
+  plan?: string
+  /** When the agent recorded the reading, epoch ms; present exactly when there are windows */
+  recordedAt?: number
+  /** The limit windows, in the order the agent gives them */
+  windows: PlanWindow[]
+}
+
+/** One limit window. Its kind decides how the interface names it (plan-usage::REQ-004). */
+export type PlanWindow = PlanWindowNaming & {
+  /** The share used as the agent gives it, which the interface clamps to 0–100 (plan-usage::REQ-003/AC-02) */
+  usedPercent: number
+  /** When the window resets, epoch ms; absent when the agent gives no reset time */
+  resetsAt?: number
+}
+export type PlanWindowNaming =
+  /** Claude Code's five-hour window and its weekly window over all models */
+  | { kind: 'session' | 'weekly_all' }
+  /** A weekly window for one model (`weekly_scoped`), or a kind this build has no name for (`other`): named by the
+   * agent's model, surface or group name, as given */
+  | { kind: 'weekly_scoped' | 'other'; name: string }
+  /** A window given by its length (Codex) */
+  | { kind: 'minutes'; minutes: number }
+export type PlanWindowKind = PlanWindowNaming['kind']
 
 /** Project: a working directory recorded in either agent side's registry (union of both sides, one directory to one project) */
 export interface ProjectEntry {

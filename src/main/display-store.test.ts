@@ -733,6 +733,33 @@ it('restores a saved snapshot carrying the count of unreadable Antigravity conve
   expect(new DisplayStore(root).get().snapshot).toBeNull()
 })
 
+// Plan usage is part of the saved snapshot, so the orbs are back before the first scan (plan-usage::REQ-010/AC-01); a
+// copy saved before the record existed restores whole, with none on any side (postmortem
+// 2026-10-21-a-new-field-would-have-dropped-every-saved-page)
+it('plan-usage::REQ-010/AC-01: restores the plan usage of every window kind, and a copy saved before it existed whole with none', () => {
+  const root = dir()
+  const snap = emptySnapshot(700)
+  snap.sides.claude = { detected: true, planUsage: { plan: 'Max (20x)', recordedAt: 650, windows: [
+    { kind: 'session', usedPercent: 12.5, resetsAt: 900 },
+    { kind: 'weekly_all', usedPercent: 40 },
+    { kind: 'weekly_scoped', name: 'Fable', usedPercent: 101, resetsAt: 1000 },
+    { kind: 'other', name: 'Design', usedPercent: -3 }
+  ] } }
+  snap.sides.codex = { detected: true, planUsage: { plan: 'Plus', recordedAt: 600, windows: [{ kind: 'minutes', minutes: 10080, usedPercent: 7 }] } }
+  snap.sides.grok = { detected: true, planUsage: { plan: 'Team', windows: [] } }
+  const expected = JSON.parse(JSON.stringify(snap.sides)) as unknown
+  writeFileSync(join(root, 'display-cache.json'), JSON.stringify({ version: 1, data: { ...emptyDisplayData(), snapshot: snap } }))
+  expect(new DisplayStore(root).get().snapshot?.sides).toEqual(expected)
+
+  const before = dir()
+  const old = emptySnapshot(700)
+  old.sides.claude = { detected: true }
+  writeFileSync(join(before, 'display-cache.json'), JSON.stringify({ version: 1, data: { ...emptyDisplayData(), snapshot: old } }))
+  expect(new DisplayStore(before).get().snapshot?.sides).toEqual({
+    claude: { detected: true }, codex: { detected: false }, grok: { detected: false }, antigravity: { detected: false }
+  })
+})
+
 // agents-overview::REQ-005: a display copy a newer build saved, whose side this build does not know. It is made from
 // payloads of every saved kind built as this build's types require, with one known side then renamed in every key
 // and value to a name outside the set — what a build that knows that side writes, seen from one that does not. The
@@ -787,7 +814,8 @@ function sessionReads(file: string, side: AgentSide): SavedRead[] {
 }
 function snapshotNaming(projectSides: AgentSide[]): Snapshot {
   const snap = emptySnapshot(900)
-  snap.sides[RENAMED] = { detected: true }
+  // With plan usage, which goes with the side (plan-usage, Failure modes)
+  snap.sides[RENAMED] = { detected: true, planUsage: { plan: 'Heavy', recordedAt: 1, windows: [{ kind: 'session', usedPercent: 5, resetsAt: 2 }] } }
   snap.projects = [{ path: '/w/p', name: 'p', sides: projectSides, stale: false, lastSessionAt: 1, sessionCount: 1 }]
   snap.global.skills = [{ name: 's', description: null, sides: ['claude'], symlink: perSide((s) => s === RENAMED),
     pkg: perSide((s) => (s === RENAMED ? { files: 3, bytes: 4 } : null)), origin: 'disk', pluginName: null, pluginRoot: null,

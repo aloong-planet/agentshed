@@ -66,6 +66,34 @@ function instructionFileFailure(v: unknown, at: string): ValidateResult | null {
   return null
 }
 
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const named = (v: unknown): v is string => typeof v === 'string' && v !== ''
+const PLAN_WINDOW_KINDS = new Set(['session', 'weekly_all', 'weekly_scoped', 'other', 'minutes'])
+
+/** PlanUsage (plan-usage, "The snapshot's plan usage"): checked to its leaves, since every one of them reaches a figure
+ * or a name on the side card; a reading time goes with the windows, present exactly when there are any */
+function planUsageFailure(v: unknown, at: string): ValidateResult | null {
+  if (!isRecord(v)) return failType(at, 'PlanUsage')
+  if (v['plan'] !== undefined && !named(v['plan'])) return failType(`${at}.plan`, 'string(non-empty)|undefined')
+  const windows = v['windows']
+  if (!Array.isArray(windows)) return failType(`${at}.windows`, 'array')
+  const recordedAt = v['recordedAt']
+  if (windows.length > 0 ? !finite(recordedAt) : recordedAt !== undefined)
+    return failType(`${at}.recordedAt`, windows.length > 0 ? 'number' : 'undefined')
+  for (let i = 0; i < windows.length; i++) {
+    const w: unknown = windows[i]
+    const wat = `${at}.windows[${i}]`
+    if (!isRecord(w)) return failType(wat, 'object')
+    const kind = w['kind']
+    if (typeof kind !== 'string' || !PLAN_WINDOW_KINDS.has(kind)) return failEnum(`${wat}.kind`, kind)
+    if ((kind === 'weekly_scoped' || kind === 'other') && !named(w['name'])) return failType(`${wat}.name`, 'string(non-empty)')
+    if (kind === 'minutes' && !(finite(w['minutes']) && w['minutes'] > 0)) return failType(`${wat}.minutes`, 'number(>0)')
+    if (!finite(w['usedPercent'])) return failType(`${wat}.usedPercent`, 'number')
+    if (w['resetsAt'] !== undefined && !finite(w['resetsAt'])) return failType(`${wat}.resetsAt`, 'number|undefined')
+  }
+  return null
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
@@ -85,6 +113,10 @@ export function validateSnapshot(v: unknown): ValidateResult {
     const unreadable = s['unreadable']
     if (unreadable !== undefined && !(typeof unreadable === 'number' && Number.isInteger(unreadable) && unreadable >= 0))
       return failType(`sides.${side}.unreadable`, 'number|undefined')
+    if (s['planUsage'] !== undefined) {
+      const r = planUsageFailure(s['planUsage'], `sides.${side}.planUsage`)
+      if (r) return r
+    }
   }
 
   const projects = v['projects']
