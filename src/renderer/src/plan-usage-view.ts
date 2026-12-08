@@ -75,7 +75,20 @@ export function fullName(lang: Language, w: PlanWindow): string {
   }
 }
 
+/** A window's identity in its list: its kind with its model, surface or group name or its length — not its drawn name,
+ * which changes with the language */
+function identity(w: PlanWindow): string {
+  switch (w.kind) {
+    case 'session': case 'weekly_all': return w.kind
+    case 'weekly_scoped': case 'other': return `${w.kind}:${w.name}`
+    case 'minutes': return `minutes:${w.minutes}`
+  }
+}
+
 export interface OrbView {
+  /** The window's identity, a repeat numbered in order: unique in the list, and the same window keeps it from one reading
+   * to the next, so its orb is kept and its level moves rather than falling again (plan-usage::REQ-008/AC-02) */
+  key: string
   /** The share left, whole percent: 100 for a window not started */
   left: number
   notStarted: boolean
@@ -98,24 +111,30 @@ export function planUsageView(usage: PlanUsage, side: AgentSide, now: number, la
   const sideName = SIDE_FULL_NAME[side]
   // Present whenever there are windows (the snapshot's contract)
   const ago = age(lang, now - (usage.recordedAt ?? now))
+  const repeats = new Map<string, number>()
   const orbs = usage.windows.map((w): OrbView => {
+    const id = identity(w)
+    const n = repeats.get(id) ?? 0
+    repeats.set(id, n + 1)
+    const key = `${id}#${n}`
     const name = windowName(lang, w)
     const full = fullName(lang, w)
     if (w.resetsAt !== undefined && notStarted(w, now)) {
       const at = weekdayDateTime(lang, w.resetsAt)
-      return { left: 100, notStarted: true, name, label: t.notStarted,
+      return { key, left: 100, notStarted: true, name, label: t.notStarted,
         tip: [t.tipResetSince(full, at, sideName), t.tipNextPeriod, t.tipLastRecord(ago)].join('\n') }
     }
     const left = shareLeft(w.usedPercent)
-    // The share used shown beside it is what the orb does not hold, so the two always make 100
-    const lines = [t.tipShare(full, left, 100 - left)]
+    // The share used beside it is the agent's own, rounded up to a whole percent and not held to 0–100: within that
+    // range the two make 100, and a share used past 100 shows as given while the orb stops at 0 (plan-usage::REQ-007/AC-01)
+    const lines = [t.tipShare(full, left, Math.ceil(w.usedPercent))]
     let label: string | undefined
     if (w.resetsAt !== undefined) {
       label = countdown(lang, w.resetsAt - now)
       lines.push(t.tipReset(weekdayDateTime(lang, w.resetsAt), label))
     }
     lines.push(t.tipRecorded(sideName, ago))
-    return { left, notStarted: false, name, ...(label === undefined ? {} : { label }), tip: lines.join('\n') }
+    return { key, left, notStarted: false, name, ...(label === undefined ? {} : { label }), tip: lines.join('\n') }
   })
   const first = orbs[0]?.label
   const shared = first !== undefined && orbs.every(o => o.label === first)

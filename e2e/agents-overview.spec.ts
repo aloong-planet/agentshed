@@ -946,8 +946,8 @@ const paint = (link: Locator): Promise<{ color: string; line: string; underline:
     }
   })
 
-// agents-overview::REQ-007/AC-01 (keyboard), AC-02, AC-03, AC-04.
-test('the count\'s look in light and dark, its keyboard path, plain text at zero, and a card measuring the same', async () => {
+// agents-overview::REQ-007/AC-01 (keyboard), AC-02, AC-03, AC-04, and B2 over every card.
+test('the count\'s look in light and dark, its keyboard path, plain text at zero, a card measuring the same, and every card\'s three lines', async () => {
   const { home } = mkLinkHome()
   const l = await launchWindow(home, {}, undefined, { colorScheme: null })
   const { win } = l
@@ -1015,6 +1015,12 @@ test('the count\'s look in light and dark, its keyboard path, plain text at zero
     expect(await card(win, 'gk').locator('button').count()).toBe(0)
     expect(await card(win, 'ag').locator('button').count()).toBe(0)
     expect(await hitAt('cl', 0, '3 projects'.length)).toBe('stat-link')
+
+    // Every card has three lines — the chip with "Not detected" after it or nothing, the figure, the project count — and
+    // no label says a side is detected (B2)
+    expect(await win.locator('.pane-head .stats .stat .stat-head').evaluateAll((heads) =>
+      heads.map((h) => [...h.children].map((c) => c.className)))).toEqual(Array(4).fill(['k', 'v', 's']))
+    await expect(win.locator('.pane-head .stats .stat .k')).toHaveText(['CLAUDE CODE', 'CODEX', 'GROK', /^ANTIGRAVITY\s*Not detected$/])
 
     // The card measures the same with a link as with plain text. `.stats` stretches its cards to one height, so
     // comparing them as drawn is always equal: the third lines are measured directly, and the cards with the stretch

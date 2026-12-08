@@ -44,6 +44,31 @@ describe('PlanUsageOrbs', () => {
     expect(read()).toEqual(['Starts with your next use', '100%', 'The last record was 2 h ago'])
   })
 
+  it('plan-usage::REQ-008/AC-02: a later reading that adds a window before the others keeps each drawn window\'s orb', () => {
+    const tree = (usage: PlanUsage): JSX.Element => (
+      <DisplayClock>
+        <LanguageProvider lang="en">
+          <PlanUsageOrbs usage={usage} side="claude" />
+        </LanguageProvider>
+      </DisplayClock>
+    )
+    const weekly = { kind: 'weekly_all', usedPercent: 40 } as const
+    const fable = { kind: 'weekly_scoped', name: 'Fable', usedPercent: 73 } as const
+    const { container: c, rerender } = render(tree({ recordedAt: T0, windows: [weekly, fable] }))
+    for (const w of c.querySelectorAll('.quota-w'))
+      w.querySelector('.orb-liquid')?.setAttribute('data-drawn-for', w.querySelector('.quota-name')?.textContent ?? '')
+    rerender(tree({ recordedAt: T0, windows: [{ kind: 'session', usedPercent: 5 }, weekly, fable] }))
+    expect([...c.querySelectorAll('.quota-w')].map((w) =>
+      [w.querySelector('.quota-name')?.textContent, w.querySelector('.orb-liquid')?.getAttribute('data-drawn-for') ?? null]))
+      .toEqual([['5-hour', null], ['Weekly', 'Weekly'], ['Fable', 'Fable']])
+  })
+
+  it('plan-usage::REQ-006/AC-04: windows none of which has a reset time carry no label and keep no empty line for one', () => {
+    const c = draw({ recordedAt: T0, windows: [{ kind: 'weekly_all', usedPercent: 40 }, { kind: 'session', usedPercent: 5 }] })
+    expect(c.querySelectorAll('.quota-w')).toHaveLength(2)
+    expect(c.querySelectorAll('.quota-reset, .quota-blank')).toHaveLength(0)
+  })
+
   it('plan-usage, Failure modes: a model name holding markup is drawn as its text', () => {
     const name = '<b>Fable</b><a href="https://example.com">x</a><img src=x onerror="alert(1)">'
     const c = draw({ recordedAt: T0, windows: [{ kind: 'weekly_scoped', name, usedPercent: 1 }] })

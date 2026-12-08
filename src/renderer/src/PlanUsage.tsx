@@ -12,15 +12,20 @@ export function PlanUsageOrbs({ usage, side }: { usage: PlanUsage; side: AgentSi
   const lang = useLanguage()
   const view = planUsageView(usage, side, now, lang)
   if (view.orbs.length === 0) return null
+  // A window with no reset time has no label (REQ-006/AC-04); beside windows that carry one it keeps an empty line in its
+  // place, since the row aligns on the labels' line and would otherwise set that window's orb a line lower (REQ-003/AC-01)
+  const labelled = view.shared === undefined && view.orbs.some(o => o.label !== undefined)
   return (
     <div className="quota">
       <div className="quota-rings">
-        {view.orbs.map((o, i) => (
-          // Keyed by place, so a later reading keeps each orb and moves its level rather than drawing it anew
-          <div key={i} className="quota-w" title={o.tip}>
+        {view.orbs.map((o) => (
+          // Keyed by its window, so a later reading keeps each window's orb and moves its level rather than drawing it anew
+          <div key={o.key} className="quota-w" title={o.tip}>
             <Orb left={o.left} notStarted={o.notStarted} />
             <span className="quota-name">{o.name}</span>
-            {view.shared === undefined && o.label !== undefined && <span className="quota-reset">{o.label}</span>}
+            {labelled && (o.label !== undefined
+              ? <span className="quota-reset">{o.label}</span>
+              : <span className="quota-blank" aria-hidden="true">{'\u200b'}</span>)}
           </div>
         ))}
       </div>

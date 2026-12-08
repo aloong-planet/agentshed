@@ -130,11 +130,12 @@ describe('the tooltip of an orb (plan-usage::REQ-007, REQ-005/AC-02)', () => {
       '每周限额(全部模型)剩余 60%(已用 40%)\n12月15日星期二 2:00 重置(还有 6天3小时)\nClaude Code 3 分钟前记下这个数')
   })
 
-  it('shows the share used as what the orb does not hold, so the two make 100', () => {
+  it('shows the agent\'s share used rounded up to a whole percent, past 100 as given', () => {
     const tip = (usedPercent: number): string =>
       planUsageView(usage({ kind: 'session', usedPercent }), 'codex', NOW, 'en').orbs[0].tip.split('\n')[0]
-    expect([tip(12.5), tip(101), tip(-3)]).toEqual([
-      '5-hour limit: 87% left (13% used)', '5-hour limit: 0% left (100% used)', '5-hour limit: 100% left (0% used)'])
+    expect([tip(12.5), tip(0.4), tip(40), tip(101), tip(-3)]).toEqual([
+      '5-hour limit: 87% left (13% used)', '5-hour limit: 99% left (1% used)', '5-hour limit: 60% left (40% used)',
+      '5-hour limit: 0% left (101% used)', '5-hour limit: 100% left (-3% used)'])
   })
 
   it('leaves out the reset line for a window with no reset time (plan-usage::REQ-007/AC-03)', () => {
@@ -150,6 +151,25 @@ describe('the tooltip of an orb (plan-usage::REQ-007, REQ-005/AC-02)', () => {
       'The next period starts with your next use\nThe last record was 6 days ago')
     expect(planUsageView(usage(w, NOW), 'claude', later, 'zh').orbs[0].tip).toBe(
       '每周限额(全部模型)已于 12月15日星期二 2:00 重置,之后 Claude Code 没有记下用量:剩余 100%\n新一轮从下次使用时开始计时\n上一条记录是6 天前')
+  })
+})
+
+describe('an orb\'s key (plan-usage::REQ-008/AC-02)', () => {
+  const keys = (windows: PlanWindow[], lang: 'en' | 'zh' = 'en'): string[] =>
+    planUsageView({ recordedAt: NOW, windows }, 'claude', NOW, lang).orbs.map(o => o.key)
+
+  it('differs for every window, a repeat included, and stays with its window across readings and languages', () => {
+    const list: PlanWindow[] = [
+      { kind: 'weekly_all', usedPercent: 1 }, { kind: 'weekly_scoped', name: 'Fable', usedPercent: 1 },
+      { kind: 'weekly_scoped', name: 'Opus', usedPercent: 1 }, { kind: 'other', name: 'Fable', usedPercent: 1 },
+      { kind: 'minutes', minutes: 300, usedPercent: 1 }, { kind: 'minutes', minutes: 10080, usedPercent: 1 },
+      { kind: 'weekly_scoped', name: 'Fable', usedPercent: 9 }
+    ]
+    const before = keys(list)
+    expect(new Set(before).size).toBe(list.length)
+    expect(keys([{ kind: 'session', usedPercent: 1 }, ...list]).slice(1)).toEqual(before)
+    expect(keys(list.map(w => ({ ...w, usedPercent: 50, resetsAt: TUE_2AM })))).toEqual(before)
+    expect(keys(list, 'zh')).toEqual(before)
   })
 })
 

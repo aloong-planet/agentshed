@@ -110,9 +110,8 @@ Promise<{ app: ElectronApplication; win: Page; errors: string[]; userData: strin
 }
 
 // plan-usage::REQ-001/AC-01, AC-03, REQ-002/AC-01, REQ-003/AC-01, AC-02 (liquid present), AC-04, REQ-004/AC-01 (wiring),
-// REQ-006/AC-02 (per-orb labels), AC-03, AC-04, REQ-007/AC-01 (wiring), REQ-008/AC-01, AC-02 (the page opening), and
-// agents-overview B2 over every card.
-test('the Claude Code card reads its plan and one orb per limit, in order, beside three lines the other cards share', async () => {
+// REQ-006/AC-02 (per-orb labels), AC-03, AC-04, REQ-007/AC-01 (wiring), REQ-008/AC-01, AC-02 (the page opening).
+test('the Claude Code card reads its plan and one orb per limit, in order, level in a row beside its three lines', async () => {
   const now = Date.now()
   const plan = 'Max <b>(20x)</b> & Team Enterprise Plus'
   const { home } = mkPlanHome({ plan, limits: [
@@ -126,12 +125,9 @@ test('the Claude Code card reads its plan and one orb per limit, in order, besid
     const cl = claude(win)
     await expect(cl.locator('.orb-pct')).toHaveText(['60%', '27%', '0%'])
 
-    // Three lines on every card: the chip and what follows it, the figure, the project count (agents-overview B2)
-    const lines = await win.locator('.pane-head .stats .stat .stat-head').evaluateAll((heads) =>
-      heads.map((h) => [...h.children].map((c) => c.className)))
-    expect(lines).toEqual(Array(4).fill(['k', 'v', 's']))
-    await expect(win.locator('.pane-head .stats .stat .k')).toHaveText([`CLAUDE CODE${plan}`, 'CODEX', 'GROK', 'ANTIGRAVITY'])
-    await expect(win.locator('.pane-head .stats .stat .s')).toHaveText(['2 projects', '1 project', '1 project', '1 project'])
+    // The card keeps its three lines with the plan name on the first, after the chip (REQ-002/AC-01, REQ-003/AC-01)
+    expect(await cl.locator('.stat-head').evaluate((head) => [...head.children].map((n) => n.className))).toEqual(['k', 'v', 's'])
+    await expect(cl.locator('.k')).toHaveText(`CLAUDE CODE${plan}`)
 
     // The plan name: after the chip, as its text, cut with an ellipsis at 96 px, whole in its tooltip, in the row's
     // secondary colour (REQ-002/AC-01; plan-usage, Failure modes: markup drawn as text)
@@ -144,17 +140,19 @@ test('the Claude Code card reads its plan and one orb per limit, in order, besid
       color: getComputedStyle(el).color, row: getComputedStyle(el.parentElement as Element).color
     }))).toEqual({ width: 96, cut: true, overflow: 'ellipsis', color: 'rgb(120, 119, 116)', row: 'rgb(120, 119, 116)' })
 
-    // One orb per limit, 28 px across, in the order recorded, right of the three lines, each named under it
-    // (REQ-003/AC-01, AC-04, REQ-004/AC-01)
+    // One orb per limit, 28 px across, in the order recorded, right of the three lines and level in a row — the window
+    // with no reset time too, though only the others carry a label — each named under it (REQ-003/AC-01, AC-04,
+    // REQ-004/AC-01, REQ-006/AC-04)
     await expect(cl.locator('.quota-name')).toHaveText(['Weekly', 'Fable', '5-hour'])
     const geometry = await cl.evaluate((el) => {
       const head = el.querySelector('.stat-head')?.getBoundingClientRect()
       return { headRight: head?.right ?? NaN, orbs: [...el.querySelectorAll('.orb')].map((o) => {
         const r = o.getBoundingClientRect()
-        return [r.width, r.height, r.left]
+        return [r.width, r.height, r.left, r.top]
       }) }
     })
     expect(geometry.orbs.map(([w, h]) => [w, h])).toEqual([[28, 28], [28, 28], [28, 28]])
+    expect(geometry.orbs.map(([, , , y]) => y)).toEqual(Array(3).fill(geometry.orbs[0][3]))
     const lefts = geometry.orbs.map(([, , x]) => x)
     expect(lefts[0]).toBeGreaterThanOrEqual(geometry.headRight)
     expect([...lefts].sort((p, q) => p - q)).toEqual(lefts)
@@ -256,16 +254,19 @@ test('a rescan\'s reading replaces the one shown: orbs fall on the first, a late
   }
 })
 
-// plan-usage::REQ-002/AC-02 (the windows alone), REQ-003/AC-02 (the side colour), AC-03 (the text colour over the liquid
-// and above it), in light and in dark.
-test('the liquid is the Claude Code colour and the share left the text colour, in light and in dark', async () => {
+// plan-usage::REQ-002/AC-02 (the windows alone), REQ-003/AC-02 (the side colour; a used-up window in no other colour),
+// AC-03 (the text colour over the liquid and above it), in light and in dark.
+test('the liquid is the Claude Code colour and the share left the text colour, a used-up orb\'s too, in light and in dark', async () => {
   const reset = Date.now() + 6 * DAY + 3 * HOUR + 30 * MIN
-  const { home } = mkPlanHome({ limits: [{ kind: 'weekly_all', percent: 40, resets: reset }, { kind: 'weekly_scoped', percent: 88, resets: reset, model: 'Fable' }] })
+  const { home } = mkPlanHome({ limits: [
+    { kind: 'weekly_all', percent: 40, resets: reset }, { kind: 'weekly_scoped', percent: 88, resets: reset, model: 'Fable' },
+    { kind: 'session', percent: 100, resets: reset }
+  ] })
   const l = await start(home, {}, { colorScheme: null })
   const { win } = l
   try {
     const cl = claude(win)
-    await expect(cl.locator('.orb-pct')).toHaveText(['60%', '12%'])
+    await expect(cl.locator('.orb-pct')).toHaveText(['60%', '12%', '0%'])
     await expect(cl.locator('.stat-plan')).toHaveCount(0)
     await expect(cl.locator('.k')).toHaveText('CLAUDE CODE')
     const want = {
@@ -278,9 +279,12 @@ test('the liquid is the Claude Code colour and the share left the text colour, i
       const read = await cl.evaluate((el) => ({
         liquid: [...el.querySelectorAll('.orb-front')].map((n) => getComputedStyle(n).fill),
         text: [...el.querySelectorAll('.orb-pct')].map((n) => getComputedStyle(n).fill),
+        shell: [...el.querySelectorAll('.orb-shell')].map((n) => getComputedStyle(n).stroke),
         page: getComputedStyle(document.body).color
       }))
-      expect(read, mode).toEqual({ liquid: [want[mode].liquid, want[mode].liquid], text: [want[mode].text, want[mode].text], page: want[mode].text })
+      expect(read, mode).toEqual({
+        liquid: Array(3).fill(want[mode].liquid), text: Array(3).fill(want[mode].text), shell: Array(3).fill(read.shell[0]), page: want[mode].text
+      })
       expect(Math.abs((await baseline(cl.locator('.quota > .quota-reset'))) - (await baseline(cl.locator('.s')))), mode).toBeLessThan(0.5)
     }
     expect(l.errors).toEqual([])
