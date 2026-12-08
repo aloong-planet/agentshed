@@ -494,6 +494,11 @@ body {
 /* A text-line placeholder's wrapper: holds a zero-width space beside the block so the row gets the
    current font's own line box (platform-correct by construction — a pixel height measured on one OS
    shifts the fill on another); nowrap so the strut cannot break onto its own line */
+/* An orb's placeholder is the orb's own round box (plan-usage::REQ-010/AC-02) */
+.orb > .sk-ph {
+  display: block;
+  border-radius: 50%;
+}
 .sk-line {
   white-space: nowrap;
 }

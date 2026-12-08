@@ -54,13 +54,15 @@ const BARS = [
   40, 52, 64, 46, 34, 26
 ]
 
-/** The widths of a side card's figure and third line, total over AgentSide: a list by position leaves
- * a side past its end with no placeholder, and a width of undefined draws nothing without an error */
-const SIDE_WIDTHS: Record<AgentSide, { figure: number; line: number }> = {
-  claude: { figure: 58, line: 150 },
-  codex: { figure: 46, line: 140 },
-  grok: { figure: 50, line: 120 },
-  antigravity: { figure: 52, line: 132 }
+/** The widths of a side card's figure and third line (its project count), and the orbs of the sides that record
+ * plan usage — a nominal count, so the fill keeps the card's height (plan-usage::REQ-010/AC-02). Total over AgentSide:
+ * a list by position leaves a side past its end with no placeholder, and a width of undefined draws nothing without an
+ * error */
+const SIDE_WIDTHS: Record<AgentSide, { figure: number; line: number; orbs: number }> = {
+  claude: { figure: 58, line: 40, orbs: 2 },
+  codex: { figure: 46, line: 40, orbs: 1 },
+  grok: { figure: 50, line: 36, orbs: 0 },
+  antigravity: { figure: 52, line: 40, orbs: 0 }
 }
 
 /** The side cards' static identity, derived from the side Record (complete by construction; the
@@ -170,17 +172,40 @@ export function AgentsSkeleton(): JSX.Element {
         <div className="stats">
           {SIDES.map((s) => (
             <div key={s.cls} className="stat">
-              {/* SkLine, not Sk: the loaded row carries detection copy at the row's own font size,
-                  and the badge's smaller type alone gives the row a shorter line box off-platform */}
-              <div className="k">
-                <span className={`badge ${s.cls}`}>{s.label}</span>
-                <SkLine w={38} h={8} />
-              </div>
-              <div className="v">
-                <SkLine w={s.figure} h={13} />
-              </div>
-              <div className="s">
-                <SkLine w={s.line} h={8} />
+              <div className="stat-top">
+                <div className="stat-head">
+                  {/* SkLine, not Sk: the loaded row carries the plan name or "not detected" at the row's own font
+                      size, and the badge's smaller type alone gives the row a shorter line box off-platform */}
+                  <div className="k">
+                    <span className={`badge ${s.cls}`}>{s.label}</span>
+                    <SkLine w={38} h={8} />
+                  </div>
+                  <div className="v">
+                    <SkLine w={s.figure} h={13} />
+                  </div>
+                  <div className="s">
+                    <SkLine w={s.line} h={8} />
+                  </div>
+                </div>
+                {s.orbs > 0 && (
+                  <div className="quota">
+                    <div className="quota-rings">
+                      {Array.from({ length: s.orbs }, (_, i) => (
+                        <div key={i} className="quota-w">
+                          <span className="orb">
+                            <Sk w={28} h={28} />
+                          </span>
+                          <span className="quota-name">
+                            <SkLine w={22} h={7} />
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <span className="quota-reset">
+                      <SkLine w={56} h={7} />
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           ))}
