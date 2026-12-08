@@ -19,11 +19,12 @@ reset under it. The figures are what the agent itself last recorded; Agentshed f
 
 - plan-usage::REQ-001/AC-01: Claude Code. The plan name is `oauthAccount.planDisplayName` in `~/.claude.json`. The
   windows are the entries of `cachedUsageUtilization.utilization.limits` in the same file, each with `kind`, `group`,
-  `percent` (share used, 0–100), `resets_at` (an ISO 8601 time, or null) and an optional `scope.model.display_name`
-  or `scope.surface.display_name`; the reading's time is `cachedUsageUtilization.fetchedAtMs`. A cache with no
-  `limits` list but with `five_hour` or `seven_day` objects (`utilization`, `resets_at`) gives those, as kind
-  `session` and `weekly_all`. The windows show only when `cachedUsageUtilization.accountUuid` equals
-  `oauthAccount.accountUuid`.
+  `percent` (share used, 0–100), `resets_at` (an ISO 8601 time with its zone — `Z`, or `+00:00` after microseconds —
+  or null) and a `scope` that is null or holds `model.display_name` or `surface.display_name`; the reading's time is
+  `cachedUsageUtilization.fetchedAtMs`. A cache whose `limits` is absent or null but with `five_hour` or `seven_day`
+  objects (`utilization`, `resets_at`) gives those, as kind `session` and `weekly_all`, and no window for one that is
+  null. The windows show only when `cachedUsageUtilization.accountUuid` and `oauthAccount.accountUuid` are both
+  present and equal.
 - plan-usage::REQ-001/AC-03: Grok and Antigravity show no plan usage, and nothing stands in its place.
 
 ### plan-usage::REQ-002 The plan name in the badge row
@@ -77,9 +78,10 @@ Applies to: a window whose reset time is at or before the present.
 ### plan-usage::REQ-007 The tooltip of an orb
 
 - plan-usage::REQ-007/AC-01: An orb's tooltip gives, one per line: the window's full name with the share left and the
-  share used ("Weekly limit (all models): 60% left (40% used)"); its reset as weekday, date and time with the countdown
-  ("Resets Tuesday, Dec 15, 2:00 AM (in 6d 3h)"); and which agent recorded the reading and how long ago ("Claude Code
-  recorded this 3 min ago").
+  share used ("Weekly limit (all models): 60% left (40% used)") — the agent's share used rounded up to a whole percent,
+  below 0 taken as 0 as in plan-usage::REQ-003/AC-02, and above 100 not held at 100 ("0% left (101% used)"); its reset
+  as weekday, date and time with the countdown ("Resets Tuesday, Dec 15, 2:00 AM (in 6d 3h)"); and which agent
+  recorded the reading and how long ago ("Claude Code recorded this 3 min ago").
 - plan-usage::REQ-007/AC-02: The full names are "5-hour limit", "Weekly limit (all models)" and "<model> weekly limit";
   a window named by its group or surface (plan-usage::REQ-004/AC-01) keeps that name. Ages read "just now" under a
   minute, else in whole minutes, hours or days ("3 min ago", "2 h ago", "1 day ago").
@@ -91,7 +93,9 @@ Applies to: a window whose reset time is at or before the present.
   the bottom to it; an empty orb has none.
 - plan-usage::REQ-008/AC-02: The first time an orb is drawn on the page — the page opening, or the side's first
   reading arriving — its level falls from full to the share left. A later reading moves the level to the new share
-  without starting from full. A window not started is drawn full, with no fall.
+  without starting from full. A window not started is drawn full, with no fall. A window is the same from one reading
+  to the next when its kind and its model, surface or group name or its length are the same, wherever it stands in the
+  list; one the earlier reading did not have is drawn for the first time.
 - plan-usage::REQ-008/AC-03: Under the system's reduce-motion setting the orb does not move: no rise and fall, no
   bubbles, no fall from full.
 
@@ -123,8 +127,14 @@ only the agents' files (ADR-0059).
   plan usage.
 - The cache belongs to another account than the one signed in (a switch of account since the last usage query): the
   plan name shows, and no windows, until Claude Code records a reading for the account signed in.
-- The cache is no object, or its `limits` is no list: no windows, a line in the app's log, and the other sides
-  unaffected. A `limits` entry without a numeric `percent` is left out and logged; the other entries show.
+- The cache is no object, has no numeric `fetchedAtMs`, has a `utilization` that is no object, or has a `limits` that
+  is neither a list nor null: no windows, a line in the app's log, and the other sides unaffected.
+- A `limits` entry with no numeric `percent`, with a `kind` that is no string, of kind `weekly_scoped` with no model
+  name, of another kind with no model, surface or group name, or with a `resets_at` of another form than
+  plan-usage::REQ-001/AC-01 gives (a time without its zone included): the entry is left out and logged; the other
+  entries show.
+- A `five_hour` or `seven_day` value that is neither null nor an object with a numeric `utilization` and a `resets_at`
+  of that form: that window is left out and logged.
 - `~/.claude.json` also holds the account's e-mail and organisation: nothing but the keys plan-usage::REQ-001/AC-01
   names reaches the snapshot, and a log line names the problem, not the file's content.
 - A reading older than its windows' resets, restored after the app was closed for a week: every window shows not
@@ -140,7 +150,7 @@ only the agents' files (ADR-0059).
   | Field | Type | Meaning |
   |---|---|---|
   | `plan` | string, optional | The plan's display name |
-  | `recordedAt` | epoch milliseconds | When the agent recorded the reading |
+  | `recordedAt` | epoch milliseconds, optional | When the agent recorded the reading; present exactly when `windows` is not empty; a saved display copy breaking this is not restored |
   | `windows` | list | The windows, in order |
   | `windows[].kind` | `session` / `weekly_all` / `weekly_scoped` / `other` / `minutes` | How the window is named |
   | `windows[].name` | string, optional | The agent's model, surface or group name, for `weekly_scoped` and `other` |
