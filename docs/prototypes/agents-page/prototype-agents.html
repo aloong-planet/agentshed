@@ -44,14 +44,15 @@
   /* A side card's third line when that side has conversations it could not read: the count in the warning
      colour, in place of the summary */
   .stat .s.side-warn{color:var(--warn-fg)}
-  /* Plan usage. The badge row carries the plan name, cut with an ellipsis past its cap and whole on hover, and for a
-     reading an hour old or more, how old it is. A side with a reading puts a ring per usage window in the space right
-     of the badge and figure lines — the used percentage inside; under it the window's name and the time to its
-     reset — so the counts line keeps the card's full width. */
+  /* Plan usage. The badge row carries the plan name, cut with an ellipsis past its cap and whole on hover. A side with
+     a reading puts a ring per usage window in the space right of the badge and figure lines — the used percentage
+     inside, the window's name under it — so the counts line keeps the card's full width. Under the rings, one line
+     says when they reset when they all reset at the same time; otherwise each ring carries its own reset. */
   .stat-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
   .stat-head{min-width:0}
   .stat-plan{min-width:0;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .quota{display:flex;gap:8px;flex:none}
+  .quota{display:flex;flex-direction:column;align-items:center;flex:none}
+  .quota-rings{display:flex;gap:8px}
   .quota-w{display:flex;flex-direction:column;align-items:center;min-width:28px}
   .quota-ring{position:relative;width:28px;height:28px}
   .quota-ring svg{display:block;transform:rotate(-90deg)}
@@ -64,7 +65,6 @@
     font-variant-numeric:tabular-nums}
   .quota-name{font-size:9.5px;line-height:12px;margin-top:1px;white-space:nowrap}
   .quota-reset{font-size:9.5px;line-height:12px;color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
-  .stat-age{white-space:nowrap}
   /* A window whose reset has passed since the reading shows no percentage */
   .quota-w.past .quota-pct{color:var(--text-2);font-weight:400}
   .tabs{display:flex;gap:2px}
@@ -408,12 +408,12 @@ const T = {
     // Time to a reset, in its two largest units
     dur:{ d:(d,h)=>`${d}天${h?h+'小时':''}`, h:(h,m)=>`${h}小时${m?m+'分':''}`, m:(m)=>`${m}分钟` },
     resetAt:(d)=>`${d.getMonth()+1}月${d.getDate()}日 ${['周日','周一','周二','周三','周四','周五','周六'][d.getDay()]} ${hm(d)}`,
-    quotaRead:(a)=>`${a}读取`,
+    quotaResetsIn:(d)=>`${d}后重置`,
     quotaName:{ '5h':'5 小时', weekly:'每周' },
     quotaTipName:{ '5h':'5 小时限额', weekly:'每周限额(全部模型)', model:(m)=>`${m} 每周限额` },
     quotaPast:'已重置',
-    quotaTip:(n,p,abs,rel,age)=>`${n}已用 ${p}%\n${abs} 重置(还有 ${rel})\n${age}读取`,
-    quotaTipPast:(n,abs,age)=>`${n}已于 ${abs} 重置,之后还没有读到新数\n上次读取:${age}`,
+    quotaTip:(n,p,abs,rel,side,age)=>`${n}已用 ${p}%\n${abs} 重置(还有 ${rel})\n${side} ${age}记下这个数`,
+    quotaTipPast:(n,abs,side,age)=>`${n}已于 ${abs} 重置\n${side} 之后还没有记下新数,上次是${age}`,
     sideProjects:(p)=>`${p} 项目`,
     sideRest:(s,a)=>`${s} 全局 skills · ${a} ${plural(a,'subagent','subagents')}`,
     byModel:'按模型拆分(跨项目;条形同用 provider 色)', byModelIn:(title,win)=>`${title} · ${win}`,
@@ -455,12 +455,12 @@ const T = {
     readAgo:{ now:'just now', m:(n)=>`${n} min ago`, h:(n)=>`${n} h ago`, d:(n)=>`${n} ${plural(n,'day','days')} ago` },
     dur:{ d:(d,h)=>`${d}d${h?' '+h+'h':''}`, h:(h,m)=>`${h}h${m?' '+m+'m':''}`, m:(m)=>`${m}m` },
     resetAt:(d)=>`${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()]}, ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getDate()}, ${(d.getHours()+11)%12+1}:${String(d.getMinutes()).padStart(2,'0')} ${d.getHours()<12?'AM':'PM'}`,
-    quotaRead:(a)=>`read ${a}`,
+    quotaResetsIn:(d)=>`Resets in ${d}`,
     quotaName:{ '5h':'5-hour', weekly:'Weekly' },
     quotaTipName:{ '5h':'5-hour limit', weekly:'Weekly limit (all models)', model:(m)=>`${m} weekly limit` },
     quotaPast:'Reset',
-    quotaTip:(n,p,abs,rel,age)=>`${n}: ${p}% used\nResets ${abs} (in ${rel})\nRead ${age}`,
-    quotaTipPast:(n,abs,age)=>`${n} reset ${abs}; nothing has been read since\nLast read ${age}`,
+    quotaTip:(n,p,abs,rel,side,age)=>`${n}: ${p}% used\nResets ${abs} (in ${rel})\n${side} recorded this ${age}`,
+    quotaTipPast:(n,abs,side,age)=>`${n} reset ${abs}\n${side} has recorded nothing since; the last was ${age}`,
     sideProjects:(p)=>`${p} ${plural(p,'project','projects')}`,
     sideRest:(s,a)=>`${s} global ${plural(s,'skill','skills')} · ${a} ${plural(a,'subagent','subagents')}`,
     byModel:'By model (across projects; bars use the provider colours)', byModelIn:(title,win)=>`${title} · ${win}`,
@@ -630,24 +630,23 @@ function renderTotals(){
   };
   const third = (s) => s.id === 'ag' && UNREAD > 0 ? `<div class="s side-warn" title="${tr().unreadableTip}">${tr().unreadableConvs(UNREAD)}</div>`
     : `<div class="s">${projectCount(s)} · ${tr().sideRest(s.n[1],s.n[2])}</div>`;
-  // The badge row: a side not detected says so; a detected side with a plan names it and, for a reading an hour old
-  // or more (the age at which Claude Code stops trusting its own cache), says how old the reading is
+  // The badge row: a side not detected says so; a detected side with a plan names it
   const badgeRest = (s, q) => !s.on ? tr().undetected
-    : !q ? '' : `<span class="stat-plan" title="${q.plan}">${q.plan}</span>`
-      + (q.ago !== null && q.ago >= 60 ? `<span class="stat-age">· ${tr().quotaRead(agoText(q.ago))}</span>` : '');
+    : !q ? '' : `<span class="stat-plan" title="${q.plan}">${q.plan}</span>`;
   document.getElementById('sideCards').innerHTML = SIDES.map((s,i)=>{
     const q = s.on ? PLAN_USAGE_STATES[PLAN_USAGE][s.id] : undefined;
     const read = q && q.wins.length;
     return `<div class="stat side-${SIDE_PROVIDER[s.id]}"><div class="stat-top"><div class="stat-head">
         <div class="k"><span class="b ${s.cls}">${s.name}</span>${badgeRest(s, q)}</div>
         <div class="v">${fmt(sideOf(RANGE,i))}</div></div>
-        ${read ? `<div class="quota">${q.wins.map(w=>quotaWindow(w, q.ago)).join('')}</div>` : ''}</div>
+        ${read ? quotaBlock(q, QUOTA_SIDE_NAME[s.id]) : ''}</div>
       ${third(s)}</div>`;
   }).join('');
 }
 
 // Each side's colour is its provider's colour
 const SIDE_PROVIDER = { cl:'anthropic', cx:'openai', gk:'xai', ag:'google' };
+const QUOTA_SIDE_NAME = { cl:'Claude Code', cx:'Codex' };
 /** How long ago a reading was recorded, and how long until a window resets (minutes from the demo clock) */
 const agoText = (m) => m < 1 ? tr().readAgo.now : m < 60 ? tr().readAgo.m(m) : m < 1440 ? tr().readAgo.h(Math.floor(m/60)) : tr().readAgo.d(Math.floor(m/1440));
 /** The time to a reset in its two largest units: 6d 3h, 2h 18m, 52m */
@@ -656,20 +655,30 @@ const durText = (m) => { m = Math.max(1, Math.floor(m));
 const atClock = (m) => tr().resetAt(new Date(DEMO_NOW.getTime() + m*60000));
 const winName = (w) => w.k === 'model' ? w.model : tr().quotaName[w.k];
 const QUOTA_R = 12.5, QUOTA_C = 2*Math.PI*QUOTA_R;
-/** One usage window: the ring in the side's colour with the used percentage inside; under it the window's name and
-    the time to its reset; the full reading, the reset's day and time included, on hover. A window whose reset has
-    passed since the reading shows an empty ring, no percentage, and that it has reset. */
-function quotaWindow(w, ago){
+/** A window's reset as its own label: the countdown, or that it has reset since the reading */
+const resetLabel = (w) => w.reset <= 0 ? tr().quotaPast : durText(w.reset);
+/** The rings, and when they reset: one line under them when every window shows the same label — windows a few
+    microseconds apart, as Claude Code's weekly ones are, count as one time — otherwise a label under each ring */
+function quotaBlock(q, side){
+  const labels = q.wins.map(resetLabel), shared = labels.every((l) => l === labels[0]);
+  const line = !shared ? '' : q.wins[0].reset <= 0 ? tr().quotaPast : tr().quotaResetsIn(labels[0]);
+  return `<div class="quota"><div class="quota-rings">${q.wins.map((w)=>quotaWindow(w, q.ago, side, !shared)).join('')}</div>${
+    shared ? `<span class="quota-reset">${line}</span>` : ''}</div>`;
+}
+/** One usage window: the ring in the side's colour with the used percentage inside, the window's name under it, and
+    its own reset when the windows do not share one; the full reading, the reset's day and time and when the agent
+    recorded it included, on hover. A window whose reset has passed since the reading shows an empty ring and no
+    percentage. */
+function quotaWindow(w, ago, side, ownReset){
   const past = w.reset <= 0, p = past ? 0 : Math.min(100, w.pct);
   const tipName = w.k === 'model' ? tr().quotaTipName.model(w.model) : tr().quotaTipName[w.k];
-  const tip = past ? tr().quotaTipPast(tipName, atClock(w.reset), agoText(ago))
-    : tr().quotaTip(tipName, w.pct, atClock(w.reset), durText(w.reset), agoText(ago));
+  const tip = past ? tr().quotaTipPast(tipName, atClock(w.reset), side, agoText(ago))
+    : tr().quotaTip(tipName, w.pct, atClock(w.reset), durText(w.reset), side, agoText(ago));
   const arc = p > 0 ? `<circle class="quota-arc" cx="14" cy="14" r="${QUOTA_R}" stroke-dasharray="${(p/100*QUOTA_C).toFixed(2)} ${QUOTA_C.toFixed(2)}"/>` : '';
   return `<div class="quota-w${past?' past':''}" title="${tip}">
       <span class="quota-ring"><svg width="28" height="28" viewBox="0 0 28 28"><circle class="quota-trk" cx="14" cy="14" r="${QUOTA_R}"/>${arc}</svg>
         <span class="quota-pct">${past?'—':w.pct+'%'}</span></span>
-      <span class="quota-name">${winName(w)}</span>
-      <span class="quota-reset">${past?tr().quotaPast:durText(w.reset)}</span></div>`;
+      <span class="quota-name">${winName(w)}</span>${ownReset ? `<span class="quota-reset">${resetLabel(w)}</span>` : ''}</div>`;
 }
 
 function renderModels(){
@@ -957,9 +966,9 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
       `<button type="button" class="tot-c" tabindex="-1"><div class="tot-k">${k}</div><div class="tot-v">${skLine([64,44,52,52][i],18)}</div></button>`).join('');
     // The sides that record plan usage hold its rings — as many as on this machine, a nominal count — so the card
     // row keeps its height on fill
-    const skQuota=(n)=>`<div class="quota">${Array.from({length:n},(_,j)=>`<div class="quota-w">
+    const skQuota=(n)=>`<div class="quota"><div class="quota-rings">${Array.from({length:n},()=>`<div class="quota-w">
          <span class="quota-ring"><span class="sk-ph" style="display:block;width:28px;height:28px;border-radius:50%"></span></span>
-         <span class="quota-name">${skLine(22,7)}</span><span class="quota-reset">${skLine(26+j*4,7)}</span></div>`).join('')}</div>`;
+         <span class="quota-name">${skLine(22,7)}</span></div>`).join('')}</div><span class="quota-reset">${skLine(56,7)}</span></div>`;
     $('skSides').innerHTML=SIDES.map((s,i)=>
       `<div class="stat"><div class="stat-top"><div class="stat-head">
          <div class="k"><span class="b ${s.cls}">${s.name}</span>${skLine(38,8)}</div>

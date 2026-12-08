@@ -16,12 +16,13 @@ instruction files are named by file, not by side. The page answers the form of:
   and a count of zero staying plain text;
 - the Antigravity side card's third line when the scan left conversations unread — 「3 个对话读不出」 in the
   warning colour, with its hover text, the figure above it unchanged;
-- plan usage on the side cards of the sides that record it, Claude Code and Codex: the plan name in the badge row,
-  followed by how long ago the reading was taken when that is an hour or more; a ring per usage window in the space
-  right of the badge and figure lines, drawn in the side's colour, the used percentage inside, and under it the
-  window's name and the time to its reset in its two largest units (「6天3小时」, 「52分钟」), with the full reading on
-  hover — the reset's date, weekday and time included; a window whose reset has passed since the reading as an
-  empty ring with 「已重置」 under it; a plan name with no reading; Grok and Antigravity showing none;
+- plan usage on the side cards of the sides that record it, Claude Code and Codex: the plan name in the badge row; a
+  ring per usage window in the space right of the badge and figure lines, drawn in the side's colour, the used
+  percentage inside and the window's name under it; under the rings one line 「6天3小时后重置」 when they all reset
+  at the same time, and otherwise each ring's own time to its reset in its two largest units (「2小时18分」); the full
+  reading on hover — the reset's date, weekday and time, and when the agent recorded the reading; a window whose
+  reset has passed since the reading as an empty ring with 「已重置」; a plan name with no reading; Grok and
+  Antigravity showing none;
 - the tabs Token / 「指令」 / Skills / Subagents / Plugins / MCP / Memory and how each lays out the sides;
 - Token: the daily trend chart stacked by provider, with its inline 30 / 60 / 90 span choice and its 「合计」 /
   per-side switch, the days outside the selected window dimmed; the per-model rows of the selected window; every
@@ -58,8 +59,9 @@ installing a global skill into a project, by the skill install prototype (protot
 - The side cards' badge, figure and counts lines, and the 「未检测到」 of a side not detected: drawn from the app's
   Agents side cards.
 - Plan usage on the side cards: the direction the owner gave — in the card's blank space, usage drawn as rings, the
-  「已检测」 label removed to make room, each reset shown with its usage, the rings in the side's colour, and a reset
-  given as a short countdown or a weekday and time rather than a count of days.
+  「已检测」 label removed to make room, each reset shown with its usage, the rings in the side's colour, a reset
+  given as a short countdown or a weekday and time rather than a count of days, windows that reset together sharing
+  one 「resets in」 line, and no reading age on the card.
 - The side badges and chips (CC CX GK AG; CLAUDE CODE, CODEX, GROK, ANTIGRAVITY) and their colours: the shared
   theme's side colours, as on every prototype page. The Grok badge slot of the Skills list follows the app's Agents
   · Skills list.
