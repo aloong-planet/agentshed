@@ -1,0 +1,183 @@
+# Plan usage
+
+> Related: ADR-0059 (plan usage from the agents' own records) · [agents-overview](agents-overview.md) (the side cards)
+
+## Problem Statement
+
+A user on a subscription plan runs into its limits: a window of a few hours and a weekly one, sometimes one per model.
+How much of each is left, and when each resets, is shown only inside each agent, one at a time, when asked.
+
+## Solution
+
+The agents page's side cards show, for each side whose agent records it on this machine, the plan's name and one
+energy orb per limit window: a ball of liquid in the side's colour standing at the share left, with the time to its
+reset under it. The figures are what the agent itself last recorded; Agentshed fetches nothing.
+
+## Functional Requirements
+
+### plan-usage::REQ-001 Where a side's plan usage comes from
+
+- plan-usage::REQ-001/AC-01: Claude Code. The plan name is `oauthAccount.planDisplayName` in `~/.claude.json`. The
+  windows are the entries of `cachedUsageUtilization.utilization.limits` in the same file, each with `kind`, `group`,
+  `percent` (share used, 0–100), `resets_at` (an ISO 8601 time, or null) and an optional `scope.model.display_name`
+  or `scope.surface.display_name`; the reading's time is `cachedUsageUtilization.fetchedAtMs`. A cache with no
+  `limits` list but with `five_hour` or `seven_day` objects (`utilization`, `resets_at`) gives those, as kind
+  `session` and `weekly_all`. The windows show only when `cachedUsageUtilization.accountUuid` equals
+  `oauthAccount.accountUuid`.
+- plan-usage::REQ-001/AC-02: Codex. The reading is the `payload.rate_limits` of the `event_msg` of type `token_count`
+  with the latest event time among all of Codex's rollouts — under `sessions` and `archived_sessions`, plain and cold
+  — whose `limit_id` is `codex`, null or absent. Its windows are `primary` then `secondary`, each with `used_percent` (share
+  used, can exceed 100), `window_minutes` and `resets_at` (epoch seconds, or null); a window that is null or whose
+  `window_minutes` is 0 is no window. The plan name is `plan_type` by the table under Implementation Decisions; the
+  reading's time is the event's `timestamp`.
+- plan-usage::REQ-001/AC-03: Grok and Antigravity show no plan usage, and nothing stands in its place.
+
+### plan-usage::REQ-002 The plan name in the badge row
+
+- plan-usage::REQ-002/AC-01: The plan name follows the side's chip in the card's badge row, in the row's secondary text
+  colour. Past 96 px it is cut with an ellipsis, and its tooltip gives it whole.
+- plan-usage::REQ-002/AC-02: A side with a plan name and no windows shows the name alone; a side with windows and no
+  plan name shows the windows alone.
+
+### plan-usage::REQ-003 One orb per window
+
+- plan-usage::REQ-003/AC-01: Each window is one orb, 28 px across, in the order the agent gives them (Claude Code's
+  `limits` order; Codex's primary, then secondary). The orbs stand in a row to the right of the card's three lines —
+  the badge row, the figure and the project count — and the card keeps the height it has without them.
+- plan-usage::REQ-003/AC-02: The orb is filled with liquid in the side colour up to the share left: 100 minus the share
+  used — a share used below 0 taken as 0 and above 100 as 100 — rounded down to a whole percent. A used-up window is an empty orb at 0 %, in no other colour.
+- plan-usage::REQ-003/AC-03: The share left is written inside the orb as a whole percentage, in the appearance's text
+  colour over the liquid as well as above it.
+- plan-usage::REQ-003/AC-04: The window's name is written under its orb (plan-usage::REQ-004).
+
+### plan-usage::REQ-004 A window's name
+
+- plan-usage::REQ-004/AC-01: Claude Code, by `kind`: `session` is "5-hour"; `weekly_all` is "Weekly"; `weekly_scoped`
+  is the scope's model name as given (such as "Fable"). Another kind is named by its scope's model name, else its
+  scope's surface name, else its `group`, each as given.
+- plan-usage::REQ-004/AC-02: Codex, by `window_minutes`: 300 is "5-hour", 10080 is "Weekly"; another length is
+  "N-day" when it is whole days, else "N-hour" when whole hours, else "N-min".
+- plan-usage::REQ-004/AC-03: In Chinese the same names read as the dictionary gives them; a name taken from the agent
+  is shown as given in every language.
+
+### plan-usage::REQ-005 A window whose reset has passed
+
+Applies to: a window whose reset time is at or before the present.
+
+- plan-usage::REQ-005/AC-01: It counts as not started: its orb is full at 100 % and its label is "Not started". It
+  does not get a new reset time.
+- plan-usage::REQ-005/AC-02: Its tooltip says when it reset, that the agent has recorded no use since and so 100 % is
+  left, that the next period starts with the next use, and how long ago the agent's last record was.
+
+### plan-usage::REQ-006 When the windows reset
+
+- plan-usage::REQ-006/AC-01: Each window's label is the time to its reset in its two largest units — "6d 3h" at one day
+  or more, "2h 18m" at one hour or more, else "52m", a zero second unit left out and at least "1m", each rounded down —
+  or "Not started" (plan-usage::REQ-005). In Chinese the units are the day, hour and minute characters, with no spaces.
+- plan-usage::REQ-006/AC-02: When every window's label reads the same, one line under the row of orbs says it: "Resets
+  in 6d 3h", or "Starts with your next use" when they are all not started. Otherwise each orb carries its own label
+  under its name.
+- plan-usage::REQ-006/AC-03: The reset line, or the labels under the orbs, sit on the project count's baseline.
+- plan-usage::REQ-006/AC-04: A window with no reset time has no label; the windows then never share a line.
+
+### plan-usage::REQ-007 The tooltip of an orb
+
+- plan-usage::REQ-007/AC-01: An orb's tooltip gives, one per line: the window's full name with the share left and the
+  share used ("Weekly limit (all models): 60% left (40% used)"); its reset as weekday, date and time with the countdown
+  ("Resets Tuesday, Dec 15, 2:00 AM (in 6d 3h)"); and which agent recorded the reading and how long ago ("Claude Code
+  recorded this 3 min ago").
+- plan-usage::REQ-007/AC-02: The full names are "5-hour limit", "Weekly limit (all models)" and "<model> weekly limit";
+  a window named by its group or surface (plan-usage::REQ-004/AC-01) keeps that name. Ages read "just now" under a
+  minute, else in whole minutes, hours or days ("3 min ago", "2 h ago", "1 day ago").
+- plan-usage::REQ-007/AC-03: A window with no reset time leaves out the reset line.
+
+### plan-usage::REQ-008 The orb moves
+
+- plan-usage::REQ-008/AC-01: The liquid's surface is still but for a slight rise and fall, and small bubbles rise from
+  the bottom to it; an empty orb has none.
+- plan-usage::REQ-008/AC-02: The first time an orb is drawn on the page — the page opening, or the side's first
+  reading arriving — its level falls from full to the share left. A later reading moves the level to the new share
+  without starting from full. A window not started is drawn full, with no fall.
+- plan-usage::REQ-008/AC-03: Under the system's reduce-motion setting the orb does not move: no rise and fall, no
+  bubbles, no fall from full.
+
+### plan-usage::REQ-009 Readings and the clock
+
+- plan-usage::REQ-009/AC-01: Plan usage is read with every scan of the agents' data (the automatic rescans included),
+  and a scan's reading replaces the one shown.
+- plan-usage::REQ-009/AC-02: The labels, the not-started state and the tooltips' countdowns and ages follow the clock
+  while the page shows, changing no more than a minute late.
+
+### plan-usage::REQ-010 Plan usage before the first scan
+
+- plan-usage::REQ-010/AC-01: Plan usage is part of the saved snapshot (agents-overview::REQ-001): restored, it shows
+  before the first scan and is measured against the present clock.
+- plan-usage::REQ-010/AC-02: The startup skeleton holds orb placeholders — two on the Claude Code card, one on the Codex
+  card — and a placeholder for the line under them; their number is nominal, and the fill keeps the cards' height.
+
+## Constraints
+
+### plan-usage::CON-001 Nothing is fetched (direct acceptance)
+
+Applies to: every reading of plan usage. Agentshed sends no request and starts no agent process to obtain it; it reads
+only the agents' files (ADR-0059).
+
+## Failure modes and boundaries
+
+- Claude Code signed out, or used with an API key: no `oauthAccount` plan name and no cache, so no plan usage.
+- `~/.claude.json` cannot be read or does not parse: the card shows the registry error (agents-overview A3), and no
+  plan usage.
+- The cache belongs to another account than the one signed in (a switch of account since the last usage query): the
+  plan name shows, and no windows, until Claude Code records a reading for the account signed in.
+- The cache is no object, or its `limits` is no list: no windows, a line in the app's log, and the other sides
+  unaffected. A `limits` entry without a numeric `percent` is left out and logged; the other entries show.
+- `~/.claude.json` also holds the account's e-mail and organisation: nothing but the keys plan-usage::REQ-001/AC-01
+  names reaches the snapshot, and a log line names the problem, not the file's content.
+- A Codex rollout that cannot be read or decompressed is passed over for the reading; the latest readable record
+  wins.
+- Codex used under several accounts on this machine: the latest record wins, whichever account made it.
+- A Codex `plan_type` that is null: the windows show without a plan name. One not in the table: the code shows as
+  given.
+- No Codex rollout holds a rate-limit record: no plan usage on the Codex card.
+- A reading older than its windows' resets, restored after the app was closed for a week: every window shows not
+  started (plan-usage::REQ-005), until the agent records again.
+- The plan name and the model names are agent data drawn as text: no markup, no link, no control.
+- A side this build does not know carries plan usage in a saved copy: agents-overview::REQ-005 removes it with the
+  side.
+
+## Implementation Decisions
+
+- **The snapshot's plan usage** is a record keyed by side, holding for a side with plan usage:
+
+  | Field | Type | Meaning |
+  |---|---|---|
+  | `plan` | string, optional | The plan's display name |
+  | `recordedAt` | epoch milliseconds | When the agent recorded the reading |
+  | `windows` | list | The windows, in order |
+  | `windows[].kind` | `session` / `weekly_all` / `weekly_scoped` / `other` / `minutes` | How the window is named |
+  | `windows[].name` | string, optional | The agent's model, surface or group name, for `weekly_scoped` and `other` |
+  | `windows[].minutes` | number, optional | The window's length, for `minutes` (Codex) |
+  | `windows[].usedPercent` | number | The share used as the agent gives it |
+  | `windows[].resetsAt` | epoch milliseconds, optional | When the window resets |
+
+  A display copy saved before the record existed restores with no plan usage on any side. The names and copy are made
+  in the interface from these fields; no sentence crosses into the snapshot.
+- **Codex plan names** (`plan_type` to display name, as Codex's own status line gives them): `free` Free, `go` Go,
+  `plus` Plus, `pro` Pro 200, `prolite` Pro 100, `promax` Pro 500, `team` and `self_serve_business_usage_based`
+  Business, `business` Enterprise, `self_serve_business_prolite` Business Premium, `enterprise_cbp_automation`
+  Enterprise (Automation), `enterprise`, `ent26` and `enterprise_cbp_usage_based` Enterprise, `edu` Edu, `edu_plus` Edu
+  Plus, `edu_pro` Edu Pro, `sci` Academic Researchers, `sci_plus` Academic Researchers Plus (`openai/codex` at
+  `04710249`, `codex-rs/tui/src/subscription.rs`).
+- **The Codex reading across scans**: the scan keeps, for each rollout, its latest rate-limit record with the results
+  it keeps between scans, so an unchanged rollout is not read again for it.
+
+## Out of Scope
+
+- Plan usage for Grok and Antigravity: Grok records none; Antigravity's comes only from agy's own usage query, which
+  reaches the network.
+- Codex limits for a single model (`limit_id` other than `codex`): each is recorded only when that model is used, and
+  no form for them was confirmed.
+- A refresh button, or any fetch from the vendors (ADR-0059).
+- Notifications or alerts as a window runs low, and a history of readings.
+- Plan usage anywhere but the agents page's side cards.
+- Codex credits and spend controls.
