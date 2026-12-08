@@ -49,11 +49,13 @@
      the side's colour standing at the share left, that percentage inside, the window's name under it — no taller than
      those lines, so the card keeps its height and its project count lines up with the other cards'. Under the orbs, one
      line says when they reset when they all reset at the same time; otherwise each orb carries its own reset. */
-  .stat-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+  /* The card body and the orbs align on their last baselines: the reset under the orbs reads on the project count's
+     line, whether it is one line for all the orbs or one under each */
+  .stat-top{display:flex;align-items:last baseline;justify-content:space-between;gap:14px}
   .stat-head{min-width:0}
   .stat-plan{min-width:0;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .quota{display:flex;flex-direction:column;align-items:center;flex:none}
-  .quota-rings{display:flex;gap:8px}
+  .quota-rings{display:flex;gap:8px;align-items:last baseline}
   .quota-w{display:flex;flex-direction:column;align-items:center;min-width:28px}
   /* The liquid takes the card's side colour (its provider colour), set on the card as --side */
   .stat.side-anthropic{--side:var(--p-anthropic)}

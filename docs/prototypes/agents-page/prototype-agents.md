@@ -20,7 +20,8 @@ instruction files are named by file, not by side. The page answers the form of:
   liquid in the side's colour standing at the share left, its surface still but for a slight rise and fall, bubbles
   rising in it, falling from full to that level as the card appears, the percentage inside in the text colour, over the
   liquid as above it — and the window's name under it; under the orbs one line 「6天3小时后重置」 when they all reset
-  at the same time, and otherwise each orb's own time to its reset in its two largest units (「2小时18分」); the full
+  at the same time, and otherwise each orb's own time to its reset in its two largest units (「2小时18分」), either way on the
+  project count's line; the full
   reading on hover — what is left and what is used, the reset's date, weekday and time, and when the agent recorded
   the reading; a used-up window as an empty orb at 0 %; a window reset since the last record and not used since as a
   full orb at 100 % with 「未开始」 under it, or with 「下次使用时开始计时」 under the
