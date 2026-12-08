@@ -39,6 +39,7 @@ ADR conventions for this repository:
 | [0038](0038-test-layers.md) | Test layers: the data layer, the contract, e2e for what only the assembled app can show, and component tests for the rendering branches nothing else checks | Accepted |
 | [0041](0041-e2e-case-placement.md) | An e2e case goes in its feature's file, placed by the spec that holds the rule, and a shared helper in `e2e/support/`; no limit on file size | Accepted |
 | [0042](0042-packaged-build-refuses-launch-inputs.md) | A packaged build refuses every launch input outside an allow-list, and the packaging proves it | Accepted |
+| [0059](0059-plan-usage-from-the-agents-own-records.md) | Plan usage is read from what the agents themselves recorded on this machine, never fetched | Accepted |
 
 ## Projects and sides
 

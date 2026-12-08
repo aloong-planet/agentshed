@@ -15,6 +15,7 @@ library. This file is the domain glossary; the invariants are in `AGENTS.md`.
   - Codex data: Paginated rollout, Usage record, Usage boundary, Compacted window, Cold rollout
   - Usage and the archive: Usage row, Live (day, side), Archived-only (day, side),
     Retained (day, side), Observed value, Superseded value, Accounting stamp, Time window, Trend span
+  - Plan usage: Plan usage, Limit window
   - Interface: Rail, Transfusion, Supported language, Language preference, Effective language,
     Source language, Appearance, Theme, Theme variable classes
   - Updates: App update, Update check
@@ -227,6 +228,18 @@ _Avoid_: date range (suggests arbitrary endpoints), period (ambiguous between th
 **Trend span**:
 The number of consecutive local calendar days the daily trend chart draws — 30, 60 or 90, ending on the
 current display day; it is also the N of the time window.
+
+### Plan usage
+
+**Plan usage**:
+The share left of each of a side's subscription limits, and when each resets, as that side's agent last recorded
+it on this machine (ADR-0059). It is a share of an allowance the vendor counts, never computed from token usage.
+_Avoid_: usage (bare — that is token usage), quota (agy's word for one of its buckets), subscription balance
+
+**Limit window**:
+One span over which a subscription limit is counted — five hours, a week, or a week for one model — with its
+own share used and reset time. It is not a time window, which scopes token figures.
+_Avoid_: window (bare — confusable with time window), rate limit, bucket
 
 ### Interface
 
