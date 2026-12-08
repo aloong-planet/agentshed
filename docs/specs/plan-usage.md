@@ -4,8 +4,8 @@
 
 ## Problem Statement
 
-A user on a subscription plan runs into its limits: a window of a few hours and a weekly one, sometimes one per model.
-How much of each is left, and when each resets, is shown only inside each agent, one at a time, when asked.
+A user on a subscription plan runs into its limits: a limit window of a few hours and a weekly one, sometimes one per
+model. How much of each is left, and when each resets, is shown only inside each agent, one at a time, when asked.
 
 ## Solution
 
@@ -17,13 +17,13 @@ reset under it. The figures are what the agent itself last recorded; Agentshed f
 
 ### plan-usage::REQ-001 Where a side's plan usage comes from
 
-- plan-usage::REQ-001/AC-01: Claude Code. The plan name is `oauthAccount.planDisplayName` in `~/.claude.json`. The
+- plan-usage::REQ-001/AC-01: Claude Code. The plan name is `oauthAccount.planDisplayName` in `~/.claude.json`. The limit
   windows are the entries of `cachedUsageUtilization.utilization.limits` in the same file, each with `kind`, `group`,
-  `percent` (share used, 0–100), `resets_at` (an ISO 8601 time with its zone — `Z`, or `+00:00` after microseconds —
-  or null) and a `scope` that is null or holds `model.display_name` or `surface.display_name`; the reading's time is
+  `percent` (share used, 0–100), `resets_at` (an ISO 8601 time with its zone — `Z`, or `+00:00` after microseconds — or
+  null) and a `scope` that is null or holds `model.display_name` or `surface.display_name`; the reading's time is
   `cachedUsageUtilization.fetchedAtMs`. A cache whose `limits` is absent or null but with `five_hour` or `seven_day`
-  objects (`utilization`, `resets_at`) gives those, as kind `session` and `weekly_all`, and no window for one that is
-  null. The windows show only when `cachedUsageUtilization.accountUuid` and `oauthAccount.accountUuid` are both
+  objects (`utilization`, `resets_at`) gives those, as kind `session` and `weekly_all`, and no limit window for one that
+  is null. The limit windows show only when `cachedUsageUtilization.accountUuid` and `oauthAccount.accountUuid` are both
   present and equal.
 - plan-usage::REQ-001/AC-03: Grok and Antigravity show no plan usage, and nothing stands in its place.
 
@@ -31,21 +31,22 @@ reset under it. The figures are what the agent itself last recorded; Agentshed f
 
 - plan-usage::REQ-002/AC-01: The plan name follows the side's chip in the card's badge row, in the row's secondary text
   colour. Past 96 px it is cut with an ellipsis, and its tooltip gives it whole.
-- plan-usage::REQ-002/AC-02: A side with a plan name and no windows shows the name alone; a side with windows and no
-  plan name shows the windows alone.
+- plan-usage::REQ-002/AC-02: A side with a plan name and no limit windows shows the name alone; a side with limit
+  windows and no plan name shows the limit windows alone.
 
-### plan-usage::REQ-003 One orb per window
+### plan-usage::REQ-003 One orb per limit window
 
-- plan-usage::REQ-003/AC-01: Each window is one orb, 28 px across, in the order the agent gives them (Claude Code's
-  `limits` order; Codex's primary, then secondary). The orbs stand in a row to the right of the card's three lines —
-  the badge row, the figure and the project count — and the card keeps the height it has without them.
+- plan-usage::REQ-003/AC-01: Each limit window is one orb, 28 px across, in the order the agent gives them (Claude
+  Code's `limits` order; Codex's primary, then secondary). The orbs stand in a row to the right of the card's three
+  lines — the badge row, the figure and the project count — and the card keeps the height it has without them.
 - plan-usage::REQ-003/AC-02: The orb is filled with liquid in the side colour up to the share left: 100 minus the share
-  used — a share used below 0 taken as 0 and above 100 as 100 — rounded down to a whole percent. A used-up window is an empty orb at 0 %, in no other colour.
+  used — a share used below 0 taken as 0 and above 100 as 100 — rounded down to a whole percent. A used-up limit window
+  is an empty orb at 0 %, in no other colour.
 - plan-usage::REQ-003/AC-03: The share left is written inside the orb as a whole percentage, in the appearance's text
   colour over the liquid as well as above it.
-- plan-usage::REQ-003/AC-04: The window's name is written under its orb (plan-usage::REQ-004).
+- plan-usage::REQ-003/AC-04: The limit window's name is written under its orb (plan-usage::REQ-004).
 
-### plan-usage::REQ-004 A window's name
+### plan-usage::REQ-004 A limit window's name
 
 - plan-usage::REQ-004/AC-01: Claude Code, by `kind`: `session` is "5-hour"; `weekly_all` is "Weekly"; `weekly_scoped`
   is the scope's model name as given (such as "Fable"). Another kind is named by its scope's model name, else its
@@ -55,47 +56,48 @@ reset under it. The figures are what the agent itself last recorded; Agentshed f
 - plan-usage::REQ-004/AC-03: In Chinese the same names read as the dictionary gives them; a name taken from the agent
   is shown as given in every language.
 
-### plan-usage::REQ-005 A window whose reset has passed
+### plan-usage::REQ-005 A limit window whose reset has passed
 
-Applies to: a window whose reset time is at or before the present.
+Applies to: a limit window whose reset time is at or before the present.
 
 - plan-usage::REQ-005/AC-01: It counts as not started: its orb is full at 100 % and its label is "Not started". It
   does not get a new reset time.
 - plan-usage::REQ-005/AC-02: Its tooltip says when it reset, that the agent has recorded no use since and so 100 % is
   left, that the next period starts with the next use, and how long ago the agent's last record was.
 
-### plan-usage::REQ-006 When the windows reset
+### plan-usage::REQ-006 When the limit windows reset
 
-- plan-usage::REQ-006/AC-01: Each window's label is the time to its reset in its two largest units — "6d 3h" at one day
-  or more, "2h 18m" at one hour or more, else "52m", a zero second unit left out and at least "1m", each rounded down —
-  or "Not started" (plan-usage::REQ-005). In Chinese the units are the day, hour and minute characters, with no spaces.
-- plan-usage::REQ-006/AC-02: When every window's label reads the same, one line under the row of orbs says it: "Resets
-  in 6d 3h", or "Starts with your next use" when they are all not started. Otherwise each orb carries its own label
-  under its name.
+- plan-usage::REQ-006/AC-01: Each limit window's label is the time to its reset in its two largest units — "6d 3h" at
+  one day or more, "2h 18m" at one hour or more, else "52m", a zero second unit left out and at least "1m", each rounded
+  down — or "Not started" (plan-usage::REQ-005). In Chinese the units are the day, hour and minute characters, with no
+  spaces.
+- plan-usage::REQ-006/AC-02: When every limit window's label reads the same, one line under the row of orbs says it:
+  "Resets in 6d 3h", or "Starts with your next use" when they are all not started. Otherwise each orb carries its own
+  label under its name.
 - plan-usage::REQ-006/AC-03: The reset line, or the labels under the orbs, sit on the project count's baseline.
-- plan-usage::REQ-006/AC-04: A window with no reset time has no label; the windows then never share a line.
+- plan-usage::REQ-006/AC-04: A limit window with no reset time has no label; the limit windows then never share a line.
 
 ### plan-usage::REQ-007 The tooltip of an orb
 
-- plan-usage::REQ-007/AC-01: An orb's tooltip gives, one per line: the window's full name with the share left and the
-  share used ("Weekly limit (all models): 60% left (40% used)") — the agent's share used rounded up to a whole percent,
-  below 0 taken as 0 as in plan-usage::REQ-003/AC-02, and above 100 not held at 100 ("0% left (101% used)"); its reset
-  as weekday, date and time with the countdown ("Resets Tuesday, Dec 15, 2:00 AM (in 6d 3h)"); and which agent
+- plan-usage::REQ-007/AC-01: An orb's tooltip gives, one per line: the limit window's full name with the share left and
+  the share used ("Weekly limit (all models): 60% left (40% used)") — the agent's share used rounded up to a whole
+  percent, below 0 taken as 0 as in plan-usage::REQ-003/AC-02, and above 100 not held at 100 ("0% left (101% used)");
+  its reset as weekday, date and time with the countdown ("Resets Tuesday, Dec 15, 2:00 AM (in 6d 3h)"); and which agent
   recorded the reading and how long ago ("Claude Code recorded this 3 min ago").
 - plan-usage::REQ-007/AC-02: The full names are "5-hour limit", "Weekly limit (all models)" and "<model> weekly limit";
-  a window named by its group or surface (plan-usage::REQ-004/AC-01) keeps that name. Ages read "just now" under a
+  a limit window named by its group or surface (plan-usage::REQ-004/AC-01) keeps that name. Ages read "just now" under a
   minute, else in whole minutes, hours or days ("3 min ago", "2 h ago", "1 day ago").
-- plan-usage::REQ-007/AC-03: A window with no reset time leaves out the reset line.
+- plan-usage::REQ-007/AC-03: A limit window with no reset time leaves out the reset line.
 
 ### plan-usage::REQ-008 The orb moves
 
 - plan-usage::REQ-008/AC-01: The liquid's surface is still but for a slight rise and fall, and small bubbles rise from
   the bottom to it; an empty orb has none.
-- plan-usage::REQ-008/AC-02: The first time an orb is drawn on the page — the page opening, or the side's first
-  reading arriving — its level falls from full to the share left. A later reading moves the level to the new share
-  without starting from full. A window not started is drawn full, with no fall. A window is the same from one reading
-  to the next when its kind and its model, surface or group name or its length are the same, wherever it stands in the
-  list; one the earlier reading did not have is drawn for the first time.
+- plan-usage::REQ-008/AC-02: The first time an orb is drawn on the page — the page opening, or the side's first reading
+  arriving — its level falls from full to the share left. A later reading moves the level to the new share without
+  starting from full. A limit window not started is drawn full, with no fall. A limit window is the same from one
+  reading to the next when its kind and its model, surface or group name or its length are the same, wherever it stands
+  in the list; one the earlier reading did not have is drawn for the first time.
 - plan-usage::REQ-008/AC-03: Under the system's reduce-motion setting the orb does not move: no rise and fall, no
   bubbles, no fall from full.
 
@@ -125,20 +127,22 @@ only the agents' files (ADR-0059).
 - Claude Code signed out, or used with an API key: no `oauthAccount` plan name and no cache, so no plan usage.
 - `~/.claude.json` cannot be read or does not parse: the card shows the registry error (agents-overview A3), and no
   plan usage.
-- The cache belongs to another account than the one signed in (a switch of account since the last usage query): the
-  plan name shows, and no windows, until Claude Code records a reading for the account signed in.
+- A cache that is an object but belongs to another account than the one signed in (a switch of account since the last
+  usage query), or whose account or the sign-in's is not named (plan-usage::REQ-001/AC-01): it is read no further, so a
+  malformation inside it is not logged, and the plan name shows alone (plan-usage::REQ-002/AC-02) until Claude Code
+  records a reading for the account signed in.
 - The cache is no object, has no numeric `fetchedAtMs`, has a `utilization` that is no object, or has a `limits` that
-  is neither a list nor null: no windows, a line in the app's log, and the other sides unaffected.
+  is neither a list nor null: no limit windows, a line in the app's log, and the other sides unaffected.
 - A `limits` entry with no numeric `percent`, with a `kind` that is no string, of kind `weekly_scoped` with no model
   name, of another kind with no model, surface or group name, or with a `resets_at` of another form than
   plan-usage::REQ-001/AC-01 gives (a time without its zone included): the entry is left out and logged; the other
   entries show.
 - A `five_hour` or `seven_day` value that is neither null nor an object with a numeric `utilization` and a `resets_at`
-  of that form: that window is left out and logged.
+  of that form: that limit window is left out and logged.
 - `~/.claude.json` also holds the account's e-mail and organisation: nothing but the keys plan-usage::REQ-001/AC-01
   names reaches the snapshot, and a log line names the problem, not the file's content.
-- A reading older than its windows' resets, restored after the app was closed for a week: every window shows not
-  started (plan-usage::REQ-005), until the agent records again.
+- A reading older than its limit windows' resets, restored after the app was closed for a week: every limit window shows
+  not started (plan-usage::REQ-005), until the agent records again.
 - The plan name and the model names are agent data drawn as text: no markup, no link, no control.
 - A side this build does not know carries plan usage in a saved copy: agents-overview::REQ-005 removes it with the
   side.
@@ -151,12 +155,12 @@ only the agents' files (ADR-0059).
   |---|---|---|
   | `plan` | string, optional | The plan's display name |
   | `recordedAt` | epoch milliseconds, optional | When the agent recorded the reading; present exactly when `windows` is not empty; a saved display copy breaking this is not restored |
-  | `windows` | list | The windows, in order |
-  | `windows[].kind` | `session` / `weekly_all` / `weekly_scoped` / `other` / `minutes` | How the window is named |
+  | `windows` | list | The limit windows, in order |
+  | `windows[].kind` | `session` / `weekly_all` / `weekly_scoped` / `other` / `minutes` | How the limit window is named |
   | `windows[].name` | string, optional | The agent's model, surface or group name, for `weekly_scoped` and `other` |
-  | `windows[].minutes` | number, optional | The window's length, for `minutes` (Codex) |
+  | `windows[].minutes` | number, optional | The limit window's length, for `minutes` (Codex) |
   | `windows[].usedPercent` | number | The share used as the agent gives it |
-  | `windows[].resetsAt` | epoch milliseconds, optional | When the window resets |
+  | `windows[].resetsAt` | epoch milliseconds, optional | When the limit window resets |
 
   A display copy saved before the record existed restores with no plan usage on any side. The names and copy are made
   in the interface from these fields; no sentence crosses into the snapshot.
@@ -166,5 +170,5 @@ only the agents' files (ADR-0059).
 - Plan usage for Grok and Antigravity: Grok records none; Antigravity's comes only from agy's own usage query, which
   reaches the network.
 - A refresh button, or any fetch from the vendors (ADR-0059).
-- Notifications or alerts as a window runs low, and a history of readings.
+- Notifications or alerts as a limit window runs low, and a history of readings.
 - Plan usage anywhere but the agents page's side cards.

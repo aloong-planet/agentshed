@@ -36,8 +36,8 @@ We choose **option 1**. A side whose agent records no plan usage on this machine
 - Negative: depends on Claude Code's `cachedUsageUtilization` key, which its documentation does not name (Claude Code
   2.1.327, read 2026-12-08); if it is renamed the Claude Code card silently loses its orbs
 - Negative: not yet verified: how often Claude Code refreshes that cache when no host asks for it
-- Negative: not yet verified: that a Claude Code window starts timing at its first use after a reset, as Codex's
-  weekly windows were seen to; plan-usage::REQ-005 assumes it for both sides
+- Negative: not yet verified: that a Claude Code limit window starts timing at its first use after a reset, as Codex's
+  weekly limit windows were seen to; plan-usage::REQ-005 assumes it for both sides
 - Neutral: the figures are the agent's own, so the card agrees with what the agent itself last showed, not with the
   vendor's live meter
 
