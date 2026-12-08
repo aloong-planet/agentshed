@@ -6,7 +6,8 @@
      <link rel="stylesheet" href="../_shared/theme.css">
      <script src="../demo-dimensions.js" data-follow="mode theme"></script>
    A prototype takes light or dark from the settings prototype and the gallery's settings, not from the
-   system, so dark is keyed on html[data-demo-mode="dark"]. */
+   system, so dark is keyed on html[data-demo-mode="dark"]. A candidates page sets light and dark side by side, each
+   fixed: its dark column carries .demo-fixed-dark, which takes the default palette's dark tokens. */
 :root {
   color-scheme: light;
   --bg: #f7f8f9;
@@ -83,7 +84,8 @@ html[data-demo-theme="amber"] {
   --md-h3: #8b6914;
   --accent-soft-deep: #d9d0bf;
 }
-html[data-demo-mode="dark"] {
+html[data-demo-mode="dark"],
+.demo-fixed-dark {
   color-scheme: dark;
   --bg: #18191b;
   --card: #1f2124;

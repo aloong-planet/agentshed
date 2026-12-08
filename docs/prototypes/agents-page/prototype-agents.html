@@ -45,24 +45,37 @@
      colour, in place of the summary */
   .stat .s.side-warn{color:var(--warn-fg)}
   /* Plan usage. The badge row carries the plan name, cut with an ellipsis past its cap and whole on hover. A side with
-     a reading puts a ring per usage window in the space right of the badge and figure lines — the used percentage left
-     inside, the window's name under it — so the counts line keeps the card's full width. Under the rings, one line
-     says when they reset when they all reset at the same time; otherwise each ring carries its own reset. */
+     a reading puts an energy orb per usage window in the space right of the badge and figure lines — a ball of liquid
+     in the side's colour standing at the share left, that percentage inside, the window's name under it — so the
+     counts line keeps the card's full width. Under the orbs, one line says when they reset when they all reset at the
+     same time; otherwise each orb carries its own reset. */
   .stat-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
   .stat-head{min-width:0}
   .stat-plan{min-width:0;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .quota{display:flex;flex-direction:column;align-items:center;flex:none}
   .quota-rings{display:flex;gap:8px}
   .quota-w{display:flex;flex-direction:column;align-items:center;min-width:28px}
-  .quota-ring{position:relative;width:28px;height:28px}
-  .quota-ring svg{display:block;transform:rotate(-90deg)}
-  .quota-trk{fill:none;stroke:var(--line);stroke-width:2.5}
-  /* The arc takes the card's side colour (its provider colour), set on the card as --side */
-  .quota-arc{fill:none;stroke:var(--side);stroke-width:2.5;stroke-linecap:round}
+  /* The liquid takes the card's side colour (its provider colour), set on the card as --side */
   .stat.side-anthropic{--side:var(--p-anthropic)}
   .stat.side-openai{--side:var(--p-openai)}
-  .quota-pct{position:absolute;inset:0;display:grid;place-items:center;font-size:8px;font-weight:700;
-    font-variant-numeric:tabular-nums}
+  /* The energy orb (candidate A of candidates-agents.html): the surface is a wave drifting sideways over a slower one
+     going the other way; on appearing, the level falls from full to the share left */
+  .orb{position:relative;display:block;width:28px;height:28px}
+  .orb svg{position:relative;display:block}
+  .orb-shell{fill:none;stroke:var(--line);stroke-width:1.5}
+  .orb-front{fill:var(--side)}
+  .orb-back{fill:var(--side);opacity:.4}
+  .orb-mask{fill:var(--side)}
+  .orb-pct{font-size:8px;font-weight:700;font-variant-numeric:tabular-nums;fill:var(--text)}
+  /* The figure where the liquid covers it takes the card's colour, as if cut out of the liquid */
+  .orb-pct-in{fill:var(--card)}
+  .orb-liquid{animation:orb-drain 1.4s cubic-bezier(.25,.8,.25,1) both}
+  @keyframes orb-drain{from{transform:translateY(-2px)}}
+  .orb-drift{animation:orb-drift 4s linear infinite}
+  .orb-back{animation:orb-drift-back 6.5s linear infinite}
+  @keyframes orb-drift{to{transform:translateX(-14px)}}
+  @keyframes orb-drift-back{from{transform:translateX(-14px)}to{transform:translateX(0)}}
+  @media (prefers-reduced-motion: reduce){.orb-liquid,.orb-drift,.orb-back{animation:none}}
   .quota-name{font-size:9.5px;line-height:12px;margin-top:1px;white-space:nowrap}
   .quota-reset{font-size:9.5px;line-height:12px;color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
   .tabs{display:flex;gap:2px}
@@ -652,7 +665,26 @@ const durText = (m) => { m = Math.max(1, Math.floor(m));
   return m >= 1440 ? tr().dur.d(Math.floor(m/1440), Math.floor(m%1440/60)) : m >= 60 ? tr().dur.h(Math.floor(m/60), m%60) : tr().dur.m(m); };
 const atClock = (m) => tr().resetAt(new Date(DEMO_NOW.getTime() + m*60000));
 const winName = (w) => w.k === 'model' ? w.model : tr().quotaName[w.k];
-const QUOTA_R = 12.5, QUOTA_C = 2*Math.PI*QUOTA_R;
+let ORB_N = 0;
+const WAVE_L = 14, WAVE_A = 1.4;
+// A wave four wavelengths long, filled down past the bottom: drifting it by one wavelength loops without a seam
+const WAVE = (() => { let d = 'M0,0'; for (let x = 0; x < 56; x += WAVE_L) d += ` Q${x+WAVE_L/4},${-WAVE_A} ${x+WAVE_L/2},0 T${x+WAVE_L},0`; return d + ' V40 H0 Z'; })();
+// The surface's height: above the top when full, below the bottom when empty
+const orbSurface = (left) => -2 + (1 - left/100) * 31;
+/** The orb: the liquid clipped to the ball, the share left inside — in the text colour above the surface and the
+    card's colour below it, through a mask that moves with the surface. A full window has nothing to drain. */
+function orb(left, full){
+  const id = 'orb' + (++ORB_N), y = orbSurface(left).toFixed(2);
+  const level = `class="orb-liquid" style="transform:translateY(${y}px)${full ? ';animation:none' : ''}"`;
+  const pct = (cls, extra) => `<text class="orb-pct ${cls}" x="14" y="14.4" text-anchor="middle" dominant-baseline="middle"${extra}>${left}%</text>`;
+  return `<span class="orb"><svg width="28" height="28" viewBox="0 0 28 28">
+      <defs><clipPath id="${id}c"><circle cx="14" cy="14" r="13"/></clipPath>
+        <mask id="${id}m" style="mask-type:alpha"><g ${level}><path class="orb-mask orb-drift" d="${WAVE}"/></g></mask></defs>
+      <g clip-path="url(#${id}c)"><g ${level}><path class="orb-back" d="${WAVE}"/><path class="orb-front orb-drift" d="${WAVE}"/></g></g>
+      <circle class="orb-shell" cx="14" cy="14" r="13.25"/>
+      ${pct('', '')}${pct('orb-pct-in', ` mask="url(#${id}m)" aria-hidden="true"`)}
+    </svg></span>`;
+}
 /** A window's reset as its own label: the countdown, or that it has reset since the reading */
 const resetLabel = (w) => w.reset <= 0 ? tr().quotaIdle : durText(w.reset);
 /** The rings, and when they reset: one line under them when every window shows the same label — windows a few
@@ -663,7 +695,7 @@ function quotaBlock(q, side){
   return `<div class="quota"><div class="quota-rings">${q.wins.map((w)=>quotaWindow(w, q.ago, side, !shared)).join('')}</div>${
     shared ? `<span class="quota-reset">${line}</span>` : ''}</div>`;
 }
-/** One usage window: the ring in the side's colour drawn to the share left, that percentage inside, the window's name
+/** One usage window: the orb filled to the share left, that percentage inside, the window's name
     under it, and its own reset when the windows do not share one; on hover what is left and what is used, the reset's
     day and time, and when the agent recorded it. Used can exceed 100 %, so left stops at 0. A window whose reset has
     passed since the last record has not been used since — a window starts again with its first use — so it is full,
@@ -673,10 +705,8 @@ function quotaWindow(w, ago, side, ownReset){
   const tipName = w.k === 'model' ? tr().quotaTipName.model(w.model) : tr().quotaTipName[w.k];
   const tip = idle ? tr().quotaTipIdle(tipName, atClock(w.reset), side, agoText(ago))
     : tr().quotaTip(tipName, left, w.pct, atClock(w.reset), durText(w.reset), side, agoText(ago));
-  const arc = left > 0 ? `<circle class="quota-arc" cx="14" cy="14" r="${QUOTA_R}" stroke-dasharray="${(left/100*QUOTA_C).toFixed(2)} ${QUOTA_C.toFixed(2)}"/>` : '';
   return `<div class="quota-w" title="${tip}">
-      <span class="quota-ring"><svg width="28" height="28" viewBox="0 0 28 28"><circle class="quota-trk" cx="14" cy="14" r="${QUOTA_R}"/>${arc}</svg>
-        <span class="quota-pct">${left}%</span></span>
+      ${orb(left, idle)}
       <span class="quota-name">${winName(w)}</span>${ownReset ? `<span class="quota-reset">${resetLabel(w)}</span>` : ''}</div>`;
 }
 
@@ -966,7 +996,7 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
     // The sides that record plan usage hold its rings — as many as on this machine, a nominal count — so the card
     // row keeps its height on fill
     const skQuota=(n)=>`<div class="quota"><div class="quota-rings">${Array.from({length:n},()=>`<div class="quota-w">
-         <span class="quota-ring"><span class="sk-ph" style="display:block;width:28px;height:28px;border-radius:50%"></span></span>
+         <span class="orb"><span class="sk-ph" style="display:block;width:28px;height:28px;border-radius:50%"></span></span>
          <span class="quota-name">${skLine(22,7)}</span></div>`).join('')}</div><span class="quota-reset">${skLine(56,7)}</span></div>`;
     $('skSides').innerHTML=SIDES.map((s,i)=>
       `<div class="stat"><div class="stat-top"><div class="stat-head">

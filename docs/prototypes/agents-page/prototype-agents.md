@@ -16,14 +16,15 @@ instruction files are named by file, not by side. The page answers the form of:
   and a count of zero staying plain text;
 - the Antigravity side card's third line when the scan left conversations unread — 「3 个对话读不出」 in the
   warning colour, with its hover text, the figure above it unchanged;
-- plan usage on the side cards of the sides that record it, Claude Code and Codex: the plan name in the badge row; a
-  ring per usage window in the space right of the badge and figure lines, drawn in the side's colour to the share left, that
-  percentage inside and the window's name under it; under the rings one line 「6天3小时后重置」 when they all reset
-  at the same time, and otherwise each ring's own time to its reset in its two largest units (「2小时18分」); the full
+- plan usage on the side cards of the sides that record it, Claude Code and Codex: the plan name in the badge row; an
+  energy orb per usage window in the space right of the badge and figure lines — a ball of liquid in the side's colour
+  standing at the share left, its surface a drifting wave, falling from full to that level as the card appears, the
+  percentage inside cut out of the liquid where the liquid covers it — and the window's name under it; under the orbs one line 「6天3小时后重置」 when they all reset
+  at the same time, and otherwise each orb's own time to its reset in its two largest units (「2小时18分」); the full
   reading on hover — what is left and what is used, the reset's date, weekday and time, and when the agent recorded
-  the reading; a used-up window as an empty ring at 0 %; a window reset since the last record and not used since as a
-  full ring at 100 % with 「未开始」 under it, or with 「下次使用时开始计时」 under the
-  rings when every window is in that state; a plan name with no reading; Grok and Antigravity showing none;
+  the reading; a used-up window as an empty orb at 0 %; a window reset since the last record and not used since as a
+  full orb at 100 % with 「未开始」 under it, or with 「下次使用时开始计时」 under the
+  orbs when every window is in that state; a plan name with no reading; Grok and Antigravity showing none;
 - the tabs Token / 「指令」 / Skills / Subagents / Plugins / MCP / Memory and how each lays out the sides;
 - Token: the daily trend chart stacked by provider, with its inline 30 / 60 / 90 span choice and its 「合计」 /
   per-side switch, the days outside the selected window dimmed; the per-model rows of the selected window; every
@@ -59,8 +60,9 @@ installing a global skill into a project, by the skill install prototype (protot
   drawer has on the skills view and plugins view prototypes; its error notices are the shared toast.
 - The side cards' badge, figure and counts lines, and the 「未检测到」 of a side not detected: drawn from the app's
   Agents side cards.
-- Plan usage on the side cards: the direction the owner gave — in the card's blank space, usage drawn as rings, the
-  「已检测」 label removed to make room, each reset shown with its usage, the rings in the side's colour, a reset
+- Plan usage on the side cards: the direction the owner gave — in the card's blank space, usage drawn as an energy
+  ball whose level falls from full as the window is used, with motion (it replaced rings), the
+  「已检测」 label removed to make room, each reset shown with its usage, the liquid in the side's colour, a reset
   given as a short countdown or a weekday and time rather than a count of days, windows that reset together sharing
   one 「resets in」 line, and no reading age on the card.
 - The side badges and chips (CC CX GK AG; CLAUDE CODE, CODEX, GROK, ANTIGRAVITY) and their colours: the shared
@@ -105,6 +107,11 @@ descriptions, file contents) stay as written in every language.
   contents are read when the file is opened.
 - Remarks in parentheses inside the mock texts, such as 「(mock 略)」, 「(只读渲染)」, 「(单侧条目示例)」 and
   「(Antigravity 单侧条目)」: reviewer annotations inside the mock data — not part of the design; do not implement.
+
+## Pending candidates
+
+- How the energy orb looks and moves: A, the wave orb (drawn on this page as the recommendation); B, a still level
+  with rising bubbles; C, a glowing orb whose glow breathes below 20 % left. On candidates-agents.html.
 
 ## Uncovered dimensions
 
