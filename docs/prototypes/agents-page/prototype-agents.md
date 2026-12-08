@@ -26,8 +26,9 @@ instruction files are named by file, not by side. The page answers the form of:
   the reading; a used-up window as an empty orb at 0 %; a window reset since the last record and not used since as a
   full orb at 100 % with 「未开始」 under it, or with 「下次使用时开始计时」 under the
   orbs when every window is in that state; a plan name with no reading; Antigravity's
-  orbs one per model group (「Gemini」, 「Claude & GPT」), each at the group's tightest window with every window of the
-  group on hover, and 「升级 agy 后显示用量」 in its badge row when agy is too old to answer; Grok showing none;
+  orbs one per model group, named as agy names it without its trailing 「models」 (「Gemini」, 「Claude and GPT」),
+  each at the group's tightest window — a window not started counting as full — with the group's full name, its models
+  and every window of the group on hover, and 「升级 agy 后显示用量」 in its badge row when agy is too old to answer; Grok showing none;
 - the tabs Token / 「指令」 / Skills / Subagents / Plugins / MCP / Memory and how each lays out the sides;
 - Token: the daily trend chart stacked by provider, with its inline 30 / 60 / 90 span choice and its 「合计」 /
   per-side switch, the days outside the selected window dimmed; the per-model rows of the selected window; every
@@ -118,9 +119,9 @@ descriptions, file contents) stay as written in every language.
   Codex 0.170.0, 「Academic Researchers Plus」, is drawn, while the names Codex gives three newer plan codes (law,
   financial services, a consumption plan) were not measured.
 - Window names: Claude Code's model-scoped window is drawn with 「Fable」; Codex's model-scoped limits are not drawn.
-- Antigravity: the model groups 「Gemini」 and 「Claude & GPT」 and their 5-hour and weekly windows are taken from
-  magpie's card for the same account; what agy's own usage answer names them, and whether it names a plan, was not
-  seen (this machine's agy, 1.5.18, predates `agy usage`), so no plan name is drawn for Antigravity.
+- Antigravity: the groups, their model lists and windows are as agy 1.5.26 answered on this machine — two groups,
+  「Gemini Models」 and 「Claude and GPT models」, each with a 5-hour and a weekly window. agy names no plan, so none
+  is drawn. Other accounts may get other groups.
 
 ## Invalidated conclusions
 
