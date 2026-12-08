@@ -20,9 +20,9 @@ instruction files are named by file, not by side. The page answers the form of:
   ring per usage window in the space right of the badge and figure lines, drawn in the side's colour, the used
   percentage inside and the window's name under it; under the rings one line 「6天3小时后重置」 when they all reset
   at the same time, and otherwise each ring's own time to its reset in its two largest units (「2小时18分」); the full
-  reading on hover — the reset's date, weekday and time, and when the agent recorded the reading; a window whose
-  reset has passed since the reading as an empty ring with 「已重置」; a plan name with no reading; Grok and
-  Antigravity showing none;
+  reading on hover — the reset's date, weekday and time, and when the agent recorded the reading; a window reset
+  since the last record and not used since as 0 % with 「未开始」 under it, or with 「下次使用时开始计时」 under the
+  rings when every window is in that state; a plan name with no reading; Grok and Antigravity showing none;
 - the tabs Token / 「指令」 / Skills / Subagents / Plugins / MCP / Memory and how each lays out the sides;
 - Token: the daily trend chart stacked by provider, with its inline 30 / 60 / 90 span choice and its 「合计」 /
   per-side switch, the days outside the selected window dimmed; the per-model rows of the selected window; every
@@ -84,7 +84,8 @@ descriptions, file contents) stay as written in every language.
   - 「Plan usage」 — read / 5-hour windows · long plan / Codex window reset since / nothing read, shown outside the
     skeleton: decided by what Claude Code and Codex recorded themselves — Claude Code's cached usage reading and
     plan name, the rate limits of Codex's latest session event — measured against the clock. 「5-hour windows · long
-    plan」 draws the most windows a side records and Codex's longest plan name; 「nothing read」 draws a Claude Code
+    plan」 draws the most windows a side records, Codex's longest plan name, and Codex's 5-hour window not started
+    since its reset beside a used-up weekly one; 「nothing read」 draws a Claude Code
     plan name with no reading and nothing for Codex. The page's clock is fixed at 8 December 22:40.
   - 「用量」 — 有数据 / 本日无用量 / 全空, shown on every tab outside the skeleton: decided by the token usage recorded
     on this machine (whether any is recorded, whether today has any). The state reaches the trend chart as well

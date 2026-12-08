@@ -65,8 +65,8 @@
     font-variant-numeric:tabular-nums}
   .quota-name{font-size:9.5px;line-height:12px;margin-top:1px;white-space:nowrap}
   .quota-reset{font-size:9.5px;line-height:12px;color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
-  /* A window whose reset has passed since the reading shows no percentage */
-  .quota-w.past .quota-pct{color:var(--text-2);font-weight:400}
+  /* A window reset since the last record and not used since: 0 %, muted, as it has not started again */
+  .quota-w.quota-idle .quota-pct{color:var(--text-2)}
   .tabs{display:flex;gap:2px}
   .tab{padding:7px 13px;border-radius:7px 7px 0 0;cursor:pointer;color:var(--text-2);font-size:12.5px}
   .tab:hover{color:var(--text)}
@@ -411,9 +411,9 @@ const T = {
     quotaResetsIn:(d)=>`${d}后重置`,
     quotaName:{ '5h':'5 小时', weekly:'每周' },
     quotaTipName:{ '5h':'5 小时限额', weekly:'每周限额(全部模型)', model:(m)=>`${m} 每周限额` },
-    quotaPast:'已重置',
+    quotaIdle:'未开始', quotaStartsOnUse:'下次使用时开始计时',
     quotaTip:(n,p,abs,rel,side,age)=>`${n}已用 ${p}%\n${abs} 重置(还有 ${rel})\n${side} ${age}记下这个数`,
-    quotaTipPast:(n,abs,side,age)=>`${n}已于 ${abs} 重置\n${side} 之后还没有记下新数,上次是${age}`,
+    quotaTipIdle:(n,abs,side,age)=>`${n}已于 ${abs} 重置,之后 ${side} 没有记下用量:已用 0%\n新一轮从下次使用时开始计时\n上一条记录是${age}`,
     sideProjects:(p)=>`${p} 项目`,
     sideRest:(s,a)=>`${s} 全局 skills · ${a} ${plural(a,'subagent','subagents')}`,
     byModel:'按模型拆分(跨项目;条形同用 provider 色)', byModelIn:(title,win)=>`${title} · ${win}`,
@@ -458,9 +458,9 @@ const T = {
     quotaResetsIn:(d)=>`Resets in ${d}`,
     quotaName:{ '5h':'5-hour', weekly:'Weekly' },
     quotaTipName:{ '5h':'5-hour limit', weekly:'Weekly limit (all models)', model:(m)=>`${m} weekly limit` },
-    quotaPast:'Reset',
+    quotaIdle:'Not started', quotaStartsOnUse:'Starts with your next use',
     quotaTip:(n,p,abs,rel,side,age)=>`${n}: ${p}% used\nResets ${abs} (in ${rel})\n${side} recorded this ${age}`,
-    quotaTipPast:(n,abs,side,age)=>`${n} reset ${abs}\n${side} has recorded nothing since; the last was ${age}`,
+    quotaTipIdle:(n,abs,side,age)=>`${n} reset ${abs}, and ${side} has recorded no use since: 0% used\nThe next period starts with your next use\nThe last record was ${age}`,
     sideProjects:(p)=>`${p} ${plural(p,'project','projects')}`,
     sideRest:(s,a)=>`${s} global ${plural(s,'skill','skills')} · ${a} ${plural(a,'subagent','subagents')}`,
     byModel:'By model (across projects; bars use the provider colours)', byModelIn:(title,win)=>`${title} · ${win}`,
@@ -542,7 +542,7 @@ const PLAN_USAGE_STATES = {
   five: {
     cl: { plan:'Ultra', ago:1, wins:[{ k:'5h', pct:12, reset:138 }, { k:'weekly', pct:40, reset:8840 },
                                     { k:'model', model:'Fable', pct:73, reset:8840 }] },
-    cx: { plan:'Academic Researchers Plus', ago:125, wins:[{ k:'5h', pct:100, reset:52 }, { k:'weekly', pct:31, reset:5070 }] }
+    cx: { plan:'Academic Researchers Plus', ago:410, wins:[{ k:'5h', pct:64, reset:-110 }, { k:'weekly', pct:100, reset:5070 }] }
   },
   past: {
     cl: { plan:'Ultra', ago:3, wins:[{ k:'weekly', pct:40, reset:8840 }, { k:'model', model:'Fable', pct:73, reset:8840 }] },
@@ -656,28 +656,28 @@ const atClock = (m) => tr().resetAt(new Date(DEMO_NOW.getTime() + m*60000));
 const winName = (w) => w.k === 'model' ? w.model : tr().quotaName[w.k];
 const QUOTA_R = 12.5, QUOTA_C = 2*Math.PI*QUOTA_R;
 /** A window's reset as its own label: the countdown, or that it has reset since the reading */
-const resetLabel = (w) => w.reset <= 0 ? tr().quotaPast : durText(w.reset);
+const resetLabel = (w) => w.reset <= 0 ? tr().quotaIdle : durText(w.reset);
 /** The rings, and when they reset: one line under them when every window shows the same label — windows a few
     microseconds apart, as Claude Code's weekly ones are, count as one time — otherwise a label under each ring */
 function quotaBlock(q, side){
   const labels = q.wins.map(resetLabel), shared = labels.every((l) => l === labels[0]);
-  const line = !shared ? '' : q.wins[0].reset <= 0 ? tr().quotaPast : tr().quotaResetsIn(labels[0]);
+  const line = !shared ? '' : q.wins[0].reset <= 0 ? tr().quotaStartsOnUse : tr().quotaResetsIn(labels[0]);
   return `<div class="quota"><div class="quota-rings">${q.wins.map((w)=>quotaWindow(w, q.ago, side, !shared)).join('')}</div>${
     shared ? `<span class="quota-reset">${line}</span>` : ''}</div>`;
 }
 /** One usage window: the ring in the side's colour with the used percentage inside, the window's name under it, and
     its own reset when the windows do not share one; the full reading, the reset's day and time and when the agent
-    recorded it included, on hover. A window whose reset has passed since the reading shows an empty ring and no
-    percentage. */
+    recorded it included, on hover. A window whose reset has passed since the last record has not been used since —
+    a window starts again with its first use — so it reads 0 % with no reset time. */
 function quotaWindow(w, ago, side, ownReset){
   const past = w.reset <= 0, p = past ? 0 : Math.min(100, w.pct);
   const tipName = w.k === 'model' ? tr().quotaTipName.model(w.model) : tr().quotaTipName[w.k];
-  const tip = past ? tr().quotaTipPast(tipName, atClock(w.reset), side, agoText(ago))
+  const tip = past ? tr().quotaTipIdle(tipName, atClock(w.reset), side, agoText(ago))
     : tr().quotaTip(tipName, w.pct, atClock(w.reset), durText(w.reset), side, agoText(ago));
   const arc = p > 0 ? `<circle class="quota-arc" cx="14" cy="14" r="${QUOTA_R}" stroke-dasharray="${(p/100*QUOTA_C).toFixed(2)} ${QUOTA_C.toFixed(2)}"/>` : '';
-  return `<div class="quota-w${past?' past':''}" title="${tip}">
+  return `<div class="quota-w${past?' quota-idle':''}" title="${tip}">
       <span class="quota-ring"><svg width="28" height="28" viewBox="0 0 28 28"><circle class="quota-trk" cx="14" cy="14" r="${QUOTA_R}"/>${arc}</svg>
-        <span class="quota-pct">${past?'—':w.pct+'%'}</span></span>
+        <span class="quota-pct">${p}%</span></span>
       <span class="quota-name">${winName(w)}</span>${ownReset ? `<span class="quota-reset">${resetLabel(w)}</span>` : ''}</div>`;
 }
 
