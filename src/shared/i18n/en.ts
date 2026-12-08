@@ -111,15 +111,13 @@ export const en: Locale = {
 
   agents: {
     sideProjects: (projects) => `${projects} ${plural('en', projects, { one: 'project', other: 'projects' })}`,
-    sideRest: (skills, subagents) =>
-      `${skills} global ${plural('en', skills, { one: 'skill', other: 'skills' })} · ${subagents} ${plural('en', subagents, { one: 'subagent', other: 'subagents' })}`,
     tabInstructions: 'Instructions',
     notDetected: 'No agent side’s data directory was detected on this machine',
     notDetectedHint: 'Install and use any of the agents; the overview appears at the next automatic scan (returning to this window triggers one)',
     archivedNote: (days, earliest) =>
       `For ${days} of those days (earliest ${earliest}) the source session files have already been auto-cleaned by the agent, so the numbers come from the local archive (hatched bars)`,
     byModel: 'By model (across projects; the Codex side approximates each session’s main model)',
-    detected: 'Detected', undetected: 'Not detected',
+    undetected: 'Not detected',
     unreadableConversations: (n) => `${n} ${plural('en', n, { one: 'conversation', other: 'conversations' })} couldn’t be read`,
     unreadableTip: 'agy may have changed its conversation format in an update; their usage is not counted',
     emptyGlobalLib: 'Every side’s global library is empty',

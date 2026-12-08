@@ -155,17 +155,14 @@ export const zh = {
 
   /** The global Agents page and the application shell (ticket 11) */
   agents: {
-    // Two entries, so the project count can be a control while the rest of the line stays text
-    // (agents-overview::REQ-007)
+    // The side card's third line, a control when one or more (agents-overview::REQ-007)
     sideProjects: (projects: number) => `${projects} 项目`,
-    sideRest: (skills: number, subagents: number) => `${skills} 全局 skills · ${subagents} subagents`,
     tabInstructions: '指令',
     notDetected: '本机未检测到任何 agent 侧的数据目录',
     notDetectedHint: '安装并使用任一 agent 后,下次自动扫描即可看到全景(切回本窗口会触发扫描)',
     archivedNote: (days: number, earliest: string) =>
       `其中 ${days} 天(最早 ${earliest})源会话文件已被 agent 自动清理,数值来自本地归档(斜纹柱)`,
     byModel: '按模型拆分(跨项目;Codex 侧为会话主模型近似)',
-    detected: '已检测',
     undetected: '未检测到',
     // The Antigravity side card's third line when the scan left conversations unread (agents-overview::REQ-003/AC-02)
     unreadableConversations: (n: number) => `${n} 个对话读不出`,
