@@ -17,11 +17,12 @@ instruction files are named by file, not by side. The page answers the form of:
 - the Antigravity side card's third line when the scan left conversations unread — 「3 个对话读不出」 in the
   warning colour, with its hover text, the figure above it unchanged;
 - plan usage on the side cards of the sides that record it, Claude Code and Codex: the plan name in the badge row; a
-  ring per usage window in the space right of the badge and figure lines, drawn in the side's colour, the used
+  ring per usage window in the space right of the badge and figure lines, drawn in the side's colour to the share left, that
   percentage inside and the window's name under it; under the rings one line 「6天3小时后重置」 when they all reset
   at the same time, and otherwise each ring's own time to its reset in its two largest units (「2小时18分」); the full
-  reading on hover — the reset's date, weekday and time, and when the agent recorded the reading; a window reset
-  since the last record and not used since as 0 % with 「未开始」 under it, or with 「下次使用时开始计时」 under the
+  reading on hover — what is left and what is used, the reset's date, weekday and time, and when the agent recorded
+  the reading; a used-up window as an empty ring at 0 %; a window reset since the last record and not used since as a
+  full ring at 100 % with 「未开始」 under it, or with 「下次使用时开始计时」 under the
   rings when every window is in that state; a plan name with no reading; Grok and Antigravity showing none;
 - the tabs Token / 「指令」 / Skills / Subagents / Plugins / MCP / Memory and how each lays out the sides;
 - Token: the daily trend chart stacked by provider, with its inline 30 / 60 / 90 span choice and its 「合计」 /
