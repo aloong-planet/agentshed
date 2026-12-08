@@ -42,13 +42,13 @@
   .b.a{background:var(--ag-bg);color:var(--ag-fg)}
   .b.miss{border:1px dashed var(--line-strong);color:var(--text-2);background:transparent;font-weight:400}
   /* A side card's third line when that side has conversations it could not read: the count in the warning
-     colour, in place of the summary */
+     colour, in place of the project count */
   .stat .s.side-warn{color:var(--warn-fg)}
   /* Plan usage. The badge row carries the plan name, cut with an ellipsis past its cap and whole on hover. A side with
-     a reading puts an energy orb per usage window in the space right of the badge and figure lines — a ball of still
-     liquid in the side's colour standing at the share left, that percentage inside, the window's name under it — so the
-     counts line keeps the card's full width. Under the orbs, one line says when they reset when they all reset at the
-     same time; otherwise each orb carries its own reset. */
+     a reading puts an energy orb per usage window to the right of the card's three lines — a ball of still liquid in
+     the side's colour standing at the share left, that percentage inside, the window's name under it — no taller than
+     those lines, so the card keeps its height and its project count lines up with the other cards'. Under the orbs, one
+     line says when they reset when they all reset at the same time; otherwise each orb carries its own reset. */
   .stat-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
   .stat-head{min-width:0}
   .stat-plan{min-width:0;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -424,7 +424,6 @@ const T = {
     quotaTip:(n,left,used,abs,rel,side,age)=>`${n}剩余 ${left}%(已用 ${used}%)\n${abs} 重置(还有 ${rel})\n${side} ${age}记下这个数`,
     quotaTipIdle:(n,abs,side,age)=>`${n}已于 ${abs} 重置,之后 ${side} 没有记下用量:剩余 100%\n新一轮从下次使用时开始计时\n上一条记录是${age}`,
     sideProjects:(p)=>`${p} 项目`,
-    sideRest:(s,a)=>`${s} 全局 skills · ${a} ${plural(a,'subagent','subagents')}`,
     byModel:'按模型拆分(跨项目;条形同用 provider 色)', byModelIn:(title,win)=>`${title} · ${win}`,
     noModelUsage:'该窗口内没有模型用量',
     trendContext:'(本地时区 · 日粒度 · 跨全部项目)',
@@ -471,7 +470,6 @@ const T = {
     quotaTip:(n,left,used,abs,rel,side,age)=>`${n}: ${left}% left (${used}% used)\nResets ${abs} (in ${rel})\n${side} recorded this ${age}`,
     quotaTipIdle:(n,abs,side,age)=>`${n} reset ${abs}, and ${side} has recorded no use since: 100% left\nThe next period starts with your next use\nThe last record was ${age}`,
     sideProjects:(p)=>`${p} ${plural(p,'project','projects')}`,
-    sideRest:(s,a)=>`${s} global ${plural(s,'skill','skills')} · ${a} ${plural(a,'subagent','subagents')}`,
     byModel:'By model (across projects; bars use the provider colours)', byModelIn:(title,win)=>`${title} · ${win}`,
     noModelUsage:'No model usage in this window',
     trendContext:'(local time zone · daily · across all projects)',
@@ -518,12 +516,12 @@ function applyI18n(){
 
 // ── mock:其余三个窗口按全部历史一列的形状缩放编造。
 //    形态要评判的是「同一份数据切成四个窗口后,各侧与各模型的**占比会变**」——所以四列不是等比缩放。
-//    n = 侧卡小字的三个计数(项目 / 全局 skills / subagents);项目数等于共享项目栏 mock 里该侧的行数
+//    projects = 侧卡第三行的项目数,等于共享项目栏 mock 里该侧的行数
 const SIDES = [
-  { id:'cl', key:'claude',      cls:'c', name:'CLAUDE CODE', on:true, n:[6,26,5] },
-  { id:'cx', key:'codex',       cls:'x', name:'CODEX',       on:true, n:[6,23,4] },
-  { id:'gk', key:'grok',        cls:'g', name:'GROK',        on:true, n:[4,7,1] },
-  { id:'ag', key:'antigravity', cls:'a', name:'ANTIGRAVITY', on:true, n:[2,9,3] }
+  { id:'cl', key:'claude',      cls:'c', name:'CLAUDE CODE', on:true, projects:6 },
+  { id:'cx', key:'codex',       cls:'x', name:'CODEX',       on:true, projects:6 },
+  { id:'gk', key:'grok',        cls:'g', name:'GROK',        on:true, projects:4 },
+  { id:'ag', key:'antigravity', cls:'a', name:'ANTIGRAVITY', on:true, projects:2 }
 ];
 // The demo's Grok project count (the harness sets it): zero draws the count as plain text
 let GROK_PROJECTS = 4;
@@ -630,15 +628,15 @@ function renderTotals(){
                  <div class="tot-k">${winLabel(ri)}</div><div class="tot-v">${fmt(v)}</div></button>`;
      }).join('')}</div>${compBlock()}`;
   // 各侧的量在各自侧卡的中间行,随选中窗口变。
-  // The third line carries the side's summary, or — for Antigravity with conversations it could not read —
+  // The third line carries the side's project count, or — for Antigravity with conversations it could not read —
   // that count in the warning colour; the figure above stays
   const projectCount = (s) => {
-    const p = s.id === 'gk' ? GROK_PROJECTS : s.n[0];
+    const p = s.id === 'gk' ? GROK_PROJECTS : s.projects;
     return p === 0 ? tr().sideProjects(0)
       : `<button type="button" class="stat-link" data-goto="project-list/list" data-goto-href="../project-list/prototype-list.html#arrive=${s.key}">${tr().sideProjects(p)}</button>`;
   };
   const third = (s) => s.id === 'ag' && UNREAD > 0 ? `<div class="s side-warn" title="${tr().unreadableTip}">${tr().unreadableConvs(UNREAD)}</div>`
-    : `<div class="s">${projectCount(s)} · ${tr().sideRest(s.n[1],s.n[2])}</div>`;
+    : `<div class="s">${projectCount(s)}</div>`;
   // The badge row: a side not detected says so; a detected side with a plan names it
   const badgeRest = (s, q) => !s.on ? tr().undetected
     : !q ? '' : `<span class="stat-plan" title="${q.plan}">${q.plan}</span>`;
@@ -647,9 +645,9 @@ function renderTotals(){
     const read = q && q.wins.length;
     return `<div class="stat side-${SIDE_PROVIDER[s.id]}"><div class="stat-top"><div class="stat-head">
         <div class="k"><span class="b ${s.cls}">${s.name}</span>${badgeRest(s, q)}</div>
-        <div class="v">${fmt(sideOf(RANGE,i))}</div></div>
-        ${read ? quotaBlock(q, QUOTA_SIDE_NAME[s.id]) : ''}</div>
-      ${third(s)}</div>`;
+        <div class="v">${fmt(sideOf(RANGE,i))}</div>
+        ${third(s)}</div>
+        ${read ? quotaBlock(q, QUOTA_SIDE_NAME[s.id]) : ''}</div></div>`;
   }).join('');
 }
 
@@ -998,8 +996,8 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
     $('skSides').innerHTML=SIDES.map((s,i)=>
       `<div class="stat"><div class="stat-top"><div class="stat-head">
          <div class="k"><span class="b ${s.cls}">${s.name}</span>${skLine(38,8)}</div>
-         <div class="v">${skLine([58,46,50,52][i],13)}</div></div>${s.id === 'cl' ? skQuota(2) : s.id === 'cx' ? skQuota(1) : ''}</div>
-         <div class="s">${skLine([150,140,120,132][i],8)}</div></div>`).join('');
+         <div class="v">${skLine([58,46,50,52][i],13)}</div>
+         <div class="s">${skLine([40,40,36,40][i],8)}</div></div>${s.id === 'cl' ? skQuota(2) : s.id === 'cx' ? skQuota(1) : ''}</div></div>`).join('');
   }
   $('skCompLg').innerHTML=skLine(64,8)+skLine(84,8)+skLine(56,8);
   $('skLegend').innerHTML=skLine(72,9)+skLine(64,9)+skLine(90,9);

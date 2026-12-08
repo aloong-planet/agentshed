@@ -12,12 +12,11 @@ instruction files are named by file, not by side. The page answers the form of:
 - the page head: the title row with the scanning hint inline; the four time-window totals cards (all history,
   today, the last 7 days, the last N days), which are the window selector; the composition bar under them (cache
   reads, uncached input, output); one side card per side, with its detection, its usage in the selected window and
-  its project / global skill / subagent counts, the project count opening the project list filtered to that side
-  and a count of zero staying plain text;
+  its project count, which opens the project list filtered to that side, a count of zero staying plain text;
 - the Antigravity side card's third line when the scan left conversations unread — 「3 个对话读不出」 in the
   warning colour, with its hover text, the figure above it unchanged;
 - plan usage on the side cards of Claude Code and Codex, which record it: the plan name in the badge row; an energy
-  orb per usage window, the 5-hour window included, in the space right of the badge and figure lines — a ball of
+  orb per usage window, the 5-hour window included, to the right of the card's three lines — a ball of
   liquid in the side's colour standing at the share left, its surface still but for a slight rise and fall, bubbles
   rising in it, falling from full to that level as the card appears, the percentage inside in the text colour, over the
   liquid as above it — and the window's name under it; under the orbs one line 「6天3小时后重置」 when they all reset
@@ -60,11 +59,11 @@ installing a global skill into a project, by the skill install prototype (protot
   its size — with the placeholders of the shared startup skeleton piece.
 - The memory file drawer: the shared file drawer around the shared Markdown preview block, the form the skill file
   drawer has on the skills view and plugins view prototypes; its error notices are the shared toast.
-- The side cards' badge, figure and counts lines, and the 「未检测到」 of a side not detected: drawn from the app's
-  Agents side cards.
+- The side cards' badge, figure and project count lines, and the 「未检测到」 of a side not detected: drawn from the
+  app's Agents side cards.
 - Plan usage on the side cards: the direction the owner gave — in the card's blank space, usage drawn as an energy
   ball whose level falls from full as the window is used, with motion (it replaced rings), the
-  「已检测」 label removed to make room, each reset shown with its usage, the liquid in the side's colour, a reset
+  「已检测」 label and the global skill and subagent counts removed to make room, each reset shown with its usage, the liquid in the side's colour, a reset
   given as a short countdown or a weekday and time rather than a count of days, windows that reset together sharing
   one 「resets in」 line, and no reading age on the card.
 - The side badges and chips (CC CX GK AG; CLAUDE CODE, CODEX, GROK, ANTIGRAVITY) and their colours: the shared
