@@ -45,8 +45,8 @@
      colour, in place of the summary */
   .stat .s.side-warn{color:var(--warn-fg)}
   /* Plan usage. The badge row carries the plan name, cut with an ellipsis past its cap and whole on hover. A side with
-     a reading puts an energy orb per usage window in the space right of the badge and figure lines — a ball of liquid
-     in the side's colour standing at the share left, that percentage inside, the window's name under it — so the
+     a reading puts an energy orb per usage window in the space right of the badge and figure lines — a ball of still
+     liquid in the side's colour standing at the share left, that percentage inside, the window's name under it — so the
      counts line keeps the card's full width. Under the orbs, one line says when they reset when they all reset at the
      same time; otherwise each orb carries its own reset. */
   .stat-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
@@ -58,24 +58,27 @@
   /* The liquid takes the card's side colour (its provider colour), set on the card as --side */
   .stat.side-anthropic{--side:var(--p-anthropic)}
   .stat.side-openai{--side:var(--p-openai)}
-  /* The energy orb (candidate A of candidates-agents.html): the surface is a wave drifting sideways over a slower one
-     going the other way; on appearing, the level falls from full to the share left */
+  .stat.side-google{--side:var(--p-google)}
+  /* Antigravity with an agy too old to report its usage: the badge row says how to get it */
+  .stat-plan-hint{white-space:nowrap}
+  /* The energy orb: a flat surface rising and falling a little, bubbles rising from the bottom to it; on appearing,
+     the level falls from full to the share left */
   .orb{position:relative;display:block;width:28px;height:28px}
   .orb svg{position:relative;display:block}
   .orb-shell{fill:none;stroke:var(--line);stroke-width:1.5}
   .orb-front{fill:var(--side)}
-  .orb-back{fill:var(--side);opacity:.4}
   .orb-mask{fill:var(--side)}
   .orb-pct{font-size:8px;font-weight:700;font-variant-numeric:tabular-nums;fill:var(--text)}
   /* The figure where the liquid covers it takes the card's colour, as if cut out of the liquid */
   .orb-pct-in{fill:var(--card)}
   .orb-liquid{animation:orb-drain 1.4s cubic-bezier(.25,.8,.25,1) both}
   @keyframes orb-drain{from{transform:translateY(-2px)}}
-  .orb-drift{animation:orb-drift 4s linear infinite}
-  .orb-back{animation:orb-drift-back 6.5s linear infinite}
-  @keyframes orb-drift{to{transform:translateX(-14px)}}
-  @keyframes orb-drift-back{from{transform:translateX(-14px)}to{transform:translateX(0)}}
-  @media (prefers-reduced-motion: reduce){.orb-liquid,.orb-drift,.orb-back{animation:none}}
+  .orb-bob{animation:orb-bob 2.8s ease-in-out infinite}
+  @keyframes orb-bob{50%{transform:translateY(.8px)}}
+  .orb-bubble{fill:var(--card);opacity:0;animation:orb-rise 3s ease-in infinite}
+  @keyframes orb-rise{0%{transform:translateY(var(--travel));opacity:0}20%{opacity:.85}85%{opacity:.85}
+    100%{transform:translateY(1.5px);opacity:0}}
+  @media (prefers-reduced-motion: reduce){.orb-liquid,.orb-bob{animation:none}.orb-bubble{display:none}}
   .quota-name{font-size:9.5px;line-height:12px;margin-top:1px;white-space:nowrap}
   .quota-reset{font-size:9.5px;line-height:12px;color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
   .tabs{display:flex;gap:2px}
@@ -398,7 +401,7 @@
     <p class="dh-note">启动各档在 app 里由渲染器是否已收到这次启动的首个快照、以及扫描的结果决定;app 内没有这个开关。</p>
     <p class="dh-note" id="demoUnreadNote">The Antigravity unreadable count comes from the conversation databases the scan could not read. The app has no such switch.</p>
     <p class="dh-note" id="demoNoProjNote">A side's project count comes from the projects its registry records. The app has no such switch.</p>
-    <p class="dh-note" id="demoPlanUsageNote">Plan usage comes from what each agent recorded itself: Claude Code's cached usage reading and plan name, and the rate limits in Codex's latest session event; the reading's age and each window's reset are measured against the clock. The app has no such switch.</p>
+    <p class="dh-note" id="demoPlanUsageNote">Plan usage comes from what each agent recorded itself — Claude Code's cached usage reading and plan name, and the rate limits in Codex's latest session event — and for Antigravity from what agy (1.5.22 or later) answers when asked; the reading's age and each window's reset are measured against the clock. The app has no such switch.</p>
     <p class="dh-note" id="demoAgentsMdNote" hidden>Which AGENTS.md files show depends on which of ~/.codex/AGENTS.md, ~/.gemini/AGENTS.md and ~/.gemini/config/AGENTS.md exist. The app has no such switch.</p>
     <p class="dh-note" id="demoUsageNote">用量三态在 app 里由本机记下的 token 用量决定(有没有记录、本日有没有用量);app 内没有这个开关。</p>
     <p class="dh-note" id="demoMfReadNote" hidden>The memory file read states come from reading the file the drawer opens; they apply to every file here. The app has no such switch.</p>
@@ -423,6 +426,9 @@ const T = {
     quotaName:{ '5h':'5 小时', weekly:'每周' },
     quotaTipName:{ '5h':'5 小时限额', weekly:'每周限额(全部模型)', model:(m)=>`${m} 每周限额` },
     quotaIdle:'未开始', quotaStartsOnUse:'下次使用时开始计时',
+    agyOld:'升级 agy 后显示用量', agyOldTip:'agy 1.5.22 起才能查询用量,这台机器上是 1.5.18',
+    quotaGroupTip:(g,left,w)=>`${g}剩余 ${left}%(按最紧的${w}窗口)`,
+    quotaGroupLine:(w,left,d)=>`${w}:剩余 ${left}%,${d}后重置`, quotaAsked:(a)=>`${a}向 agy 查询`,
     quotaTip:(n,left,used,abs,rel,side,age)=>`${n}剩余 ${left}%(已用 ${used}%)\n${abs} 重置(还有 ${rel})\n${side} ${age}记下这个数`,
     quotaTipIdle:(n,abs,side,age)=>`${n}已于 ${abs} 重置,之后 ${side} 没有记下用量:剩余 100%\n新一轮从下次使用时开始计时\n上一条记录是${age}`,
     sideProjects:(p)=>`${p} 项目`,
@@ -470,6 +476,9 @@ const T = {
     quotaName:{ '5h':'5-hour', weekly:'Weekly' },
     quotaTipName:{ '5h':'5-hour limit', weekly:'Weekly limit (all models)', model:(m)=>`${m} weekly limit` },
     quotaIdle:'Not started', quotaStartsOnUse:'Starts with your next use',
+    agyOld:'Update agy to see usage', agyOldTip:'agy reports usage from 1.5.22; this machine has 1.5.18',
+    quotaGroupTip:(g,left,w)=>`${g}: ${left}% left (its tightest window, ${w})`,
+    quotaGroupLine:(w,left,d)=>`${w}: ${left}% left, resets in ${d}`, quotaAsked:(a)=>`Asked agy ${a}`,
     quotaTip:(n,left,used,abs,rel,side,age)=>`${n}: ${left}% left (${used}% used)\nResets ${abs} (in ${rel})\n${side} recorded this ${age}`,
     quotaTipIdle:(n,abs,side,age)=>`${n} reset ${abs}, and ${side} has recorded no use since: 100% left\nThe next period starts with your next use\nThe last record was ${age}`,
     sideProjects:(p)=>`${p} ${plural(p,'project','projects')}`,
@@ -539,7 +548,8 @@ const RANGES = [
 // The demo's count of Antigravity conversations the scan could not read (the harness sets it)
 let UNREAD = 0;
 // Plan usage: what each agent recorded itself — the plan name, and per usage window the used percentage and the
-// reset time. Only Claude Code and Codex record one; a side missing here shows none. `ago` is how many minutes
+// reset time — and for Antigravity what agy answers when asked: per model group its windows. Grok has none; a side
+// missing here shows none. `ago` is how many minutes
 // before the demo clock the reading was recorded (null: a plan name but no reading); a window's `reset` is minutes
 // after the demo clock, negative once it has passed. The harness picks the state.
 const DEMO_NOW = new Date(2026, 11, 8, 22, 40);
@@ -547,20 +557,27 @@ let PLAN_USAGE = 'read';
 const PLAN_USAGE_STATES = {
   read: {
     cl: { plan:'Ultra', ago:3, wins:[{ k:'weekly', pct:40, reset:8840 }, { k:'model', model:'Fable', pct:73, reset:8840 }] },
-    cx: { plan:'Pro 100', ago:1908, wins:[{ k:'weekly', pct:58, reset:2763 }] }
+    cx: { plan:'Pro 100', ago:1908, wins:[{ k:'weekly', pct:58, reset:2763 }] },
+    ag: { ago:2, groups:[{ name:'Gemini', wins:[{ k:'5h', pct:20, reset:138 }, { k:'weekly', pct:5, reset:8840 }] },
+                         { name:'Claude & GPT', wins:[{ k:'5h', pct:0, reset:300 }, { k:'weekly', pct:36, reset:4300 }] }] }
   },
   // The most windows a side records, and Codex's longest plan name
   five: {
     cl: { plan:'Ultra', ago:1, wins:[{ k:'5h', pct:12, reset:138 }, { k:'weekly', pct:40, reset:8840 },
                                     { k:'model', model:'Fable', pct:73, reset:8840 }] },
-    cx: { plan:'Academic Researchers Plus', ago:410, wins:[{ k:'5h', pct:64, reset:-110 }, { k:'weekly', pct:100, reset:5070 }] }
+    cx: { plan:'Academic Researchers Plus', ago:410, wins:[{ k:'5h', pct:64, reset:-110 }, { k:'weekly', pct:100, reset:5070 }] },
+    ag: { ago:1, groups:[{ name:'Gemini', wins:[{ k:'5h', pct:100, reset:52 }, { k:'weekly', pct:40, reset:5070 }] },
+                         { name:'Claude & GPT', wins:[{ k:'5h', pct:30, reset:200 }, { k:'weekly', pct:88, reset:4300 }] }] }
   },
   past: {
     cl: { plan:'Ultra', ago:3, wins:[{ k:'weekly', pct:40, reset:8840 }, { k:'model', model:'Fable', pct:73, reset:8840 }] },
-    cx: { plan:'Pro 100', ago:12960, wins:[{ k:'weekly', pct:58, reset:-7200 }] }
+    cx: { plan:'Pro 100', ago:12960, wins:[{ k:'weekly', pct:58, reset:-7200 }] },
+    ag: { ago:2, groups:[{ name:'Gemini', wins:[{ k:'5h', pct:20, reset:138 }, { k:'weekly', pct:5, reset:8840 }] },
+                         { name:'Claude & GPT', wins:[{ k:'5h', pct:0, reset:300 }, { k:'weekly', pct:36, reset:4300 }] }] }
   },
   none: {
-    cl: { plan:'Ultra', ago:null, wins:[] }
+    cl: { plan:'Ultra', ago:null, wins:[] },
+    ag: { old:true }
   }
 };
 // The instructions tab's open entry, and which global AGENTS.md files the demo says exist (two = Codex's and
@@ -643,10 +660,12 @@ function renderTotals(){
     : `<div class="s">${projectCount(s)} · ${tr().sideRest(s.n[1],s.n[2])}</div>`;
   // The badge row: a side not detected says so; a detected side with a plan names it
   const badgeRest = (s, q) => !s.on ? tr().undetected
-    : !q ? '' : `<span class="stat-plan" title="${q.plan}">${q.plan}</span>`;
+    : !q ? '' : q.old ? `<span class="stat-plan-hint" title="${tr().agyOldTip}">${tr().agyOld}</span>`
+    : q.plan ? `<span class="stat-plan" title="${q.plan}">${q.plan}</span>` : '';
   document.getElementById('sideCards').innerHTML = SIDES.map((s,i)=>{
-    const q = s.on ? PLAN_USAGE_STATES[PLAN_USAGE][s.id] : undefined;
-    const read = q && q.wins.length;
+    const raw = s.on ? PLAN_USAGE_STATES[PLAN_USAGE][s.id] : undefined;
+    const q = raw && raw.groups ? { ...raw, wins: raw.groups.map(tightest) } : raw;
+    const read = q && q.wins && q.wins.length;
     return `<div class="stat side-${SIDE_PROVIDER[s.id]}"><div class="stat-top"><div class="stat-head">
         <div class="k"><span class="b ${s.cls}">${s.name}</span>${badgeRest(s, q)}</div>
         <div class="v">${fmt(sideOf(RANGE,i))}</div></div>
@@ -658,29 +677,33 @@ function renderTotals(){
 // Each side's colour is its provider's colour
 const SIDE_PROVIDER = { cl:'anthropic', cx:'openai', gk:'xai', ag:'google' };
 const QUOTA_SIDE_NAME = { cl:'Claude Code', cx:'Codex' };
+/** A model group's orb: the window with the least left, the sooner reset breaking a tie, named by its group */
+const tightest = (g) => ({ ...g.wins.reduce((a, w) => w.pct > a.pct || (w.pct === a.pct && w.reset < a.reset) ? w : a), model: g.name, group: g });
 /** How long ago a reading was recorded, and how long until a window resets (minutes from the demo clock) */
 const agoText = (m) => m < 1 ? tr().readAgo.now : m < 60 ? tr().readAgo.m(m) : m < 1440 ? tr().readAgo.h(Math.floor(m/60)) : tr().readAgo.d(Math.floor(m/1440));
 /** The time to a reset in its two largest units: 6d 3h, 2h 18m, 52m */
 const durText = (m) => { m = Math.max(1, Math.floor(m));
   return m >= 1440 ? tr().dur.d(Math.floor(m/1440), Math.floor(m%1440/60)) : m >= 60 ? tr().dur.h(Math.floor(m/60), m%60) : tr().dur.m(m); };
 const atClock = (m) => tr().resetAt(new Date(DEMO_NOW.getTime() + m*60000));
-const winName = (w) => w.k === 'model' ? w.model : tr().quotaName[w.k];
+const winName = (w) => w.group ? w.group.name : w.k === 'model' ? w.model : tr().quotaName[w.k];
 let ORB_N = 0;
-const WAVE_L = 14, WAVE_A = 1.4;
-// A wave four wavelengths long, filled down past the bottom: drifting it by one wavelength loops without a seam
-const WAVE = (() => { let d = 'M0,0'; for (let x = 0; x < 56; x += WAVE_L) d += ` Q${x+WAVE_L/4},${-WAVE_A} ${x+WAVE_L/2},0 T${x+WAVE_L},0`; return d + ' V40 H0 Z'; })();
 // The surface's height: above the top when full, below the bottom when empty
 const orbSurface = (left) => -2 + (1 - left/100) * 31;
-/** The orb: the liquid clipped to the ball, the share left inside — in the text colour above the surface and the
-    card's colour below it, through a mask that moves with the surface. A full window has nothing to drain. */
+/** The orb: the liquid clipped to the ball, bubbles rising in it, the share left inside — in the text colour above the
+    surface and the card's colour below it, through a mask that moves with the surface. A full window has nothing to
+    drain; an empty one has no bubbles. */
 function orb(left, full){
   const id = 'orb' + (++ORB_N), y = orbSurface(left).toFixed(2);
   const level = `class="orb-liquid" style="transform:translateY(${y}px)${full ? ';animation:none' : ''}"`;
+  const surf = (cls) => `<rect class="${cls} orb-bob" x="-2" y="0" width="32" height="40"/>`;
+  const travel = (29 - y).toFixed(1);
+  const bubbles = left === 0 ? '' : [[8,1,0],[15,1.3,1.1],[20,.9,2.2]].map(([x,r,d]) =>
+    `<circle class="orb-bubble" cx="${x}" cy="0" r="${r}" style="--travel:${travel}px;animation-delay:${d}s"/>`).join('');
   const pct = (cls, extra) => `<text class="orb-pct ${cls}" x="14" y="14.4" text-anchor="middle" dominant-baseline="middle"${extra}>${left}%</text>`;
   return `<span class="orb"><svg width="28" height="28" viewBox="0 0 28 28">
       <defs><clipPath id="${id}c"><circle cx="14" cy="14" r="13"/></clipPath>
-        <mask id="${id}m" style="mask-type:alpha"><g ${level}><path class="orb-mask orb-drift" d="${WAVE}"/></g></mask></defs>
-      <g clip-path="url(#${id}c)"><g ${level}><path class="orb-back" d="${WAVE}"/><path class="orb-front orb-drift" d="${WAVE}"/></g></g>
+        <mask id="${id}m" style="mask-type:alpha"><g ${level}>${surf('orb-mask')}</g></mask></defs>
+      <g clip-path="url(#${id}c)"><g ${level}>${surf('orb-front')}${bubbles}</g></g>
       <circle class="orb-shell" cx="14" cy="14" r="13.25"/>
       ${pct('', '')}${pct('orb-pct-in', ` mask="url(#${id}m)" aria-hidden="true"`)}
     </svg></span>`;
@@ -703,7 +726,10 @@ function quotaBlock(q, side){
 function quotaWindow(w, ago, side, ownReset){
   const idle = w.reset <= 0, left = idle ? 100 : Math.max(0, 100 - w.pct);
   const tipName = w.k === 'model' ? tr().quotaTipName.model(w.model) : tr().quotaTipName[w.k];
-  const tip = idle ? tr().quotaTipIdle(tipName, atClock(w.reset), side, agoText(ago))
+  const tip = w.group ? [tr().quotaGroupTip(w.group.name, left, tr().quotaName[w.k]),
+      ...w.group.wins.map((g) => tr().quotaGroupLine(tr().quotaName[g.k], Math.max(0, 100 - g.pct), durText(g.reset))),
+      tr().quotaAsked(agoText(ago))].join('\n')
+    : idle ? tr().quotaTipIdle(tipName, atClock(w.reset), side, agoText(ago))
     : tr().quotaTip(tipName, left, w.pct, atClock(w.reset), durText(w.reset), side, agoText(ago));
   return `<div class="quota-w" title="${tip}">
       ${orb(left, idle)}
@@ -1001,7 +1027,7 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
     $('skSides').innerHTML=SIDES.map((s,i)=>
       `<div class="stat"><div class="stat-top"><div class="stat-head">
          <div class="k"><span class="b ${s.cls}">${s.name}</span>${skLine(38,8)}</div>
-         <div class="v">${skLine([58,46,50,52][i],13)}</div></div>${s.id === 'cl' ? skQuota(2) : s.id === 'cx' ? skQuota(1) : ''}</div>
+         <div class="v">${skLine([58,46,50,52][i],13)}</div></div>${s.id === 'cl' || s.id === 'ag' ? skQuota(2) : s.id === 'cx' ? skQuota(1) : ''}</div>
          <div class="s">${skLine([150,140,120,132][i],8)}</div></div>`).join('');
   }
   $('skCompLg').innerHTML=skLine(64,8)+skLine(84,8)+skLine(56,8);

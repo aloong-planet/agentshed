@@ -15,7 +15,6 @@ window.PROTOTYPE_APP = { name: 'Agentshed', icon: '../../build/icon.png' }
 
 window.PROTOTYPES = [
   { module: 'agents-page',   type: 'ui',    id: 'agents',       name: 'Agents 全局页(默认落地 · 含启动骨架)', path: 'agents-page/prototype-agents.html' },
-  { module: 'agents-page',   type: 'candidates', id: 'agents-orb', name: '侧卡用量能量球 · 三选一', path: 'agents-page/candidates-agents.html' },
   { module: 'shell',         type: 'ui',    id: 'app-shell',    name: '双栏壳与扫描态',       path: 'shell/prototype-app-shell.html' },
   { module: 'project-list',  type: 'ui',    id: 'list',         name: '项目图鉴列表(含启动骨架)', path: 'project-list/prototype-list.html' },
   { module: 'project-list',  type: 'logic', id: 'visibility',   name: '项目可见性状态机',     path: 'project-list/visibility/index.html' },
