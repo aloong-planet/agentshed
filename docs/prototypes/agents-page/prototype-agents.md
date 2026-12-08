@@ -16,19 +16,17 @@ instruction files are named by file, not by side. The page answers the form of:
   and a count of zero staying plain text;
 - the Antigravity side card's third line when the scan left conversations unread — 「3 个对话读不出」 in the
   warning colour, with its hover text, the figure above it unchanged;
-- plan usage on the side cards of Claude Code and Codex, which record it, and of Antigravity, whose agy answers when
-  asked: the plan name in the badge row; an
-  energy orb per usage window in the space right of the badge and figure lines — a ball of liquid in the side's colour
-  standing at the share left, its surface still but for a slight rise and fall, bubbles rising in it, falling from full to that level as the card appears, the
-  percentage inside cut out of the liquid where the liquid covers it — and the window's name under it; under the orbs one line 「6天3小时后重置」 when they all reset
+- plan usage on the side cards of Claude Code and Codex, which record it: the plan name in the badge row; an energy
+  orb per usage window, the 5-hour window included, in the space right of the badge and figure lines — a ball of
+  liquid in the side's colour standing at the share left, its surface still but for a slight rise and fall, bubbles
+  rising in it, falling from full to that level as the card appears, the percentage inside in the text colour, over the
+  liquid as above it — and the window's name under it; under the orbs one line 「6天3小时后重置」 when they all reset
   at the same time, and otherwise each orb's own time to its reset in its two largest units (「2小时18分」); the full
   reading on hover — what is left and what is used, the reset's date, weekday and time, and when the agent recorded
   the reading; a used-up window as an empty orb at 0 %; a window reset since the last record and not used since as a
   full orb at 100 % with 「未开始」 under it, or with 「下次使用时开始计时」 under the
-  orbs when every window is in that state; a plan name with no reading; Antigravity's
-  orbs one per model group, named as agy names it without its trailing 「models」 (「Gemini」, 「Claude and GPT」),
-  each at the group's tightest window — a window not started counting as full — with the group's full name, its models
-  and every window of the group on hover, and 「升级 agy 后显示用量」 in its badge row when agy is too old to answer; Grok showing none;
+  orbs when every window is in that state; a plan name with no reading; Grok and
+  Antigravity showing none;
 - the tabs Token / 「指令」 / Skills / Subagents / Plugins / MCP / Memory and how each lays out the sides;
 - Token: the daily trend chart stacked by provider, with its inline 30 / 60 / 90 span choice and its 「合计」 /
   per-side switch, the days outside the selected window dimmed; the per-model rows of the selected window; every
@@ -90,11 +88,10 @@ descriptions, file contents) stay as written in every language.
     records; none draws that card's count as plain text.
   - 「Plan usage」 — read / 5-hour windows · long plan / Codex window reset since / nothing read, shown outside the
     skeleton: decided by what Claude Code and Codex recorded themselves — Claude Code's cached usage reading and
-    plan name, the rate limits of Codex's latest session event — and by what agy answers when asked, measured against
-    the clock. 「5-hour windows · long
+    plan name, the rate limits of Codex's latest session event — measured against the clock. 「5-hour windows · long
     plan」 draws the most windows a side records, Codex's longest plan name, and Codex's 5-hour window not started
     since its reset beside a used-up weekly one; 「nothing read」 draws a Claude Code
-    plan name with no reading, nothing for Codex, and Antigravity with an agy too old to answer. The page's clock is fixed at 8 December 22:40.
+    plan name with no reading, and nothing for Codex. The page's clock is fixed at 8 December 22:40.
   - 「用量」 — 有数据 / 本日无用量 / 全空, shown on every tab outside the skeleton: decided by the token usage recorded
     on this machine (whether any is recorded, whether today has any). The state reaches the trend chart as well
     as the cards and the model rows.
@@ -119,9 +116,6 @@ descriptions, file contents) stay as written in every language.
   Codex 0.170.0, 「Academic Researchers Plus」, is drawn, while the names Codex gives three newer plan codes (law,
   financial services, a consumption plan) were not measured.
 - Window names: Claude Code's model-scoped window is drawn with 「Fable」; Codex's model-scoped limits are not drawn.
-- Antigravity: the groups, their model lists and windows are as agy 1.5.26 answered on this machine — two groups,
-  「Gemini Models」 and 「Claude and GPT models」, each with a 5-hour and a weekly window. agy names no plan, so none
-  is drawn. Other accounts may get other groups.
 
 ## Invalidated conclusions
 
