@@ -130,12 +130,12 @@ describe('the tooltip of an orb (plan-usage::REQ-007, REQ-005/AC-02)', () => {
       '每周限额(全部模型)剩余 60%(已用 40%)\n12月15日星期二 2:00 重置(还有 6天3小时)\nClaude Code 3 分钟前记下这个数')
   })
 
-  it('shows the agent\'s share used rounded up to a whole percent, past 100 as given', () => {
+  it('shows the agent\'s share used rounded up to a whole percent, below 0 as 0 and past 100 not held', () => {
     const tip = (usedPercent: number): string =>
       planUsageView(usage({ kind: 'session', usedPercent }), 'codex', NOW, 'en').orbs[0].tip.split('\n')[0]
-    expect([tip(12.5), tip(0.4), tip(40), tip(101), tip(-3)]).toEqual([
+    expect([tip(12.5), tip(0.4), tip(40), tip(100.2), tip(-3)]).toEqual([
       '5-hour limit: 87% left (13% used)', '5-hour limit: 99% left (1% used)', '5-hour limit: 60% left (40% used)',
-      '5-hour limit: 0% left (101% used)', '5-hour limit: 100% left (-3% used)'])
+      '5-hour limit: 0% left (101% used)', '5-hour limit: 100% left (0% used)'])
   })
 
   it('leaves out the reset line for a window with no reset time (plan-usage::REQ-007/AC-03)', () => {
@@ -168,6 +168,11 @@ describe('an orb\'s key (plan-usage::REQ-008/AC-02)', () => {
     const before = keys(list)
     expect(new Set(before).size).toBe(list.length)
     expect(keys([{ kind: 'session', usedPercent: 1 }, ...list]).slice(1)).toEqual(before)
+    // A window of a kind already listed, ahead of the others of that kind: another model's weekly window before Fable,
+    // another length before the 5-hour one
+    const inserted = keys([list[0], { kind: 'weekly_scoped', name: 'Sonnet', usedPercent: 1 }, ...list.slice(1, 4),
+      { kind: 'minutes', minutes: 4320, usedPercent: 1 }, ...list.slice(4)])
+    expect([inserted[0], ...inserted.slice(2, 5), ...inserted.slice(6)]).toEqual(before)
     expect(keys(list.map(w => ({ ...w, usedPercent: 50, resetsAt: TUE_2AM })))).toEqual(before)
     expect(keys(list, 'zh')).toEqual(before)
   })

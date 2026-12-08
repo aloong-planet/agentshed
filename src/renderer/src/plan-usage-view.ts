@@ -125,9 +125,10 @@ export function planUsageView(usage: PlanUsage, side: AgentSide, now: number, la
         tip: [t.tipResetSince(full, at, sideName), t.tipNextPeriod, t.tipLastRecord(ago)].join('\n') }
     }
     const left = shareLeft(w.usedPercent)
-    // The share used beside it is the agent's own, rounded up to a whole percent and not held to 0–100: within that
-    // range the two make 100, and a share used past 100 shows as given while the orb stops at 0 (plan-usage::REQ-007/AC-01)
-    const lines = [t.tipShare(full, left, Math.ceil(w.usedPercent))]
+    // The share used beside it is the agent's own rounded up to a whole percent, below 0 taken as 0 as the orb takes it:
+    // within 0–100 the two make 100, and past 100 it is not held, so an overage shows while the orb stops at 0
+    // (plan-usage::REQ-007/AC-01)
+    const lines = [t.tipShare(full, left, Math.max(0, Math.ceil(w.usedPercent)))]
     let label: string | undefined
     if (w.resetsAt !== undefined) {
       label = countdown(lang, w.resetsAt - now)
