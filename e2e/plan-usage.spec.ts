@@ -1,6 +1,10 @@
 // Plan usage on the agents page's side cards (plan-usage): what the Claude Code card draws from the config file Claude
-// Code wrote, how it moves, and how it survives a relaunch. The rules behind each figure, name and label are unit-tested
-// (plan-usage-view.test.ts, claude-plan-usage.test.ts); these cases prove the wiring, the geometry and the motion.
+// Code wrote and the Codex card from the rate limits Codex wrote into its rollouts, how they move, and how they survive a
+// relaunch. The rules behind each figure, name and label are unit-tested (plan-usage-view.test.ts,
+// claude-plan-usage.test.ts, codex-plan-usage.test.ts, and token-stats.test.ts for which Codex record is read); these
+// cases prove the wiring, the geometry and the motion.
+//
+// The fixture rollout's usage events carry `rate_limits` with the key set Codex writes (the same research file).
 //
 // The fixture config follows the shape Claude Code 2.1.327 writes (~/research/agent-plan-usage/local-sources.md): the
 // account's e-mail and organisation beside the plan name, and a cache whose `limits` entries carry `group`, `severity`,
@@ -72,6 +76,41 @@ function mkPlanHome(reading: Reading): { home: string; write: (r: Reading) => vo
   return { home, write }
 }
 
+/** One Codex usage event's rate limits, as a rollout line writes them: the share used and reset of a 5-hour primary and
+ * a weekly secondary window, under a plan code */
+interface CodexLimits { plan: string; primary: [number, number]; secondary: [number, number] }
+function codexEvent(at: number, l: CodexLimits): string {
+  const win = ([used, resets]: [number, number], minutes: number): Record<string, number> =>
+    ({ used_percent: used, window_minutes: minutes, resets_at: Math.floor(resets / 1000) })
+  return JSON.stringify({
+    timestamp: new Date(at).toISOString(), type: 'event_msg',
+    payload: {
+      type: 'token_count', info: null,
+      rate_limits: {
+        limit_id: 'codex', limit_name: null, primary: win(l.primary, 300), secondary: win(l.secondary, 10080),
+        credits: { has_credits: false, unlimited: false, balance: null }, plan_type: l.plan, rate_limit_reached_type: null
+      }
+    }
+  })
+}
+
+/** A Codex rollout in the home's first project with one usage event per reading, in order; its path */
+function mkCodexRollout(home: string, readings: Array<[number, CodexLimits]>): string {
+  const dir = join(home, '.codex', 'sessions', '2026', '12', '07')
+  mkdirSync(dir, { recursive: true })
+  const cwd = join(home, 'proj-a')
+  const start = new Date(readings[0][0]).toISOString()
+  const lines = [
+    JSON.stringify({ timestamp: start, type: 'session_meta', payload: { id: '019f0000-0000-7000-8000-0000000c0dex', cwd } }),
+    JSON.stringify({ timestamp: start, type: 'turn_context', payload: { model: 'gpt-5.6-sol', cwd } }),
+    JSON.stringify({ timestamp: start, type: 'event_msg', payload: { type: 'user_message', message: 'how much is left' } }),
+    ...readings.map(([at, l]) => codexEvent(at, l))
+  ]
+  const file = join(dir, 'rollout-2026-12-07T09-00-00-019f0000-0000-7000-8000-0000000c0dex.jsonl')
+  writeFileSync(file, `${lines.join('\n')}\n`)
+  return file
+}
+
 const card = (win: Page, side: 'claude' | 'codex' | 'grok' | 'antigravity'): Locator => win.locator(`.pane-head .stats .stat.side-${side}`)
 const claude = (win: Page): Locator => card(win, 'claude')
 
@@ -109,9 +148,9 @@ Promise<{ app: ElectronApplication; win: Page; errors: string[]; userData: strin
   return { app, win: await app.firstWindow(), errors, userData }
 }
 
-// plan-usage::REQ-001/AC-01, AC-03, REQ-002/AC-01, REQ-003/AC-01, AC-02 (liquid present), AC-04, REQ-004/AC-01 (wiring),
-// REQ-006/AC-02 (per-orb labels), AC-03, AC-04, REQ-007/AC-01 (wiring), REQ-008/AC-01, AC-02 (the page opening).
-test('the Claude Code card reads its plan and one orb per limit, in order, level in a row beside its three lines', async () => {
+// plan-usage::REQ-001/AC-01, AC-03, REQ-002/AC-01, REQ-003/AC-01, AC-02 (an arc present), AC-04, REQ-004/AC-01 (wiring),
+// REQ-006/AC-02 (per-ring labels), AC-03, AC-04, REQ-007/AC-01 (wiring), REQ-008/AC-01, AC-02 (the page opening).
+test('the Claude Code card reads its plan and one ring per limit, in order, level in a row beside its three lines, and a card without plan usage keeps no room for it', async () => {
   const now = Date.now()
   const plan = 'Max <b>(20x)</b> & Team Enterprise Plus'
   const { home } = mkPlanHome({ plan, limits: [
@@ -123,7 +162,7 @@ test('the Claude Code card reads its plan and one orb per limit, in order, level
   const { win } = l
   try {
     const cl = claude(win)
-    await expect(cl.locator('.orb-pct')).toHaveText(['60%', '27%', '0%'])
+    await expect(cl.locator('.quota-pct')).toHaveText(['60%', '27%', '0%'])
 
     // The card keeps its three lines with the plan name on the first, after the chip (REQ-002/AC-01, REQ-003/AC-01)
     expect(await cl.locator('.stat-head').evaluate((head) => [...head.children].map((n) => n.className))).toEqual(['k', 'v', 's'])
@@ -140,27 +179,28 @@ test('the Claude Code card reads its plan and one orb per limit, in order, level
       color: getComputedStyle(el).color, row: getComputedStyle(el.parentElement as Element).color
     }))).toEqual({ width: 96, cut: true, overflow: 'ellipsis', color: 'rgb(120, 119, 116)', row: 'rgb(120, 119, 116)' })
 
-    // One orb per limit, 28 px across, in the order recorded, right of the three lines and level in a row — the window
+    // One ring per limit, 28 px across, in the order recorded, right of the three lines and level in a row — the window
     // with no reset time too, though only the others carry a label — each named under it (REQ-003/AC-01, AC-04,
     // REQ-004/AC-01, REQ-006/AC-04)
     await expect(cl.locator('.quota-name')).toHaveText(['Weekly', 'Fable', '5-hour'])
     const geometry = await cl.evaluate((el) => {
       const head = el.querySelector('.stat-head')?.getBoundingClientRect()
-      return { headRight: head?.right ?? NaN, orbs: [...el.querySelectorAll('.orb')].map((o) => {
+      return { headRight: head?.right ?? NaN, rings: [...el.querySelectorAll('.quota-ring')].map((o) => {
         const r = o.getBoundingClientRect()
         return [r.width, r.height, r.left, r.top]
       }) }
     })
-    expect(geometry.orbs.map(([w, h]) => [w, h])).toEqual([[28, 28], [28, 28], [28, 28]])
-    expect(geometry.orbs.map(([, , , y]) => y)).toEqual(Array(3).fill(geometry.orbs[0][3]))
-    const lefts = geometry.orbs.map(([, , x]) => x)
+    expect(geometry.rings.map(([w, h]) => [w, h])).toEqual([[28, 28], [28, 28], [28, 28]])
+    expect(geometry.rings.map(([, , , y]) => y)).toEqual(Array(3).fill(geometry.rings[0][3]))
+    const lefts = geometry.rings.map(([, , x]) => x)
     expect(lefts[0]).toBeGreaterThanOrEqual(geometry.headRight)
     expect([...lefts].sort((p, q) => p - q)).toEqual(lefts)
 
-    // The liquid is drawn in the orb (REQ-003/AC-02); its colour, and the figure's, are read in both appearances below
-    await expect(cl.locator('.orb-front')).toHaveCount(3)
+    // A track and an arc in each ring (REQ-003/AC-02); their colours, and the figure's, are read in both appearances below
+    await expect(cl.locator('.quota-track')).toHaveCount(3)
+    await expect(cl.locator('.quota-arc')).toHaveCount(3)
 
-    // Each orb's own label on the project count's baseline, and none for the window with no reset time, so no shared
+    // Each ring's own label on the project count's baseline, and none for the window with no reset time, so no shared
     // line (REQ-006/AC-02, AC-03, AC-04)
     await expect(cl.locator('.quota-w')).toHaveCount(3)
     await expect(cl.locator('.quota-w .quota-reset')).toHaveText(['6d 3h', '1d 5h'])
@@ -177,17 +217,22 @@ test('the Claude Code card reads its plan and one orb per limit, in order, level
     const heights = await naturalHeights(win)
     expect(heights).toEqual(Array(4).fill(heights[2]))
 
-    // Motion: the surface rises and falls, bubbles rise in an orb with liquid and none in the empty one, and each orb
-    // with liquid falls from full on the page opening (REQ-008/AC-01, AC-02)
-    await expect(cl.locator('.orb')).toHaveCount(3)
-    expect(await cl.locator('.orb').evaluateAll((orbs) => orbs.map((o) => o.querySelectorAll('.orb-bubble').length))).toEqual([3, 3, 0])
-    const first = await cssAnimations(cl.locator('.orb').first(), true)
-    expect(first).toEqual(expect.arrayContaining([['orb-bob', 'running'], ['orb-rise', 'running']]))
-    expect(first.map(([n]) => n)).toContain('orb-drain')
+    // Motion: each ring's arc sweeps from full on the page opening, and nothing else moves (REQ-008/AC-01, AC-02)
+    expect((await cssAnimations(cl.locator('.quota'), true)).map(([n]) => n)).toEqual(Array(3).fill('quota-sweep'))
 
-    // Grok and Antigravity: no plan name, no orb, nothing in their place; Codex none until it records (REQ-001/AC-03)
-    for (const side of ['codex', 'grok', 'antigravity'] as const)
-      expect(await card(win, side).locator('.stat-plan, .quota, .orb, .sk-ph').count(), side).toBe(0)
+    // Codex, Grok and Antigravity record none in this home: no plan name, no ring, nothing in their place, and no room
+    // kept for it — each card is as wide as its three lines with its padding and border (REQ-001/AC-03)
+    for (const side of ['codex', 'grok', 'antigravity'] as const) {
+      const c = card(win, side)
+      expect(await c.locator('.stat-plan, .quota, .quota-ring, .sk-ph').count(), side).toBe(0)
+      const widths = await c.evaluate((el) => {
+        const cs = getComputedStyle(el)
+        const frame = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const
+        return [el.getBoundingClientRect().width,
+          (el.querySelector('.stat-head')?.getBoundingClientRect().width ?? NaN) + frame.reduce((t, k) => t + parseFloat(cs[k]), 0)]
+      })
+      expect(Math.abs(widths[0] - widths[1]), side).toBeLessThan(0.5)
+    }
     expect(l.errors).toEqual([])
   } finally {
     await closeApp(l.app)
@@ -196,10 +241,59 @@ test('the Claude Code card reads its plan and one orb per limit, in order, level
   }
 })
 
-// plan-usage::REQ-002/AC-02 (the name alone), REQ-008/AC-02 (a first reading falls; a later one or the page's
-// return moves the level with no fall; a window not started is drawn full), REQ-009/AC-01, REQ-005/AC-01, REQ-006/AC-02
+// plan-usage::REQ-001/AC-02 (wiring), REQ-002/AC-01, REQ-003/AC-01, REQ-004/AC-02, REQ-006/AC-03 and REQ-009/AC-01 on the
+// Codex card.
+test('the Codex card reads its plan and its primary then secondary window from its rollouts, level beside its three lines, and a later record replaces them', async () => {
+  // Codex writes reset times in whole seconds: the 5-hour one sits 45 s past a whole minute, so its minutes read the same
+  // however long the launch takes up to that
+  const now = Date.now()
+  const limits = (primary: number): CodexLimits =>
+    ({ plan: 'prolite', primary: [primary, now + 2 * HOUR + 30 * MIN + 45_000], secondary: [73, now + 6 * DAY + 3 * HOUR + 30 * MIN] })
+  const { home } = mkPlanHome({})
+  const rollout = mkCodexRollout(home, [[now - 2 * MIN, limits(40)]])
+  const l = await start(home, { AGENTSHED_RESCAN_MS: '500' })
+  const { win } = l
+  try {
+    const cx = card(win, 'codex')
+    await expect(cx.locator('.quota-pct')).toHaveText(['60%', '27%'])
+    await expect(cx.locator('.k .stat-plan')).toHaveText('Pro 100')
+    await expect(cx.locator('.quota-name')).toHaveText(['5-hour', 'Weekly'])
+
+    // Two rings, primary first, right of the three lines and level in a row; each label on the project count's baseline
+    const geometry = await cx.evaluate((el) => {
+      const head = el.querySelector('.stat-head')?.getBoundingClientRect()
+      return { headRight: head?.right ?? NaN, rings: [...el.querySelectorAll('.quota-ring')].map((o) => {
+        const r = o.getBoundingClientRect()
+        return [r.left, r.top]
+      }) }
+    })
+    expect(geometry.rings).toHaveLength(2)
+    expect(geometry.rings[0][0]).toBeGreaterThanOrEqual(geometry.headRight)
+    expect(geometry.rings[1][0]).toBeGreaterThan(geometry.rings[0][0])
+    expect(geometry.rings[1][1]).toBe(geometry.rings[0][1])
+    await expect(cx.locator('.quota-w .quota-reset')).toHaveText(['2h 30m', '6d 3h'])
+    const projectLine = await baseline(cx.locator('.s'))
+    for (const label of await cx.locator('.quota-w .quota-reset').all()) expect(Math.abs((await baseline(label)) - projectLine)).toBeLessThan(0.5)
+
+    // The card keeps the height it has without them: as tall as each card without plan usage (REQ-003/AC-01)
+    const heights = await naturalHeights(win)
+    expect(heights).toEqual(Array(4).fill(heights[2]))
+
+    // Codex records again: a rescan reads the later record and its figure replaces the one shown (REQ-009/AC-01)
+    writeFileSync(rollout, `${readFileSync(rollout, 'utf8')}${codexEvent(now - MIN, limits(80))}\n`)
+    await expect(cx.locator('.quota-pct')).toHaveText(['20%', '27%'])
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeApp(l.app)
+    rmSync(home, { recursive: true, force: true })
+    rmSync(l.userData, { recursive: true, force: true })
+  }
+})
+
+// plan-usage::REQ-002/AC-02 (the name alone), REQ-008/AC-02 (a first reading sweeps; a later one or the page's
+// return moves the arc with no sweep; a window not started is drawn full), REQ-009/AC-01, REQ-005/AC-01, REQ-006/AC-02
 // and AC-03 (the shared line).
-test('a rescan\'s reading replaces the one shown: orbs fall on the first, a later one or the page\'s return moves the level, and windows reset are full and still', async () => {
+test('a rescan\'s reading replaces the one shown: arcs sweep on the first, a later one or the page\'s return moves the arc, and windows reset are full and still', async () => {
   const { home, write } = mkPlanHome({ plan: 'Ultra' })
   const l = await start(home, { AGENTSHED_RESCAN_MS: '500' })
   const { win } = l
@@ -211,27 +305,28 @@ test('a rescan\'s reading replaces the one shown: orbs fall on the first, a late
     await expect(cl.locator('.quota')).toHaveCount(0)
 
     // The first reading: two weekly windows resetting microseconds apart share one line on the project count's
-    // baseline, and each orb falls from full
+    // baseline, and each arc sweeps from full
     const reset = Date.now() + 6 * DAY + 3 * HOUR + 30 * MIN
     write({ plan: 'Ultra', limits: [{ kind: 'weekly_all', percent: 40, resets: reset }, { kind: 'weekly_scoped', percent: 73, resets: reset + 0.5, model: 'Fable' }] })
-    await expect(cl.locator('.orb-pct')).toHaveText(['60%', '27%'])
+    await expect(cl.locator('.quota-pct')).toHaveText(['60%', '27%'])
     await expect(cl.locator('.quota > .quota-reset')).toHaveText('Resets in 6d 3h')
     await expect(cl.locator('.quota-w .quota-reset')).toHaveCount(0)
     expect(Math.abs((await baseline(cl.locator('.quota > .quota-reset'))) - (await baseline(cl.locator('.s'))))).toBeLessThan(0.5)
-    const liquid = cl.locator('.orb-liquid').first()
-    expect((await cssAnimations(liquid)).map(([n]) => n)).toEqual(['orb-drain'])
-    await expect.poll(() => cssAnimations(liquid)).toEqual([['orb-drain', 'finished']])
-    await liquid.evaluate((el) => el.setAttribute('data-probe', 'kept'))
+    const arc = cl.locator('.quota-arc').first()
+    const dash = (): Promise<string> => arc.evaluate((el) => getComputedStyle(el).strokeDashoffset)
+    expect((await cssAnimations(arc)).map(([n]) => n)).toEqual(['quota-sweep'])
+    await expect.poll(() => cssAnimations(arc)).toEqual([['quota-sweep', 'finished']])
+    await arc.evaluate((el) => el.setAttribute('data-probe', 'kept'))
 
-    // A later reading: the same orb, its fall not run again, its level moving to the new share
+    // A later reading: the same ring, its sweep not run again, its arc moving to the new share
     write({ plan: 'Ultra', limits: [{ kind: 'weekly_all', percent: 55, resets: reset }, { kind: 'weekly_scoped', percent: 73, resets: reset + 0.5, model: 'Fable' }] })
-    await expect(cl.locator('.orb-pct').first()).toHaveText('45%')
-    await expect(cl.locator('.orb-liquid[data-probe="kept"]')).toHaveCount(1)
-    expect(await cssAnimations(liquid)).toEqual([['orb-drain', 'finished']])
-    // -2 + (1 - 45 / 100) * 31
-    await expect.poll(() => liquid.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, 15.05)')
+    await expect(cl.locator('.quota-pct').first()).toHaveText('45%')
+    await expect(cl.locator('.quota-arc[data-probe="kept"]')).toHaveCount(1)
+    expect(await cssAnimations(arc)).toEqual([['quota-sweep', 'finished']])
+    // The part of the circumference not drawn: 2 * pi * 12 * (1 - 45 / 100)
+    await expect.poll(dash).toBe('41.47px')
 
-    // Back on the page from another, each orb is drawn again at the level it last showed, with no fall
+    // Back on the page from another, each ring is drawn again at the share it last showed, with no sweep
     const away = async (): Promise<void> => {
       await win.locator('.rail .ri').nth(1).click()
       await expect(win.locator('.stat.side-claude')).toHaveCount(0)
@@ -239,36 +334,36 @@ test('a rescan\'s reading replaces the one shown: orbs fall on the first, a late
     const transitions = (el: Locator): Promise<number> => el.evaluate((n) => n.getAnimations().filter((a) => a instanceof CSSTransition).length)
     await away()
     await win.locator('.rail .ri').nth(0).click()
-    await expect(cl.locator('.orb-pct')).toHaveText(['45%', '27%'])
-    expect(await cssAnimations(liquid)).toEqual([])
-    expect(await transitions(liquid)).toBe(0)
-    expect(await liquid.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, 15.05)')
+    await expect(cl.locator('.quota-pct')).toHaveText(['45%', '27%'])
+    expect(await cssAnimations(arc)).toEqual([])
+    expect(await transitions(arc)).toBe(0)
+    expect(await dash()).toBe('41.47px')
 
-    // A reading that came while the page was away: the level moves from the one last shown to the new share, no fall
+    // A reading that came while the page was away: the arc moves from the share last shown to the new one, no sweep
     await away()
     write({ plan: 'Ultra', limits: [{ kind: 'weekly_all', percent: 80, resets: reset }, { kind: 'weekly_scoped', percent: 73, resets: reset + 0.5, model: 'Fable' }] })
     await win.waitForTimeout(1_500)
     await win.locator('.rail .ri').nth(0).click()
-    await expect(cl.locator('.orb-pct').first()).toHaveText('20%')
-    expect(await cssAnimations(liquid)).toEqual([])
-    expect(await transitions(liquid)).toBe(1)
-    // -2 + (1 - 20 / 100) * 31
-    await expect.poll(() => liquid.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, 22.8)')
+    await expect(cl.locator('.quota-pct').first()).toHaveText('20%')
+    expect(await cssAnimations(arc)).toEqual([])
+    expect(await transitions(arc)).toBe(1)
+    // 2 * pi * 12 * (1 - 20 / 100)
+    await expect.poll(dash).toBe('60.32px')
 
     // Both windows' resets pass: not started, full, and one line saying the next period starts with the next use
     const passed = Date.now() - MIN
     write({ plan: 'Ultra', limits: [{ kind: 'weekly_all', percent: 55, resets: passed }, { kind: 'weekly_scoped', percent: 73, resets: passed, model: 'Fable' }] })
-    await expect(cl.locator('.orb-pct')).toHaveText(['100%', '100%'])
+    await expect(cl.locator('.quota-pct')).toHaveText(['100%', '100%'])
     await expect(cl.locator('.quota > .quota-reset')).toHaveText('Starts with your next use')
 
-    // Back on the page, a window not started is full with no fall
+    // Back on the page, a window not started is full with no sweep
     await away()
     await win.locator('.rail .ri').nth(0).click()
-    await expect(cl.locator('.orb-pct')).toHaveText(['100%', '100%'])
-    for (const el of await cl.locator('.orb-liquid').all()) {
-      await expect(el).toHaveClass(/orb-still/)
+    await expect(cl.locator('.quota-pct')).toHaveText(['100%', '100%'])
+    for (const el of await cl.locator('.quota-arc').all()) {
+      await expect(el).toHaveClass(/quota-arc-still/)
       expect(await cssAnimations(el)).toEqual([])
-      expect(await el.evaluate((n) => getComputedStyle(n).transform)).toBe('matrix(1, 0, 0, 1, 0, -2)')
+      expect(await el.evaluate((n) => getComputedStyle(n).strokeDashoffset)).toBe('0px')
     }
     expect(l.errors).toEqual([])
   } finally {
@@ -278,9 +373,9 @@ test('a rescan\'s reading replaces the one shown: orbs fall on the first, a late
   }
 })
 
-// plan-usage::REQ-002/AC-02 (the windows alone), REQ-003/AC-02 (the side colour; a used-up window in no other colour),
-// AC-03 (the text colour over the liquid and above it), in light and in dark.
-test('the liquid is the Claude Code colour and the share left the text colour, a used-up orb\'s too, in light and in dark', async () => {
+// plan-usage::REQ-002/AC-02 (the windows alone), REQ-003/AC-02 (the arc the side colour over the track the line colour;
+// a used-up window's track alone), AC-03 (the text colour), in light and in dark.
+test('the arc is the Claude Code colour over a track in the line colour and the share left the text colour, a used-up ring\'s too, in light and in dark', async () => {
   const reset = Date.now() + 6 * DAY + 3 * HOUR + 30 * MIN
   const { home } = mkPlanHome({ limits: [
     { kind: 'weekly_all', percent: 40, resets: reset }, { kind: 'weekly_scoped', percent: 88, resets: reset, model: 'Fable' },
@@ -290,25 +385,29 @@ test('the liquid is the Claude Code colour and the share left the text colour, a
   const { win } = l
   try {
     const cl = claude(win)
-    await expect(cl.locator('.orb-pct')).toHaveText(['60%', '12%', '0%'])
+    await expect(cl.locator('.quota-pct')).toHaveText(['60%', '12%', '0%'])
     await expect(cl.locator('.stat-plan')).toHaveCount(0)
     await expect(cl.locator('.k')).toHaveText('CLAUDE CODE')
     const want = {
-      light: { liquid: 'rgb(217, 119, 87)', text: 'rgb(55, 53, 47)' },
-      dark: { liquid: 'rgb(232, 145, 111)', text: 'rgb(230, 230, 229)' }
+      light: { arc: 'rgb(217, 119, 87)', text: 'rgb(55, 53, 47)' },
+      dark: { arc: 'rgb(232, 145, 111)', text: 'rgb(230, 230, 229)' }
     }
     for (const mode of ['light', 'dark'] as const) {
       await win.evaluate((m) => window.agentshed.setMode(m), mode)
       await expect.poll(() => win.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)).toBe(mode === 'dark')
       const read = await cl.evaluate((el) => ({
-        liquid: [...el.querySelectorAll('.orb-front')].map((n) => getComputedStyle(n).fill),
-        text: [...el.querySelectorAll('.orb-pct')].map((n) => getComputedStyle(n).fill),
-        shell: [...el.querySelectorAll('.orb-shell')].map((n) => getComputedStyle(n).stroke),
+        arc: [...el.querySelectorAll('.quota-arc')].map((n) => getComputedStyle(n).stroke),
+        text: [...el.querySelectorAll('.quota-pct')].map((n) => getComputedStyle(n).fill),
+        track: [...el.querySelectorAll('.quota-track')].map((n) => getComputedStyle(n).stroke),
+        line: getComputedStyle(el).borderTopColor,
         page: getComputedStyle(document.body).color
       }))
       expect(read, mode).toEqual({
-        liquid: Array(3).fill(want[mode].liquid), text: Array(3).fill(want[mode].text), shell: Array(3).fill(read.shell[0]), page: want[mode].text
+        arc: Array(3).fill(want[mode].arc), text: Array(3).fill(want[mode].text), track: Array(3).fill(read.line), line: read.line,
+        page: want[mode].text
       })
+      // The used-up ring's arc, once its sweep ends, is offset by the whole circumference (2 * pi * 12), so the track shows alone
+      await expect.poll(() => cl.locator('.quota-arc').nth(2).evaluate((n) => getComputedStyle(n).strokeDashoffset), mode).toBe('75.4px')
       expect(Math.abs((await baseline(cl.locator('.quota > .quota-reset'))) - (await baseline(cl.locator('.s')))), mode).toBeLessThan(0.5)
     }
     expect(l.errors).toEqual([])
@@ -332,7 +431,7 @@ test('a relaunch shows the saved plan usage before its first scan, measured agai
   try {
     let l = await start(home, {}, { userData })
     app = l.app
-    await expect(claude(l.win).locator('.orb-pct').nth(1)).toHaveText('27%')
+    await expect(claude(l.win).locator('.quota-pct').nth(1)).toHaveText('27%')
     await closeApp(app)
     app = undefined
     const saved = readFileSync(join(userData, 'display-cache.json'), 'utf8')
@@ -344,7 +443,7 @@ test('a relaunch shows the saved plan usage before its first scan, measured agai
     l = await start(home, { AGENTSHED_SCAN_DELAY_MS: '20000' }, { userData })
     app = l.app
     const cl = claude(l.win)
-    await expect(cl.locator('.orb-pct')).toHaveText(['100%', '27%'])
+    await expect(cl.locator('.quota-pct')).toHaveText(['100%', '27%'])
     await expect(cl.locator('.quota-w .quota-reset')).toHaveText(['Not started', '6d 3h'])
     await expect(cl.locator('.stat-plan')).toHaveText('Ultra')
     expect(await l.win.locator('.startup-display-hint').getAttribute('data-state'), 'the first scan is still held').not.toBe('ready')
@@ -356,9 +455,9 @@ test('a relaunch shows the saved plan usage before its first scan, measured agai
   }
 })
 
-// plan-usage::REQ-010/AC-02 and REQ-008/AC-03, in one launch: the skeleton under a held first scan, then the orbs it
+// plan-usage::REQ-010/AC-02 and REQ-008/AC-03, in one launch: the skeleton under a held first scan, then the rings it
 // fills in drawn under the system's reduce-motion setting.
-test('the skeleton holds two orb placeholders on Claude Code and one on Codex with the cards\' height, and under reduced motion the orbs keep still', async () => {
+test('the skeleton holds two ring placeholders on Claude Code and one on Codex with the cards\' height, and under reduced motion the rings keep still', async () => {
   const reset = Date.now() + 6 * DAY + 3 * HOUR + 30 * MIN
   const { home } = mkPlanHome({ plan: 'Ultra', limits: [{ kind: 'weekly_all', percent: 40, resets: reset }, { kind: 'weekly_scoped', percent: 73, resets: reset, model: 'Fable' }] })
   const l = await start(home, { AGENTSHED_SCAN_DELAY_MS: '3000' })
@@ -371,19 +470,21 @@ test('the skeleton holds two orb placeholders on Claude Code and one on Codex wi
       const cards = [...document.querySelectorAll('.pane-head .stats .stat')]
       return {
         sk: document.querySelectorAll('.sk-page').length,
-        orbs: cards.map((c) => c.querySelectorAll('.orb .sk-ph').length),
+        rings: cards.map((c) => c.querySelectorAll('.quota-ring .sk-ph').length),
+        round: [...document.querySelectorAll('.quota-ring .sk-ph')].map((p) => getComputedStyle(p).borderRadius),
         lines: cards.map((c) => c.querySelectorAll('.quota > .quota-reset .sk-ph').length)
       }
     })
-    expect(skeleton).toEqual({ sk: 1, orbs: [2, 1, 0, 0], lines: [1, 1, 0, 0] })
+    expect(skeleton).toEqual({ sk: 1, rings: [2, 1, 0, 0], round: Array(3).fill('50%'), lines: [1, 1, 0, 0] })
     const before = await naturalHeights(win)
 
-    await expect(claude(win).locator('.orb-pct')).toHaveText(['60%', '27%'])
+    await expect(claude(win).locator('.quota-pct')).toHaveText(['60%', '27%'])
     expect(await naturalHeights(win)).toEqual(before)
 
-    // Under reduce motion: no rise and fall, no bubbles, no fall from full
+    // Under reduce motion: no sweep from full, and no transition to move an arc
     expect(await cssAnimations(claude(win).locator('.quota'), true)).toEqual([])
-    expect(await claude(win).locator('.orb-bubble').evaluateAll((bs) => bs.map((b) => getComputedStyle(b).display))).toEqual(Array(6).fill('none'))
+    expect(await claude(win).locator('.quota-arc').evaluateAll((arcs) => arcs.map((a) => getComputedStyle(a).transitionProperty)))
+      .toEqual(['none', 'none'])
     expect(l.errors).toEqual([])
   } finally {
     await closeApp(l.app)

@@ -30,6 +30,15 @@ pub(super) struct Payload<'a> {
     pub(super) item: Item<'a>,
     /// A call's name
     pub(super) name: Option<Str<'a>>,
+    /// A usage event's rate limits (plan-usage::REQ-001/AC-02); None when it is no object
+    pub(super) rate_limits: Option<RateLimits<'a>>,
+}
+
+/// A usage event's `rate_limits` object: its text as the line writes it, and whether it is Codex's own limit — a
+/// `limit_id` that is "codex", null or absent. Another `limit_id` is one model's limit (plan-usage, Out of Scope).
+pub(super) struct RateLimits<'a> {
+    pub(super) text: &'a str,
+    pub(super) codex: bool,
 }
 
 /// A usage figure's fields, `num()` of each, with the value's truthiness: a value that is no object reads as zeros
@@ -99,6 +108,8 @@ fn payload<'a>(r: &mut Reader<'a>) -> Read<Payload<'a>> {
             p.item = item(r)?;
         } else if key.is("name") {
             p.name = r.string_or_skip()?;
+        } else if key.is("rate_limits") {
+            p.rate_limits = rate_limits(r)?;
         } else {
             r.skip()?;
         }
@@ -146,6 +157,36 @@ fn info<'a>(r: &mut Reader<'a>) -> Read<Info<'a>> {
         Ok(())
     })?;
     Ok(i)
+}
+
+fn rate_limits<'a>(r: &mut Reader<'a>) -> Read<Option<RateLimits<'a>>> {
+    if r.kind()? != Kind::Object {
+        r.skip()?;
+        return Ok(None);
+    }
+    // Read twice, as a running total is: once for its text, once for its `limit_id`; the last `limit_id` counts
+    let text = r.raw()?;
+    let mut codex = true;
+    let mut again = Reader::new(text);
+    again.members(|key, r| {
+        if key.is("limit_id") {
+            codex = match r.kind()? {
+                Kind::Null => {
+                    r.skip()?;
+                    true
+                }
+                Kind::String => r.string_or_skip()?.is_some_and(|id| id.is("codex")),
+                _ => {
+                    r.skip()?;
+                    false
+                }
+            };
+        } else {
+            r.skip()?;
+        }
+        Ok(())
+    })?;
+    Ok(Some(RateLimits { text, codex }))
 }
 
 fn item<'a>(r: &mut Reader<'a>) -> Read<Item<'a>> {

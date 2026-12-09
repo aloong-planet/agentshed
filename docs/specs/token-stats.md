@@ -167,7 +167,7 @@ all of them.
   shows. Nothing marks a compacted window anywhere in the interface (G15's ruling extends to it).
 - B12 **A cold rollout is read like a plain one**: the same line reader runs over its decompressed
   stream, so every rule above applies unchanged. That stream is every zstd frame of the file in turn: a
-  stream may hold several, though every cold rollout on this machine holds one (3,001, 2026-11-16). Its identity is its `.jsonl.zst` path, so the day
+  stream may hold several. Its identity is its `.jsonl.zst` path, so the day
   Codex compresses a rollout the plain path leaves the scan set and the compressed one enters it as
   a new file — parsed once, then cached like any other. A cold rollout that cannot be decompressed
   (not zstd, or corrupt) is skipped like an unreadable plain file, hurting only itself. "Truncated" is
@@ -345,10 +345,11 @@ all of them.
   directory that goes read-only or full later, or a volume with room for the lock and not for the
   archive.
 - C26 **Upgrading from the JSON cache** (ADR-0044). A launch that finds no usable token store and a JSON
-  cache file of structure version 19 — the last kept in that file, whose per-file aggregate the store
-  keeps unchanged — imports every well-formed entry of it into a new store before the first scan, each as
-  a scan would have stored it, and deletes the JSON file once the import has landed. An entry that is not
-  well formed is not imported, and the first scan parses its file. A JSON file of another version, or one
+  cache file of structure version 19 — the last kept in that file — imports every well-formed entry of it
+  into a new store before the first scan, each as a scan would have stored it, and deletes the JSON file
+  once the import has landed. An entry that is not well formed is not imported, and the first scan parses
+  its file: a Codex entry of it is not, as it holds no rate-limit record ([plan-usage](plan-usage.md),
+  Implementation Decisions). A JSON file of another version, or one
   that is garbage by the rules that file had (it does not parse, or its `files` is not an object of
   entries), is deleted without an import, and the first scan parses every file. A JSON file beside a
   usable store — a build from before the store ran since — is deleted unread: the store's entries

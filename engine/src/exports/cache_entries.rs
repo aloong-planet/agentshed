@@ -35,7 +35,8 @@ pub struct StorePut {
 }
 
 /// A file's row without its entry: its signature, and what the grouping read of its entry when it was written — its
-/// side, whether it is listed, its project and the id its side's forks name it by — null when it could not read it
+/// side, whether it is listed, its project, the id its side's forks name it by, and a Codex rollout's rate-limit record as
+/// its aggregate's `rateLimits` text — null when it could not read it
 #[napi(object)]
 pub struct StoreHead {
     pub path: String,
@@ -44,6 +45,7 @@ pub struct StoreHead {
     pub listed: Option<bool>,
     pub project_key: Option<String>,
     pub own_id: Option<String>,
+    pub reading: Option<String>,
 }
 
 /// The heads a read gave, or why it failed
@@ -138,7 +140,8 @@ impl TokenStore {
                             kind: facts.as_ref().map(|f| f.kind.clone()),
                             listed: facts.as_ref().map(|f| f.listed),
                             project_key: facts.as_ref().map(|f| f.project.clone()),
-                            own_id: facts.and_then(|f| f.own),
+                            own_id: facts.as_ref().and_then(|f| f.own.clone()),
+                            reading: facts.and_then(|f| f.reading),
                         }
                     })
                     .collect(),

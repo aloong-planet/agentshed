@@ -6,6 +6,7 @@ import { mergeKey } from '@shared/path-key'
 import { deriveStats } from '@shared/usage'
 import { loadEngineModule, type EngineModule, type EngineSource, type SessionMemory } from '../engine-module'
 import type { UsageArchive, UsageRow } from './archive'
+import { codexPlanUsage } from './codex-plan-usage'
 import { scan } from './scan'
 import { TokenEngine, projectStatsFromRows, type ParseRunner } from './token-stats'
 import type { ScanRoots } from './types'
@@ -93,6 +94,10 @@ export class Scanner {
     const built = await this.engine.build(roots, claudeProjectPaths, registeredKeys, walked)
     // Antigravity CLI conversations the scan could not read reach the side's card (token-stats::REQ-004/AC-02)
     if (built.antigravityUnreadable > 0) snapshot.sides.antigravity.unreadable = built.antigravityUnreadable
+    // Codex's plan usage, from the latest rate-limit record among its rollouts (plan-usage::REQ-001/AC-02)
+    const codex = codexPlanUsage(built.codexReading)
+    if (codex.usage) snapshot.sides.codex.planUsage = codex.usage
+    for (const problem of codex.problems) console.warn(`[plan-usage] Codex: ${problem}`)
     // The session count shares its source with the sessions section. scan() gives a file count, warmups and
     // subagents included, while the section lists only real sessions (spec A3a/A3): two numbers both called
     // "session count" would contradict each other (measured on one project: 1511 against 507).

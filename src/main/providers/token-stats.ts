@@ -123,6 +123,18 @@ interface CodexFileAgg {
    * stops there.
    */
   boundary: number
+  /**
+   * The rollout's rate-limit record (plan-usage::REQ-001/AC-02, Implementation Decisions, "The Codex reading across
+   * scans"): the latest by event time of its usage events whose `rate_limits` is Codex's own limit, with that event's
+   * time; null when it has none. Kept with the entry so that an unchanged rollout is not read again for it.
+   */
+  rateLimits: CodexReading | null
+}
+
+/** A Codex rate-limit record: its usage event's time (epoch ms) and its `rate_limits` as `JSON.parse` gives it */
+export interface CodexReading {
+  at: number
+  raw: unknown
 }
 
 /** One Grok per-turn, per-model usage event: [ts(ms)|null, input, cachedRead, output,
@@ -267,6 +279,11 @@ type AgyCall = [string | null, number | null, number, number, number, number, st
  *      per-file aggregate is still v19's, so the first launch still imports a v19 JSON file. Version 20 never shipped (no
  *      release tag holds it): only a development store of v20 is replaced, and parses every file once.
  *
+ * v22: CodexFileAgg gained `rateLimits`, the rollout's rate-limit record (plan-usage, #585), and the store's `entries` a
+ *      `reading` column beside it — **a shape change and a structure change of the store**. The shape check requires
+ *      the field, so an entry a v19 JSON file holds for a rollout is no longer imported (it would carry no record while
+ *      its rollout stays unchanged) and is parsed at the first scan instead.
+ *
  * Not bumped, for one computation change and its reasons alone (#427): a Codex rollout's last line is read only once its
  *      line feed is written, where the TypeScript parser read it at once. The change reaches only an entry cached while a
  *      rollout's last line had no line feed yet. While that file stays unchanged, which happens only if Codex stopped
@@ -301,11 +318,11 @@ type AgyCall = [string | null, number | null, number, number, number, number, st
  * rules. Production code must not **branch** on it: the only version comparison is the store's own, when it
  * opens (engine/src/store/), and a second one would be a second rule that can drift.
  */
-export const CACHE_VERSION = 21
+export const CACHE_VERSION = 22
 
 /**
  * The last structure version kept in the JSON cache file, and the only one a first launch imports (token-stats C26): its
- * per-file aggregate is the store's (CACHE_VERSION, v20 and v21). A literal, not `CACHE_VERSION - 1`: a later bump changes what
+ * per-file aggregate is the store's for every side but Codex (v20 to v22; v22 added `rateLimits` to Codex's). A literal, not `CACHE_VERSION - 1`: a later bump changes what
  * the store holds, never what that file held.
  */
 const JSON_CACHE_VERSION = 19
@@ -572,6 +589,8 @@ export interface TokenBuildResult {
   /** How many Antigravity CLI conversations could not be read in the supported format (token-stats::REQ-004/AC-01);
    * a read that failed while agy was writing is not among them (AC-03) */
   antigravityUnreadable: number
+  /** Codex's latest rate-limit record among the scan's rollouts (plan-usage::REQ-001/AC-02); null when none holds one */
+  codexReading: CodexReading | null
   /**
    * The session read allow-list (ticket 04): **listed sessions + subagent and nested transcripts**.
    * The latter do not enter the list (spec A3/A3a), but ticket 07 needs to expand them inside a turn —
@@ -727,8 +746,37 @@ function resultOf(c: CombinedScan): TokenBuildResult {
     rows: c.rows,
     retitle,
     sessionFiles: new Set(c.sessionFiles),
-    antigravityUnreadable: c.antigravityUnreadable
+    antigravityUnreadable: c.antigravityUnreadable,
+    codexReading: null
   }
+}
+
+/** A stored entry's rate-limit record, as the module reads it beside the entry; none for one that is no record */
+function heldReading(text: string | null | undefined): CodexReading | null {
+  if (typeof text !== 'string') return null
+  try {
+    const v = JSON.parse(text) as { at?: unknown; raw?: unknown } | null
+    return v !== null && typeof v === 'object' && typeof v.at === 'number' ? { at: v.at, raw: v.raw } : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Codex's reading: the rate-limit record with the latest event time among the rollouts the scan counts — a new entry's,
+ * or the one the store holds beside a held entry — a tie going to the earlier in scan order (plan-usage::REQ-001/AC-02).
+ * A rollout left out of the scan's figures is left out here too.
+ */
+function latestCodexReading(slots: Slot[], leftOut: ReadonlySet<string>): CodexReading | null {
+  let latest: CodexReading | null = null
+  for (const slot of slots) {
+    if (leftOut.has(slot.file)) continue
+    let reading: CodexReading | null = null
+    if (slot.entry) reading = slot.entry.agg.kind === 'codex' ? slot.entry.agg.rateLimits : null
+    else if (slot.held?.kind === 'codex') reading = heldReading(slot.held.reading)
+    if (reading && (latest === null || reading.at > latest.at)) latest = reading
+  }
+  return latest
 }
 
 export class TokenEngine {
@@ -921,6 +969,7 @@ export class TokenEngine {
     }
     this.parentFiles = parentFiles
     const result = resultOf(combined)
+    result.codexReading = latestCodexReading(slots, new Set(combined.leftOut))
     await retitleStripped(result.retitle)
     return result
   }
@@ -1430,7 +1479,10 @@ function isWellFormedAgg(agg: unknown): agg is FileAgg {
       typeof a['model'] === 'string' &&
       (a['sessionId'] === null || typeof a['sessionId'] === 'string') &&
       (a['parentId'] === null || typeof a['parentId'] === 'string') &&
-      (a['forkedAt'] === null || typeof a['forkedAt'] === 'number')
+      (a['forkedAt'] === null || typeof a['forkedAt'] === 'number') &&
+      // A missing rateLimits (undefined) would make an unchanged rollout's entry read as holding no record for good:
+      // an entry from before the field is parsed again instead
+      isCodexReading(a['rateLimits'])
     )
   }
   // A missing subagent (undefined) would silently list a subagent session
@@ -1455,6 +1507,12 @@ function statOf(file: string): { sig: string; ino: number; size: number } | null
   } catch {
     return null
   }
+}
+
+/** A Codex entry's `rateLimits`: null, or a record with a numeric event time — the module reads it by the same rule */
+function isCodexReading(v: unknown): boolean {
+  if (v === null) return true
+  return typeof v === 'object' && !Array.isArray(v) && typeof (v as { at?: unknown }).at === 'number' && Number.isFinite((v as { at: number }).at)
 }
 
 /**

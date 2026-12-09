@@ -497,8 +497,8 @@ body {
 .sk-line {
   white-space: nowrap;
 }
-/* An orb's placeholder is the orb's own round box (plan-usage::REQ-010/AC-02) */
-.orb > .sk-ph {
+/* A ring's placeholder is the ring's own round box (plan-usage::REQ-010/AC-02) */
+.quota-ring > .sk-ph {
   display: block;
   border-radius: 50%;
 }
@@ -872,7 +872,6 @@ body {
   border: 1px solid var(--line);
   border-radius: 9px;
   padding: 10px 14px;
-  min-width: 168px;
 }
 .stat .k {
   font-size: 10.5px;
@@ -919,8 +918,8 @@ body {
 .stat .s.side-warn {
   color: var(--warn-fg);
 }
-/* Plan usage (plan-usage). The card's three lines and the orbs beside them align on their last baselines, so the reset
-   under the orbs reads on the project count's line, one line for all the orbs or one under each (REQ-006/AC-03) */
+/* Plan usage (plan-usage). The card's three lines and the rings beside them align on their last baselines, so the reset
+   under the rings reads on the project count's line, one line for all the rings or one under each (REQ-006/AC-03) */
 .stat-top {
   display: flex;
   align-items: last baseline;
@@ -938,7 +937,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The card keeps the height it has without the orbs (REQ-003/AC-01) whatever the font: the column of orb, name and
+/* The card keeps the height it has without the rings (REQ-003/AC-01) whatever the font: the column of ring, name and
    label is about as tall as the three lines on macOS, and on Linux's fonts it reaches 4 px higher and its label 1 px
    lower than the lines around the shared baseline. Large negative margins above and below leave the line's height to
    the three lines; where the column reaches further it runs into the card's padding */
@@ -974,94 +973,66 @@ body {
   font-variant-numeric: tabular-nums;
 }
 /* The empty line a window with no reset time keeps beside labelled ones: a zero-width space gives it the label's own
-   line box and baseline, so the row's last-baseline alignment holds every orb level (REQ-003/AC-01) */
+   line box and baseline, so the row's last-baseline alignment holds every ring level (REQ-003/AC-01) */
 .quota-blank {
   font-size: 9.5px;
   line-height: 12px;
 }
-/* The liquid takes the side's colour, its provider's (ADR-0021); only the sides that record plan usage have one */
+/* The arc takes the side's colour, its provider's (ADR-0021); only the sides that record plan usage have one */
 .stat.side-claude {
   --side: var(--p-anthropic);
 }
 .stat.side-codex {
   --side: var(--p-openai);
 }
-/* The energy orb (REQ-008): a surface still but for a slight rise and fall, bubbles rising from the bottom to it, and
-   on its first drawing a fall from full to the share left. A later reading moves the level by the transition, never
-   from full again, since the fall runs once in an element's life; a window not started is drawn full and still */
-.orb {
+/* The ring (REQ-003, REQ-008): a track and an arc over it from the top clockwise, as long as the share left. On its
+   first drawing the arc sweeps from full to the share left; a later reading moves it by the transition, never from full
+   again, since the sweep runs once in an element's life; a window not started is drawn full and still */
+.quota-ring {
   display: block;
   width: 28px;
   height: 28px;
 }
-.orb svg {
+.quota-ring svg {
   display: block;
 }
-.orb-shell {
+.quota-track,
+.quota-arc {
   fill: none;
+  stroke-width: 2.5;
+}
+.quota-track {
   stroke: var(--line);
-  stroke-width: 1.5;
 }
-.orb-front {
-  fill: var(--side);
+/* The arc starts at the top: a circle's stroke starts at its right, so it turns a quarter back about the centre */
+.quota-arc {
+  stroke: var(--side);
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 14px 14px;
+  animation: quota-sweep 1.4s cubic-bezier(0.25, 0.8, 0.25, 1) both;
+  transition: stroke-dashoffset 1.4s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
-/* The figure is the appearance's text colour over the liquid as well as above it (REQ-003/AC-03) */
-.orb-pct {
+.quota-arc.quota-arc-still {
+  animation: none;
+}
+@keyframes quota-sweep {
+  from {
+    stroke-dashoffset: 0;
+  }
+}
+/* The figure is the appearance's text colour (REQ-003/AC-03) */
+.quota-pct {
   font-size: 8px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   fill: var(--text);
 }
-.orb-liquid {
-  animation: orb-drain 1.4s cubic-bezier(0.25, 0.8, 0.25, 1) both;
-  transition: transform 1.4s cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-.orb-liquid.orb-still {
-  animation: none;
-}
-@keyframes orb-drain {
-  from {
-    transform: translateY(-2px);
-  }
-}
-.orb-bob {
-  animation: orb-bob 2.8s ease-in-out infinite;
-}
-@keyframes orb-bob {
-  50% {
-    transform: translateY(0.8px);
-  }
-}
-.orb-bubble {
-  fill: var(--card);
-  opacity: 0;
-  animation: orb-rise 3s ease-in infinite;
-}
-@keyframes orb-rise {
-  0% {
-    transform: translateY(var(--travel));
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.85;
-  }
-  85% {
-    opacity: 0.85;
-  }
-  100% {
-    transform: translateY(1.5px);
-    opacity: 0;
-  }
-}
-/* Under the system's reduce-motion setting the orb does not move (REQ-008/AC-03) */
+/* Under the system's reduce-motion setting the ring does not move (REQ-008/AC-03) */
 @media (prefers-reduced-motion: reduce) {
-  .orb-liquid,
-  .orb-bob {
+  .quota-arc {
     animation: none;
     transition: none;
-  }
-  .orb-bubble {
-    display: none;
   }
 }
 /* ── The time-window row and the composition bar (token-stats sequence G) ── */

@@ -10,8 +10,7 @@ model. How much of each is left, and when each resets, is shown only inside each
 ## Solution
 
 The agents page's side cards show, for each side whose agent records it on this machine, the plan's name and one
-energy orb per limit window: a ball of liquid in the side's colour standing at the share left, with the time to its
-reset under it. The figures are what the agent itself last recorded; Agentshed fetches nothing.
+ring per limit window, its arc in the side's colour as long as the share left, with the time to its reset under it. The figures are what the agent itself last recorded; Agentshed fetches nothing.
 
 ## Functional Requirements
 
@@ -25,6 +24,12 @@ reset under it. The figures are what the agent itself last recorded; Agentshed f
   objects (`utilization`, `resets_at`) gives those, as kind `session` and `weekly_all`, and no limit window for one that
   is null. The limit windows show only when `cachedUsageUtilization.accountUuid` and `oauthAccount.accountUuid` are both
   present and equal.
+- plan-usage::REQ-001/AC-02: Codex. The reading is the `payload.rate_limits` of the `event_msg` of type `token_count`
+  with the latest event time among all of Codex's rollouts — under `sessions` and `archived_sessions`, plain and cold
+  — whose `limit_id` is `codex`, null or absent. Its limit windows are `primary` then `secondary`, each with
+  `used_percent` (share used, can exceed 100), `window_minutes` and `resets_at` (epoch seconds, or null); one that is
+  null or whose `window_minutes` is 0 is no limit window. The plan name is `plan_type` by the table under
+  Implementation Decisions; the reading's time is the event's `timestamp`.
 - plan-usage::REQ-001/AC-03: Grok and Antigravity show no plan usage, and nothing stands in its place.
 
 ### plan-usage::REQ-002 The plan name in the badge row
@@ -34,17 +39,19 @@ reset under it. The figures are what the agent itself last recorded; Agentshed f
 - plan-usage::REQ-002/AC-02: A side with a plan name and no limit windows shows the name alone; a side with limit
   windows and no plan name shows the limit windows alone.
 
-### plan-usage::REQ-003 One orb per limit window
+### plan-usage::REQ-003 One ring per limit window
 
-- plan-usage::REQ-003/AC-01: Each limit window is one orb, 28 px across, in the order the agent gives them (Claude
-  Code's `limits` order; Codex's primary, then secondary). The orbs stand in a row to the right of the card's three
+- plan-usage::REQ-003/AC-01: Each limit window is one ring, 28 px across, in the order the agent gives them (Claude
+  Code's `limits` order; Codex's primary, then secondary). The rings stand in a row to the right of the card's three
   lines — the badge row, the figure and the project count — and the card keeps the height it has without them.
-- plan-usage::REQ-003/AC-02: The orb is filled with liquid in the side colour up to the share left: 100 minus the share
-  used — a share used below 0 taken as 0 and above 100 as 100 — rounded down to a whole percent. A used-up limit window
-  is an empty orb at 0 %, in no other colour.
-- plan-usage::REQ-003/AC-03: The share left is written inside the orb as a whole percentage, in the appearance's text
-  colour over the liquid as well as above it.
-- plan-usage::REQ-003/AC-04: The limit window's name is written under its orb (plan-usage::REQ-004).
+- plan-usage::REQ-003/AC-02: The ring is a track in the line colour with an arc over it in the side colour, from the
+  top clockwise, as long as the share left: 100 minus the share used — a share used below 0 taken as 0 and above 100 as
+  100 — rounded down to a whole percent. A used-up limit window is the track alone at 0 %, in no other colour.
+- plan-usage::REQ-003/AC-03: The share left is written inside the ring as a whole percentage, in the appearance's text
+  colour.
+- plan-usage::REQ-003/AC-04: The limit window's name is written under its ring (plan-usage::REQ-004).
+- plan-usage::REQ-003/AC-05: A side card with no limit windows keeps no room for them: it is as wide as its three
+  lines.
 
 ### plan-usage::REQ-004 A limit window's name
 
@@ -60,7 +67,7 @@ reset under it. The figures are what the agent itself last recorded; Agentshed f
 
 Applies to: a limit window whose reset time is at or before the present.
 
-- plan-usage::REQ-005/AC-01: It counts as not started: its orb is full at 100 % and its label is "Not started". It
+- plan-usage::REQ-005/AC-01: It counts as not started: its ring is full at 100 % and its label is "Not started". It
   does not get a new reset time.
 - plan-usage::REQ-005/AC-02: Its tooltip says when it reset, that the agent has recorded no use since and so 100 % is
   left, that the next period starts with the next use, and how long ago the agent's last record was.
@@ -71,37 +78,38 @@ Applies to: a limit window whose reset time is at or before the present.
   one day or more, "2h 18m" at one hour or more, else "52m", a zero second unit left out and at least "1m", each rounded
   down — or "Not started" (plan-usage::REQ-005). In Chinese the units are the day, hour and minute characters, with no
   spaces.
-- plan-usage::REQ-006/AC-02: When every limit window's label reads the same, one line under the row of orbs says it:
-  "Resets in 6d 3h", or "Starts with your next use" when they are all not started. Otherwise each orb carries its own
+- plan-usage::REQ-006/AC-02: When every limit window's label reads the same, one line under the row of rings says it:
+  "Resets in 6d 3h", or "Starts with your next use" when they are all not started. Otherwise each ring carries its own
   label under its name.
-- plan-usage::REQ-006/AC-03: The reset line, or the labels under the orbs, sit on the project count's baseline.
+- plan-usage::REQ-006/AC-03: The reset line, or the labels under the rings, sit on the project count's baseline.
 - plan-usage::REQ-006/AC-04: A limit window with no reset time has no label; the limit windows then never share a line.
 
-### plan-usage::REQ-007 The tooltip of an orb
+### plan-usage::REQ-007 The tooltip of a ring
 
-- plan-usage::REQ-007/AC-01: An orb's tooltip gives, one per line: the limit window's full name with the share left and
+- plan-usage::REQ-007/AC-01: A ring's tooltip gives, one per line: the limit window's full name with the share left and
   the share used ("Weekly limit (all models): 60% left (40% used)") — the agent's share used rounded up to a whole
   percent, below 0 taken as 0 as in plan-usage::REQ-003/AC-02, and above 100 not held at 100 ("0% left (101% used)");
   its reset as weekday, date and time with the countdown ("Resets Tuesday, Dec 15, 2:00 AM (in 6d 3h)"); and which agent
   recorded the reading and how long ago ("Claude Code recorded this 3 min ago").
 - plan-usage::REQ-007/AC-02: The full names are "5-hour limit", "Weekly limit (all models)" and "<model> weekly limit";
-  a limit window named by its group or surface (plan-usage::REQ-004/AC-01) keeps that name. Ages read "just now" under a
-  minute, else in whole minutes, hours or days ("3 min ago", "2 h ago", "1 day ago").
+  a limit window named by its group or surface (plan-usage::REQ-004/AC-01) keeps that name. Codex's 300 minutes is
+  "5-hour limit" and its 10080 minutes "Weekly limit (all models)"; another length is its name
+  (plan-usage::REQ-004/AC-02) followed by "limit" ("3-day limit"). Ages read "just now" under a minute, else in whole
+  minutes, hours or days ("3 min ago", "2 h ago", "1 day ago").
 - plan-usage::REQ-007/AC-03: A limit window with no reset time leaves out the reset line.
 
-### plan-usage::REQ-008 The orb moves
+### plan-usage::REQ-008 The ring moves
 
-- plan-usage::REQ-008/AC-01: The liquid's surface is still but for a slight rise and fall, and small bubbles rise from
-  the bottom to it; an empty orb has none.
-- plan-usage::REQ-008/AC-02: The first time a limit window's orb is drawn while the app runs — the agents page first
-  opening, or the side's first reading arriving — its level falls from full to the share left. A later reading moves
-  the level to the new share without starting from full, and so does a return to the agents page from another page:
-  each orb is drawn at the level it last showed, and moves from there if the share has changed. A limit window not
-  started is drawn full, with no fall. A limit window is the same from one reading to the next when its kind and its
+- plan-usage::REQ-008/AC-01: Only the arc moves, as plan-usage::REQ-008/AC-02 says; otherwise the ring is still.
+- plan-usage::REQ-008/AC-02: The first time a limit window's ring is drawn while the app runs — the agents page first
+  opening, or the side's first reading arriving — its arc sweeps from full to the share left. A later reading moves
+  the arc to the new share without starting from full, and so does a return to the agents page from another page:
+  each ring is drawn at the share it last showed, and moves from there if the share has changed. A limit window not
+  started is drawn full, with no sweep. A limit window is the same from one reading to the next when its kind and its
   model, surface or group name or its length are the same, wherever it stands in the list; one the earlier reading did
   not have is drawn for the first time.
-- plan-usage::REQ-008/AC-03: Under the system's reduce-motion setting the orb does not move: no rise and fall, no
-  bubbles, no fall from full.
+- plan-usage::REQ-008/AC-03: Under the system's reduce-motion setting the ring does not move: no sweep from full, and
+  a new share is drawn at once.
 
 ### plan-usage::REQ-009 Readings and the clock
 
@@ -114,7 +122,7 @@ Applies to: a limit window whose reset time is at or before the present.
 
 - plan-usage::REQ-010/AC-01: Plan usage is part of the saved snapshot (agents-overview::REQ-001): restored, it shows
   before the first scan and is measured against the present clock.
-- plan-usage::REQ-010/AC-02: The startup skeleton holds orb placeholders — two on the Claude Code card, one on the Codex
+- plan-usage::REQ-010/AC-02: The startup skeleton holds ring placeholders — two on the Claude Code card, one on the Codex
   card — and a placeholder for the line under them; their number is nominal, and the fill keeps the cards' height.
 
 ## Constraints
@@ -143,6 +151,14 @@ only the agents' files (ADR-0059).
   of that form: that limit window is left out and logged.
 - `~/.claude.json` also holds the account's e-mail and organisation: nothing but the keys plan-usage::REQ-001/AC-01
   names reaches the snapshot, and a log line names the problem, not the file's content.
+- A Codex rollout that cannot be read or decompressed is passed over for the reading.
+- Codex used under several accounts on this machine: the account that made a record is not looked at.
+- A Codex `plan_type` that is null or empty: the limit windows show without a plan name. One not in the table: the code
+  shows as given. One that is no string: no plan name, and a line in the app's log.
+- A Codex `primary` or `secondary` that is neither null nor an object, or whose `window_minutes` is not a number of 0
+  or more (null included), whose `used_percent` is no number, or whose `resets_at` is neither null nor a number: that
+  limit window is left out and logged; the other shows.
+- No Codex rollout holds a rate-limit record: no plan usage on the Codex card.
 - A reading older than its limit windows' resets, restored after the app was closed for a week: every limit window shows
   not started (plan-usage::REQ-005), until the agent records again.
 - The plan name and the model names are agent data drawn as text: no markup, no link, no control.
@@ -166,11 +182,23 @@ only the agents' files (ADR-0059).
 
   A display copy saved before the record existed restores with no plan usage on any side. The names and copy are made
   in the interface from these fields; no sentence crosses into the snapshot.
+- **Codex plan names** (`plan_type` to display name, as Codex's own status line gives them): `free` Free, `go` Go,
+  `plus` Plus, `pro` Pro 200, `prolite` Pro 100, `promax` Pro 500, `team` and `self_serve_business_usage_based`
+  Business, `business` Enterprise, `self_serve_business_prolite` Business Premium, `enterprise_cbp_automation`
+  Enterprise (Automation), `enterprise`, `ent26` and `enterprise_cbp_usage_based` Enterprise, `edu` Edu, `edu_plus` Edu
+  Plus, `edu_pro` Edu Pro, `sci` Academic Researchers, `sci_plus` Academic Researchers Plus (`openai/codex` at
+  `04710249`, `codex-rs/tui/src/subscription.rs`).
+- **The Codex reading across scans**: the scan keeps, for each rollout, its latest rate-limit record with the results
+  it keeps between scans, so an unchanged rollout is not read again for it.
 
 ## Out of Scope
 
 - Plan usage for Grok and Antigravity: Grok records none; Antigravity's comes only from agy's own usage query, which
   reaches the network.
+- Codex limits for a single model (`limit_id` other than `codex`): each is recorded only when that model is used, and
+  no form for them was confirmed.
 - A refresh button, or any fetch from the vendors (ADR-0059).
 - Notifications or alerts as a limit window runs low, and a history of readings.
 - Plan usage anywhere but the agents page's side cards.
+- Codex credits and spend controls: the record's `credits` is a balance, not a limit window with a share used and a
+  reset, and the record holds no spend control.

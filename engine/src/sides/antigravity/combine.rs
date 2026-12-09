@@ -79,6 +79,7 @@ pub(super) fn decode(agg: &str) -> Option<Decoded> {
         project: String::from_utf16_lossy(&a.fields.project_key),
         // The id agy's titles and a fork's copied steps name the conversation by, when it could be read
         own: (!a.unreadable).then(|| String::from_utf16_lossy(&a.conversation_id)),
+        reading: None,
     };
     Some(Decoded { keys, facts })
 }

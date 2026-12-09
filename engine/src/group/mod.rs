@@ -92,6 +92,26 @@ fn side_of(agg: &str) -> Option<&'static dyn Side> {
     sides::named(&String::from_utf16_lossy(&kind))
 }
 
+/// A Codex rate-limit record's event time as its aggregate keeps it (`rateLimits.at`, plan-usage::REQ-001/AC-02): a
+/// finite number; None when the text is no object holding one. Of a repeated key the last counts, as `JSON.parse` keeps it.
+pub(crate) fn reading_at(text: &str) -> Option<f64> {
+    let mut at = None;
+    let read = crate::json::line(text, |r| {
+        r.members(|key, r| {
+            if key.is("at") {
+                at = if r.kind()? == crate::json::Kind::Number { Some(r.number()?).filter(|x| x.is_finite()) } else { r.skip().map(|()| None)? };
+            } else {
+                r.skip()?;
+            }
+            Ok(())
+        })
+    });
+    match read {
+        Ok(crate::json::Line::Object(())) => at,
+        _ => None,
+    }
+}
+
 /// What the store records beside an entry: its facts and its keys' hashes, once each; None when it is not well formed
 pub(crate) fn decode(agg: &str) -> Option<(Facts, Vec<i64>)> {
     let decoded = side_of(agg)?.decode(agg)?;

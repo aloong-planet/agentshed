@@ -733,7 +733,7 @@ it('restores a saved snapshot carrying the count of unreadable Antigravity conve
   expect(new DisplayStore(root).get().snapshot).toBeNull()
 })
 
-// Plan usage is part of the saved snapshot, so the orbs are back before the first scan (plan-usage::REQ-010/AC-01); a
+// Plan usage is part of the saved snapshot, so the rings are back before the first scan (plan-usage::REQ-010/AC-01); a
 // copy saved before the record existed restores whole, with none on any side (postmortem
 // 2026-10-21-a-new-field-would-have-dropped-every-saved-page)
 it('plan-usage::REQ-010/AC-01: restores the plan usage of every window kind, and a copy saved before it existed whole with none', () => {
