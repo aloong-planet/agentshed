@@ -237,7 +237,7 @@ it on this machine (ADR-0059). It is a share of an allowance the vendor counts, 
 _Avoid_: usage (bare — that is token usage), quota (agy's word for one of its buckets), subscription balance
 
 **Limit window**:
-One span over which a subscription limit is counted — five hours, a week, or a week for one model — with its
+One span over which a subscription limit is counted, such as five hours, a week, or a week for one model, with its
 own share used and reset time. It is not a time window, which scopes token figures.
 _Avoid_: window (bare — confusable with time window), rate limit, bucket
 

@@ -17,6 +17,9 @@ Website: [agentshed.aloongplanet.com](https://agentshed.aloongplanet.com)
 
 - The Agents page opens first: every agent side's global picture on one screen, with its token totals for
   all history, today, the last 7 days and the last 30, 60 or 90 days.
+- An agent that records its subscription usage on this machine, such as Claude Code or Codex, shows on its card
+  the plan's name, how much of each limit window is left and when it resets — read from the agent's own records,
+  with nothing fetched.
 - Its sections gather what the agents have globally: skills, subagents, plugins, MCP servers, memory and
   instructions.
 
