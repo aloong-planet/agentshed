@@ -1007,6 +1007,7 @@ body {
 /* The arc starts at the top: a circle's stroke starts at its right, so it turns a quarter back about the centre */
 .quota-arc {
   stroke: var(--side);
+  stroke-linecap: round;
   transform: rotate(-90deg);
   transform-origin: 14px 14px;
   animation: quota-sweep 1.4s cubic-bezier(0.25, 0.8, 0.25, 1) both;

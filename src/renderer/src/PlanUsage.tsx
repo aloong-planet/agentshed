@@ -1,6 +1,6 @@
 // A side card's plan usage (plan-usage): a ring per limit window, its arc the share left, with its name, and when the
-// windows reset — one line under the rings when every label reads the same, otherwise a label under each. The figures, labels and
-// tooltips follow the display clock, so they change while the page shows with no scan (REQ-009/AC-02).
+// windows reset — one line under the rings when every label reads the same, otherwise a label under each. The figures,
+// labels and tooltips follow the display clock, so they change while the page shows with no scan (REQ-009/AC-02).
 import { useEffect, useState } from 'react'
 import type { AgentSide, PlanUsage } from '@shared/domain'
 import { useDisplayClock } from './DisplayClock'
@@ -68,10 +68,8 @@ function Ring({ id, left, notStarted }: { id: string; left: number; notStarted: 
     <span className="quota-ring">
       <svg width="28" height="28" viewBox="0 0 28 28">
         <circle className="quota-track" cx="14" cy="14" r={R} />
-        {/* A round cap draws a dot even for no length, so an arc of none has butt caps and shows nothing */}
         <circle className={sweeps ? 'quota-arc' : 'quota-arc quota-arc-still'} cx="14" cy="14" r={R}
-          strokeDasharray={`${FULL.toFixed(2)} ${FULL.toFixed(2)}`} strokeLinecap={shown > 0 ? 'round' : 'butt'}
-          style={{ strokeDashoffset: offset(shown) }} />
+          strokeDasharray={`${FULL.toFixed(2)} ${FULL.toFixed(2)}`} style={{ strokeDashoffset: offset(shown) }} />
         <text className="quota-pct" x="14" y="14.4" textAnchor="middle" dominantBaseline="middle">{left}%</text>
       </svg>
     </span>

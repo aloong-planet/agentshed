@@ -406,9 +406,8 @@ test('the arc is the Claude Code colour over a track in the line colour and the 
         arc: Array(3).fill(want[mode].arc), text: Array(3).fill(want[mode].text), track: Array(3).fill(read.line), line: read.line,
         page: want[mode].text
       })
-      // The used-up ring draws no arc once its sweep ends: a butt cap on a dash of no length (a round one leaves a dot)
-      await expect.poll(() => cl.locator('.quota-arc').nth(2).evaluate((n) => [getComputedStyle(n).strokeLinecap, getComputedStyle(n).strokeDashoffset]), mode)
-        .toEqual(['butt', '75.4px'])
+      // The used-up ring's arc, once its sweep ends, is offset by the whole circumference (2 * pi * 12), so the track shows alone
+      await expect.poll(() => cl.locator('.quota-arc').nth(2).evaluate((n) => getComputedStyle(n).strokeDashoffset), mode).toBe('75.4px')
       expect(Math.abs((await baseline(cl.locator('.quota > .quota-reset'))) - (await baseline(cl.locator('.s')))), mode).toBeLessThan(0.5)
     }
     expect(l.errors).toEqual([])
