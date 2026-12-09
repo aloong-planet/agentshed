@@ -939,14 +939,15 @@ body {
   text-overflow: ellipsis;
 }
 /* The card keeps the height it has without the orbs (REQ-003/AC-01) whatever the font: the column of orb, name and
-   label is about as tall as the three lines on macOS and 4 px taller on Linux's fonts, so its large negative top margin
-   leaves the line's height to the three lines and the orbs rise into the card's padding where they are taller */
+   label is about as tall as the three lines on macOS, and on Linux's fonts it reaches 4 px higher and its label 1 px
+   lower than the lines around the shared baseline. Large negative margins above and below leave the line's height to
+   the three lines; where the column reaches further it runs into the card's padding */
 .quota {
   display: flex;
   flex-direction: column;
   align-items: center;
   flex: none;
-  margin-top: -100px;
+  margin-block: -100px;
 }
 .quota-rings {
   display: flex;
