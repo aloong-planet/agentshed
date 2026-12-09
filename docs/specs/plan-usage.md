@@ -152,8 +152,11 @@ only the agents' files (ADR-0059).
 - A Codex rollout that cannot be read or decompressed is passed over for the reading; the latest readable record
   wins.
 - Codex used under several accounts on this machine: the latest record wins, whichever account made it.
-- A Codex `plan_type` that is null: the limit windows show without a plan name. One not in the table: the code shows as
-  given.
+- A Codex `plan_type` that is null or empty: the limit windows show without a plan name. One not in the table: the code
+  shows as given. One that is no string: no plan name, and a line in the app's log.
+- A Codex `primary` or `secondary` that is neither null nor an object, or whose `window_minutes` is not a number of 0
+  or more (null included), whose `used_percent` is no number, or whose `resets_at` is neither null nor a number: that
+  limit window is left out and logged; the other shows.
 - No Codex rollout holds a rate-limit record: no plan usage on the Codex card.
 - A reading older than its limit windows' resets, restored after the app was closed for a week: every limit window shows
   not started (plan-usage::REQ-005), until the agent records again.

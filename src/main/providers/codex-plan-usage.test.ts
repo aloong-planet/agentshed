@@ -61,6 +61,7 @@ describe('a Codex reading as plan usage (plan-usage::REQ-001/AC-02)', () => {
   it.each([
     ['with no numeric used_percent', { window_minutes: 300, resets_at: 1 }, 'has no numeric used_percent'],
     ['with no length', { used_percent: 1, window_minutes: null, resets_at: 1 }, 'has no length in minutes'],
+    ['with a negative length', { used_percent: 1, window_minutes: -300, resets_at: 1 }, 'has no length in minutes'],
     ['with a reset time that is no number', { used_percent: 1, window_minutes: 300, resets_at: '2026-12-10' }, 'has a reset time that is no number of seconds'],
     ['that is no object', 7, 'is no object']
   ])('a window %s is left out and logged; the other stays', (_what, primary, why) => {
@@ -106,9 +107,13 @@ describe('the Codex plan name (plan-usage, Implementation Decisions "Codex plan 
     expect(codexPlanUsage({ at: AT, raw: record({ plan_type: code }) }).usage?.plan).toBe(name)
   })
 
-  it('a null plan_type: the windows show without a plan name', () => {
-    const read = codexPlanUsage({ at: AT, raw: record({ plan_type: null }) })
-    expect(read.usage).toEqual({ recordedAt: AT, windows: [{ kind: 'minutes', minutes: 10080, usedPercent: 42, resetsAt: 1796906586000 }] })
+  it.each([
+    ['a null plan_type', null, []],
+    ['an empty plan_type', '', []],
+    ['a plan_type that is no string', 7, ["the rate-limit record's plan_type is no string"]]
+  ])('%s: the windows show without a plan name', (_what, plan_type, problems) => {
+    const read = codexPlanUsage({ at: AT, raw: record({ plan_type }) })
+    expect(read).toEqual({ usage: { recordedAt: AT, windows: [{ kind: 'minutes', minutes: 10080, usedPercent: 42, resetsAt: 1796906586000 }] }, problems })
   })
 
   it('a plan with no window shows the name alone', () => {

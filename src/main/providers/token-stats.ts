@@ -1509,17 +1509,17 @@ function statOf(file: string): { sig: string; ino: number; size: number } | null
   }
 }
 
-/**
- * Whether what the cache holds under a path is an entry: a signature and a well-formed aggregate. CacheEntries asks
- * this before it hands anything out, so both are checked in one place and before either is read. The resume state
- * a Codex entry carries is not asked about here (CacheEntry).
- */
 /** A Codex entry's `rateLimits`: null, or a record with a numeric event time — the module reads it by the same rule */
 function isCodexReading(v: unknown): boolean {
   if (v === null) return true
   return typeof v === 'object' && !Array.isArray(v) && typeof (v as { at?: unknown }).at === 'number' && Number.isFinite((v as { at: number }).at)
 }
 
+/**
+ * Whether what the cache holds under a path is an entry: a signature and a well-formed aggregate. CacheEntries asks
+ * this before it hands anything out, so both are checked in one place and before either is read. The resume state
+ * a Codex entry carries is not asked about here (CacheEntry).
+ */
 function isWellFormedEntry(held: unknown): held is CacheEntry {
   if (typeof held !== 'object' || held === null) return false
   const e = held as Record<string, unknown>
