@@ -91,8 +91,10 @@ Applies to: a limit window whose reset time is at or before the present.
   its reset as weekday, date and time with the countdown ("Resets Tuesday, Dec 15, 2:00 AM (in 6d 3h)"); and which agent
   recorded the reading and how long ago ("Claude Code recorded this 3 min ago").
 - plan-usage::REQ-007/AC-02: The full names are "5-hour limit", "Weekly limit (all models)" and "<model> weekly limit";
-  a limit window named by its group or surface (plan-usage::REQ-004/AC-01) keeps that name. Ages read "just now" under a
-  minute, else in whole minutes, hours or days ("3 min ago", "2 h ago", "1 day ago").
+  a limit window named by its group or surface (plan-usage::REQ-004/AC-01) keeps that name. Codex's 300 minutes is
+  "5-hour limit" and its 10080 minutes "Weekly limit (all models)"; another length is its name
+  (plan-usage::REQ-004/AC-02) followed by "limit" ("3-day limit"). Ages read "just now" under a minute, else in whole
+  minutes, hours or days ("3 min ago", "2 h ago", "1 day ago").
 - plan-usage::REQ-007/AC-03: A limit window with no reset time leaves out the reset line.
 
 ### plan-usage::REQ-008 The orb moves
@@ -149,9 +151,8 @@ only the agents' files (ADR-0059).
   of that form: that limit window is left out and logged.
 - `~/.claude.json` also holds the account's e-mail and organisation: nothing but the keys plan-usage::REQ-001/AC-01
   names reaches the snapshot, and a log line names the problem, not the file's content.
-- A Codex rollout that cannot be read or decompressed is passed over for the reading; the latest readable record
-  wins.
-- Codex used under several accounts on this machine: the latest record wins, whichever account made it.
+- A Codex rollout that cannot be read or decompressed is passed over for the reading.
+- Codex used under several accounts on this machine: the account that made a record is not looked at.
 - A Codex `plan_type` that is null or empty: the limit windows show without a plan name. One not in the table: the code
   shows as given. One that is no string: no plan name, and a line in the app's log.
 - A Codex `primary` or `secondary` that is neither null nor an object, or whose `window_minutes` is not a number of 0
