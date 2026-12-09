@@ -1,6 +1,10 @@
 // Plan usage on the agents page's side cards (plan-usage): what the Claude Code card draws from the config file Claude
-// Code wrote, how it moves, and how it survives a relaunch. The rules behind each figure, name and label are unit-tested
-// (plan-usage-view.test.ts, claude-plan-usage.test.ts); these cases prove the wiring, the geometry and the motion.
+// Code wrote and the Codex card from the rate limits Codex wrote into its rollouts, how they move, and how they survive a
+// relaunch. The rules behind each figure, name and label are unit-tested (plan-usage-view.test.ts,
+// claude-plan-usage.test.ts, codex-plan-usage.test.ts, and token-stats.test.ts for which Codex record is read); these
+// cases prove the wiring, the geometry and the motion.
+//
+// The fixture rollout's usage events carry `rate_limits` with the key set Codex writes (the same research file).
 //
 // The fixture config follows the shape Claude Code 2.1.327 writes (~/research/agent-plan-usage/local-sources.md): the
 // account's e-mail and organisation beside the plan name, and a cache whose `limits` entries carry `group`, `severity`,
@@ -70,6 +74,41 @@ function mkPlanHome(reading: Reading): { home: string; write: (r: Reading) => vo
   mkdirSync(agy, { recursive: true })
   writeFileSync(join(agy, 'settings.json'), settingsJson([a]))
   return { home, write }
+}
+
+/** One Codex usage event's rate limits, as a rollout line writes them: the share used and reset of a 5-hour primary and
+ * a weekly secondary window, under a plan code */
+interface CodexLimits { plan: string; primary: [number, number]; secondary: [number, number] }
+function codexEvent(at: number, l: CodexLimits): string {
+  const win = ([used, resets]: [number, number], minutes: number): Record<string, number> =>
+    ({ used_percent: used, window_minutes: minutes, resets_at: Math.floor(resets / 1000) })
+  return JSON.stringify({
+    timestamp: new Date(at).toISOString(), type: 'event_msg',
+    payload: {
+      type: 'token_count', info: null,
+      rate_limits: {
+        limit_id: 'codex', limit_name: null, primary: win(l.primary, 300), secondary: win(l.secondary, 10080),
+        credits: { has_credits: false, unlimited: false, balance: null }, plan_type: l.plan, rate_limit_reached_type: null
+      }
+    }
+  })
+}
+
+/** A Codex rollout in the home's first project with one usage event per reading, in order; its path */
+function mkCodexRollout(home: string, readings: Array<[number, CodexLimits]>): string {
+  const dir = join(home, '.codex', 'sessions', '2026', '12', '07')
+  mkdirSync(dir, { recursive: true })
+  const cwd = join(home, 'proj-a')
+  const start = new Date(readings[0][0]).toISOString()
+  const lines = [
+    JSON.stringify({ timestamp: start, type: 'session_meta', payload: { id: '019f0000-0000-7000-8000-0000000c0dex', cwd } }),
+    JSON.stringify({ timestamp: start, type: 'turn_context', payload: { model: 'gpt-5.6-sol', cwd } }),
+    JSON.stringify({ timestamp: start, type: 'event_msg', payload: { type: 'user_message', message: 'how much is left' } }),
+    ...readings.map(([at, l]) => codexEvent(at, l))
+  ]
+  const file = join(dir, 'rollout-2026-12-07T09-00-00-019f0000-0000-7000-8000-0000000c0dex.jsonl')
+  writeFileSync(file, `${lines.join('\n')}\n`)
+  return file
 }
 
 const card = (win: Page, side: 'claude' | 'codex' | 'grok' | 'antigravity'): Locator => win.locator(`.pane-head .stats .stat.side-${side}`)
@@ -185,9 +224,58 @@ test('the Claude Code card reads its plan and one orb per limit, in order, level
     expect(first).toEqual(expect.arrayContaining([['orb-bob', 'running'], ['orb-rise', 'running']]))
     expect(first.map(([n]) => n)).toContain('orb-drain')
 
-    // Grok and Antigravity: no plan name, no orb, nothing in their place; Codex none until it records (REQ-001/AC-03)
+    // Grok and Antigravity: no plan name, no orb, nothing in their place (REQ-001/AC-03); Codex records none in this home
     for (const side of ['codex', 'grok', 'antigravity'] as const)
       expect(await card(win, side).locator('.stat-plan, .quota, .orb, .sk-ph').count(), side).toBe(0)
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeApp(l.app)
+    rmSync(home, { recursive: true, force: true })
+    rmSync(l.userData, { recursive: true, force: true })
+  }
+})
+
+// plan-usage::REQ-001/AC-02 (wiring), REQ-002/AC-01, REQ-003/AC-01, REQ-004/AC-02, REQ-006/AC-03 and REQ-009/AC-01 on the
+// Codex card.
+test('the Codex card reads its plan and its primary then secondary window from its rollouts, level beside its three lines, and a later record replaces them', async () => {
+  // Codex writes reset times in whole seconds: the 5-hour one sits 45 s past a whole minute, so its minutes read the same
+  // however long the launch takes up to that
+  const now = Date.now()
+  const limits = (primary: number): CodexLimits =>
+    ({ plan: 'prolite', primary: [primary, now + 2 * HOUR + 30 * MIN + 45_000], secondary: [73, now + 6 * DAY + 3 * HOUR + 30 * MIN] })
+  const { home } = mkPlanHome({})
+  const rollout = mkCodexRollout(home, [[now - 2 * MIN, limits(40)]])
+  const l = await start(home, { AGENTSHED_RESCAN_MS: '500' })
+  const { win } = l
+  try {
+    const cx = card(win, 'codex')
+    await expect(cx.locator('.orb-pct')).toHaveText(['60%', '27%'])
+    await expect(cx.locator('.k .stat-plan')).toHaveText('Pro 100')
+    await expect(cx.locator('.quota-name')).toHaveText(['5-hour', 'Weekly'])
+
+    // Two orbs, primary first, right of the three lines and level in a row; each label on the project count's baseline
+    const geometry = await cx.evaluate((el) => {
+      const head = el.querySelector('.stat-head')?.getBoundingClientRect()
+      return { headRight: head?.right ?? NaN, orbs: [...el.querySelectorAll('.orb')].map((o) => {
+        const r = o.getBoundingClientRect()
+        return [r.left, r.top]
+      }) }
+    })
+    expect(geometry.orbs).toHaveLength(2)
+    expect(geometry.orbs[0][0]).toBeGreaterThanOrEqual(geometry.headRight)
+    expect(geometry.orbs[1][0]).toBeGreaterThan(geometry.orbs[0][0])
+    expect(geometry.orbs[1][1]).toBe(geometry.orbs[0][1])
+    await expect(cx.locator('.quota-w .quota-reset')).toHaveText(['2h 30m', '6d 3h'])
+    const projectLine = await baseline(cx.locator('.s'))
+    for (const label of await cx.locator('.quota-w .quota-reset').all()) expect(Math.abs((await baseline(label)) - projectLine)).toBeLessThan(0.5)
+
+    // The card keeps the height it has without them: as tall as each card without plan usage (REQ-003/AC-01)
+    const heights = await naturalHeights(win)
+    expect(heights).toEqual(Array(4).fill(heights[2]))
+
+    // Codex records again: a rescan reads the later record and its figure replaces the one shown (REQ-009/AC-01)
+    writeFileSync(rollout, `${readFileSync(rollout, 'utf8')}${codexEvent(now - MIN, limits(80))}\n`)
+    await expect(cx.locator('.orb-pct')).toHaveText(['20%', '27%'])
     expect(l.errors).toEqual([])
   } finally {
     await closeApp(l.app)
