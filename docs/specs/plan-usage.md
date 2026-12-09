@@ -25,6 +25,12 @@ reset under it. The figures are what the agent itself last recorded; Agentshed f
   objects (`utilization`, `resets_at`) gives those, as kind `session` and `weekly_all`, and no limit window for one that
   is null. The limit windows show only when `cachedUsageUtilization.accountUuid` and `oauthAccount.accountUuid` are both
   present and equal.
+- plan-usage::REQ-001/AC-02: Codex. The reading is the `payload.rate_limits` of the `event_msg` of type `token_count`
+  with the latest event time among all of Codex's rollouts — under `sessions` and `archived_sessions`, plain and cold
+  — whose `limit_id` is `codex`, null or absent. Its limit windows are `primary` then `secondary`, each with
+  `used_percent` (share used, can exceed 100), `window_minutes` and `resets_at` (epoch seconds, or null); one that is
+  null or whose `window_minutes` is 0 is no limit window. The plan name is `plan_type` by the table under
+  Implementation Decisions; the reading's time is the event's `timestamp`.
 - plan-usage::REQ-001/AC-03: Grok and Antigravity show no plan usage, and nothing stands in its place.
 
 ### plan-usage::REQ-002 The plan name in the badge row
@@ -143,6 +149,12 @@ only the agents' files (ADR-0059).
   of that form: that limit window is left out and logged.
 - `~/.claude.json` also holds the account's e-mail and organisation: nothing but the keys plan-usage::REQ-001/AC-01
   names reaches the snapshot, and a log line names the problem, not the file's content.
+- A Codex rollout that cannot be read or decompressed is passed over for the reading; the latest readable record
+  wins.
+- Codex used under several accounts on this machine: the latest record wins, whichever account made it.
+- A Codex `plan_type` that is null: the limit windows show without a plan name. One not in the table: the code shows as
+  given.
+- No Codex rollout holds a rate-limit record: no plan usage on the Codex card.
 - A reading older than its limit windows' resets, restored after the app was closed for a week: every limit window shows
   not started (plan-usage::REQ-005), until the agent records again.
 - The plan name and the model names are agent data drawn as text: no markup, no link, no control.
@@ -166,11 +178,22 @@ only the agents' files (ADR-0059).
 
   A display copy saved before the record existed restores with no plan usage on any side. The names and copy are made
   in the interface from these fields; no sentence crosses into the snapshot.
+- **Codex plan names** (`plan_type` to display name, as Codex's own status line gives them): `free` Free, `go` Go,
+  `plus` Plus, `pro` Pro 200, `prolite` Pro 100, `promax` Pro 500, `team` and `self_serve_business_usage_based`
+  Business, `business` Enterprise, `self_serve_business_prolite` Business Premium, `enterprise_cbp_automation`
+  Enterprise (Automation), `enterprise`, `ent26` and `enterprise_cbp_usage_based` Enterprise, `edu` Edu, `edu_plus` Edu
+  Plus, `edu_pro` Edu Pro, `sci` Academic Researchers, `sci_plus` Academic Researchers Plus (`openai/codex` at
+  `04710249`, `codex-rs/tui/src/subscription.rs`).
+- **The Codex reading across scans**: the scan keeps, for each rollout, its latest rate-limit record with the results
+  it keeps between scans, so an unchanged rollout is not read again for it.
 
 ## Out of Scope
 
 - Plan usage for Grok and Antigravity: Grok records none; Antigravity's comes only from agy's own usage query, which
   reaches the network.
+- Codex limits for a single model (`limit_id` other than `codex`): each is recorded only when that model is used, and
+  no form for them was confirmed.
 - A refresh button, or any fetch from the vendors (ADR-0059).
 - Notifications or alerts as a limit window runs low, and a history of readings.
 - Plan usage anywhere but the agents page's side cards.
+- Codex credits and spend controls.

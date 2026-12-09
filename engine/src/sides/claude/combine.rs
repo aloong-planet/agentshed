@@ -77,6 +77,7 @@ pub(super) fn decode(agg: &str) -> Option<Decoded> {
         listed: a.fields.listed,
         project: String::from_utf16_lossy(&a.fields.project_key),
         own: None,
+        reading: None,
     };
     Some(Decoded { keys, facts })
 }

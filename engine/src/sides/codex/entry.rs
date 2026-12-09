@@ -43,6 +43,20 @@ pub(super) struct Earlier {
     pub(super) seen_responses: Vec<Units>,
     pub(super) model: Units,
     pub(super) first_title: Option<Units>,
+    /// The event time of the rate-limit record it kept; None when it kept none
+    pub(super) reading_at: Option<f64>,
+}
+
+/// The rate-limit record a parse keeps (plan-usage, Implementation Decisions, "The Codex reading across scans"): the
+/// latest by event time of the rollout's usage events whose `rate_limits` is Codex's own limit, a tie going to the later
+/// line. A record whose event time cannot be read cannot be ordered, and is passed over.
+pub(super) enum KeptReading {
+    /// None: no usage event carried one
+    None,
+    /// The one the earlier parse kept, handed back as it was given
+    Earlier,
+    /// One a line wrote: its event time, and its `rate_limits` as the line writes it
+    Text(f64, String),
 }
 
 /// The running total a resumed parse will measure against, as the state keeps it
@@ -73,4 +87,5 @@ pub(super) struct Parsed {
     pub(super) state_boundary: f64,
     pub(super) seen_responses: Vec<Units>,
     pub(super) first_title: Option<Units>,
+    pub(super) reading: KeptReading,
 }

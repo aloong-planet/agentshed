@@ -18,7 +18,7 @@ mod walk;
 use napi::sys::napi_value;
 use napi::{Error, Result};
 
-use self::entry::{Earlier, Event, Job, KeptTotal, Parsed};
+use self::entry::{Earlier, Event, Job, KeptReading, KeptTotal, Parsed};
 use self::walk::{Readings, Session};
 use super::{Kept, Side, Walked};
 use crate::exports::js::Js;
@@ -123,6 +123,8 @@ struct Given {
     meta: napi_value,
     /// A resumed parse's running total, handed back when no line replaces it
     total: napi_value,
+    /// A resumed parse's rate-limit record, handed back when no line replaces it
+    rate_limits: napi_value,
 }
 
 fn read_job(js: &Js, job: napi_value) -> Result<Given> {
@@ -130,10 +132,14 @@ fn read_job(js: &Js, job: napi_value) -> Result<Given> {
     let meta = js.get(job, "meta")?;
     let from = js.get(job, "from")?;
     let mut total = js.null()?;
+    let mut rate_limits = js.null()?;
     let earlier = if js.truthy(from)? {
         let agg = js.get(from, "agg")?;
         let state = js.get(from, "state")?;
         total = js.get(state, "prevTotal")?;
+        // The plan resumes only from an entry the shape check passed, whose `rateLimits` is null or holds a numeric `at`
+        rate_limits = js.get(agg, "rateLimits")?;
+        let reading_at = if js.nullish(rate_limits)? { None } else { js.number(js.get(rate_limits, "at")?)? };
         Some(Earlier {
             events: rows(js, js.get(agg, "events")?, event)?,
             at: js.number(js.get(agg, "at")?)?,
@@ -145,6 +151,7 @@ fn read_job(js: &Js, job: napi_value) -> Result<Given> {
             seen_responses: rows(js, js.get(state, "seenResponses")?, |js, v| Ok(js.string(v)?.unwrap_or_default()))?,
             model: js.string(js.get(state, "model")?)?.unwrap_or_default(),
             first_title: js.string(js.get(state, "firstTitle")?)?,
+            reading_at,
         })
     } else {
         None
@@ -160,6 +167,7 @@ fn read_job(js: &Js, job: napi_value) -> Result<Given> {
         project_key: js.get(job, "projectKey")?,
         meta,
         total,
+        rate_limits,
     })
 }
 
@@ -213,6 +221,11 @@ fn write_result(js: &Js, given: &Given, p: &Parsed) -> Result<napi_value> {
         js.array([js.num_or_null(e.at), js.num(e.input), js.num(e.cached), js.num(e.output), js.num(e.cache_write)])
     }))?;
     let meta = |key: &str| js.get(given.meta, key);
+    let rate_limits = match &p.reading {
+        KeptReading::None => js.null()?,
+        KeptReading::Earlier => given.rate_limits,
+        KeptReading::Text(at, text) => js.object(&[("at", js.num(*at)?), ("raw", js.parse_json(text)?)])?,
+    };
     let agg = js.object(&[
         ("kind", js.text(&crate::text::units("codex"))?),
         ("file", given.file),
@@ -229,6 +242,7 @@ fn write_result(js: &Js, given: &Given, p: &Parsed) -> Result<napi_value> {
         ("questions", questions),
         ("events", events),
         ("boundary", js.num(p.boundary)?),
+        ("rateLimits", rate_limits),
     ])?;
     let total = match &p.total {
         KeptTotal::None => js.null()?,

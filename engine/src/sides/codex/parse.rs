@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use super::entry::{Event, Job, KeptTotal, Parsed};
+use super::entry::{Event, Job, KeptReading, KeptTotal, Parsed};
 use super::{cold, line, question, title};
 use crate::json::{self, max};
 use crate::question::{Calls, Indexer};
@@ -58,6 +58,10 @@ pub(super) fn parse(job: &Job, date_parse: &mut dyn FnMut(&[u16]) -> f64) -> Opt
             seen.push(id.clone());
         }
     }
+    // The rate-limit record kept, and its event time (plan-usage::REQ-001/AC-02): carried from the earlier parse, so a
+    // rollout that grew by lines holding none keeps it
+    let mut reading_at: Option<f64> = from.and_then(|f| f.reading_at);
+    let mut reading = if reading_at.is_some() { KeptReading::Earlier } else { KeptReading::None };
     let mut model = from.map_or_else(|| text::units("unknown"), |f| f.model.clone());
     // The session time: the latest timestamp in the file (session-view A1)
     let mut last_at: Option<f64> = from.and_then(|f| f.at);
@@ -99,6 +103,16 @@ pub(super) fn parse(job: &Job, date_parse: &mut dyn FnMut(&[u16]) -> f64) -> Opt
         if kind.is_some_and(|k| k.is("turn_context")) {
             if let Some(m) = p.model {
                 model = m.units();
+            }
+        }
+        // Read whatever the usage boundary says: the boundary governs which events count as usage, not which hold
+        // rate limits
+        if kind.is_some_and(|k| k.is("event_msg")) && p.kind.is_some_and(|k| k.is("token_count")) {
+            if let (Some(limits), Some(t)) = (&p.rate_limits, at) {
+                if limits.codex && reading_at.is_none_or(|held| t >= held) {
+                    reading_at = Some(t);
+                    reading = KeptReading::Text(t, limits.text.to_owned());
+                }
             }
         }
         if kind.is_some_and(|k| k.is("token_usage_record")) {
@@ -179,5 +193,6 @@ pub(super) fn parse(job: &Job, date_parse: &mut dyn FnMut(&[u16]) -> f64) -> Opt
         state_boundary: boundary,
         seen_responses: seen,
         first_title,
+        reading,
     })
 }

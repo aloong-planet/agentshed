@@ -45,15 +45,16 @@ const WAIT: Duration = Duration::from_secs(5);
 ///
 /// - `entries`: one row per file. `id` is the file's number, which its keys and its group name it by; `rev` is the
 ///   number of the write that last held an entry there, so a group's input tells one entry from the next. `kind`,
-///   `listed`, `project` and `own` are what the grouping read of the entry when it was written, null for an entry it
-///   could not read: its side, whether it is listed, its project and the id its side's forks name it by. They come
-///   before the aggregate, so reading them never reads the aggregate, which can be large.
+///   `listed`, `project`, `own` and `reading` are what the grouping read of the entry when it was written, null for an
+///   entry it could not read: its side, whether it is listed, its project, the id its side's forks name it by, and a Codex
+///   rollout's rate-limit record. They come before the aggregate, so reading them never reads the aggregate, which can
+///   be large.
 /// - `keys`: each entry's de-duplication keys, each a 64-bit hash of its side and its text. A hash two keys share only
 ///   puts their files in one group, and the combination over a group is the same over any set it is closed in.
 /// - `results`: each group's combined result: its members' numbers in scan order, its input, the combination it came
 ///   from, and the result.
 const ENTRIES: &str = "CREATE TABLE entries (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, rev INTEGER, kind TEXT, \
-listed INTEGER, project TEXT, own TEXT, sig TEXT NOT NULL, agg TEXT NOT NULL, resume TEXT)";
+listed INTEGER, project TEXT, own TEXT, reading TEXT, sig TEXT NOT NULL, agg TEXT NOT NULL, resume TEXT)";
 const KEYS: &str = "CREATE TABLE keys (key INTEGER NOT NULL, file INTEGER NOT NULL)";
 const KEYS_BY_FILE: &str = "CREATE INDEX keys_by_file ON keys (file)";
 const KEYS_BY_KEY: &str = "CREATE INDEX keys_by_key ON keys (key)";
@@ -98,6 +99,9 @@ pub struct Facts {
     pub listed: bool,
     pub project: String,
     pub own: Option<String>,
+    /// A Codex rollout's rate-limit record, as its aggregate's `rateLimits` text: none for one that keeps none, and for
+    /// every other side (plan-usage, Implementation Decisions, "The Codex reading across scans")
+    pub reading: Option<String>,
 }
 
 /// An entry to write, with what the grouping read of it: none for an entry it could not read
@@ -353,14 +357,14 @@ fn blob(value: ValueRef<'_>) -> Option<&[u8]> {
 
 /// Every file's row without its entry; one whose path is not text is none
 pub fn heads(conn: &Connection) -> Result<Vec<Head>, String> {
-    let mut statement = conn.prepare_cached("SELECT id, path, sig, rev, kind, listed, project, own FROM entries").map_err(message)?;
+    let mut statement = conn.prepare_cached("SELECT id, path, sig, rev, kind, listed, project, own, reading FROM entries").map_err(message)?;
     let mut rows = statement.query([]).map_err(message)?;
     let mut out = Vec::new();
     while let Some(row) = rows.next().map_err(message)? {
         let cell = |i| row.get_ref(i).map_err(message);
         let Some(path) = text(cell(1)?) else { continue };
         let facts = match (text(cell(4)?), integer(cell(5)?), text(cell(6)?)) {
-            (Some(kind), Some(listed), Some(project)) => Some(Facts { kind, listed: listed != 0, project, own: text(cell(7)?) }),
+            (Some(kind), Some(listed), Some(project)) => Some(Facts { kind, listed: listed != 0, project, own: text(cell(7)?), reading: text(cell(8)?) }),
             _ => None,
         };
         out.push(Head { id: row.get(0).map_err(message)?, path, sig: text(cell(2)?), rev: integer(cell(3)?), facts });
@@ -429,9 +433,9 @@ pub fn put(tx: &Connection, entry: &Entry<'_>, rev: i64) -> Result<i64, String> 
     seams::before_store_statement()?;
     let id: i64 = tx
         .prepare_cached(
-            "INSERT INTO entries (path, sig, agg, resume, rev, kind, listed, project, own) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) \
+            "INSERT INTO entries (path, sig, agg, resume, rev, kind, listed, project, own, reading) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) \
              ON CONFLICT (path) DO UPDATE SET sig = excluded.sig, agg = excluded.agg, resume = excluded.resume, rev = excluded.rev, \
-             kind = excluded.kind, listed = excluded.listed, project = excluded.project, own = excluded.own RETURNING id",
+             kind = excluded.kind, listed = excluded.listed, project = excluded.project, own = excluded.own, reading = excluded.reading RETURNING id",
         )
         .and_then(|mut s| {
             s.query_row(
@@ -444,7 +448,8 @@ pub fn put(tx: &Connection, entry: &Entry<'_>, rev: i64) -> Result<i64, String> 
                     f.map(|f| &f.kind),
                     f.map(|f| f.listed),
                     f.map(|f| &f.project),
-                    f.and_then(|f| f.own.as_ref())
+                    f.and_then(|f| f.own.as_ref()),
+                    f.and_then(|f| f.reading.as_ref())
                 ],
                 |row| row.get(0),
             )

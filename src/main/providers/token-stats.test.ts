@@ -1410,6 +1410,7 @@ describe('a stored entry that is not well formed is no entry (C2)', () => {
     ['codex', 'titleFromThread'],
     ['codex', 'boundary'],
     ['codex', 'paginated'],
+    ['codex', 'rateLimits'],
     ['grok', 'projectKey'],
     ['grok', 'title'],
     ['grok', 'at'],
@@ -1618,6 +1619,15 @@ describe('upgrading from the JSON cache (token-stats C26)', () => {
     expect(await parsedOnRelaunch()).toEqual([])
   })
 
+  it('a v19 file\'s Codex entry, which keeps no rate-limit record, is not imported: the first scan parses its rollout (plan-usage, "The Codex reading across scans")', async () => {
+    const { files, entries } = await v19Files()
+    delete (entries[files.codex]['agg'] as Record<string, unknown>)['rateLimits']
+    writeJson(JSON.stringify({ version: 19, files: entries }))
+    const first = await relaunch()
+    expect(first.parsed).toEqual([files.codex])
+    expect(await parsedOnRelaunch()).toEqual([])
+  })
+
   // The store records each entry's keys as it takes the entry, the import's included: the first scan after it groups
   // the imported entries as a scan's own, and parses nothing
   it('a v19 file\'s entries are imported with their de-duplication keys: the first scan groups them, parsing nothing', async () => {
@@ -1731,7 +1741,7 @@ describe('the cache structure version (token-stats C10)', () => {
       'at', 'entries', 'file', 'forkPoints', 'kind', 'listed', 'projectKey', 'questions', 'title'
     ])
     expect(keysOf('codex')).toEqual([
-      'at', 'boundary', 'events', 'file', 'forkedAt', 'kind', 'listed', 'model', 'paginated', 'parentId', 'projectKey', 'questions', 'sessionId', 'title', 'titleFromThread'
+      'at', 'boundary', 'events', 'file', 'forkedAt', 'kind', 'listed', 'model', 'paginated', 'parentId', 'projectKey', 'questions', 'rateLimits', 'sessionId', 'title', 'titleFromThread'
     ])
     expect(keysOf('antigravity')).toEqual([
       'at', 'calls', 'conversationId', 'file', 'forkOf', 'kind', 'listed', 'projectKey', 'questions', 'subagent', 'title', 'unreadable'
@@ -5727,5 +5737,136 @@ describe('how a Grok stream line is read', () => {
     expect(await titleOf('019f-t12', undefined, [grokUser(AT, 'x'.repeat(70), 0)])).toBe(`${'x'.repeat(60)}${String.fromCharCode(0x2026)}`)
     // No question: the session directory's name
     expect(await titleOf('019f-t13', '{}', [turn(figures(1, 1))])).toBe('019f-t13')
+  })
+})
+
+/**
+ * A rollout whose usage events carry Codex's rate limits, under `sessions` or `archived_sessions`, plain or cold: one
+ * `event_msg` of type `token_count` per entry, as Codex writes it — `info` null as on the events that carry no usage,
+ * and `rate_limits` with the key set Codex writes (research agent-plan-usage, local-sources: 70,016 records, one key
+ * set). `limits` gives the record's own keys over a `codex` record; `undefined` writes an event with no `rate_limits`.
+ */
+function mkLimitsRollout(
+  tree: 'sessions' | 'archived_sessions',
+  name: string,
+  events: Array<{ at: string; used?: number; limits?: Record<string, unknown> | null; record?: string }>,
+  cold = false
+): string {
+  const d = join(dir, '.codex', tree, ...(tree === 'sessions' ? ['2026', '12', '07'] : []))
+  mkdirSync(d, { recursive: true })
+  const first = events[0]?.at ?? '2026-12-07T00:00:00Z'
+  const lines = [
+    JSON.stringify({ timestamp: first, type: 'session_meta', payload: { id: `id-${name}`, cwd: proj } }),
+    JSON.stringify({ timestamp: first, type: 'turn_context', payload: { model: 'gpt-5.6-sol', cwd: proj } }),
+    JSON.stringify({ timestamp: first, type: 'event_msg', payload: { type: 'user_message', message: 'how much is left' } }),
+    ...events.flatMap((e) => {
+      const usage = { input_tokens: 10, cached_input_tokens: 0, output_tokens: 1, total_tokens: 11 }
+      const record =
+        e.record === undefined
+          ? []
+          : [JSON.stringify({ timestamp: e.at, type: 'token_usage_record', payload: { response_id: e.record, usage } })]
+      const limits =
+        e.limits === null
+          ? undefined
+          : {
+              limit_id: 'codex',
+              limit_name: null,
+              primary: { used_percent: e.used ?? 0, window_minutes: 10080, resets_at: 1796906586 },
+              secondary: null,
+              credits: null,
+              plan_type: 'prolite',
+              rate_limit_reached_type: null,
+              ...e.limits
+            }
+      const event = { timestamp: e.at, type: 'event_msg', payload: { type: 'token_count', info: null, ...(limits ? { rate_limits: limits } : {}) } }
+      return [...record, JSON.stringify(event)]
+    })
+  ]
+  const text = `${lines.join('\n')}\n`
+  const f = join(d, cold ? `${name}.jsonl.zst` : `${name}.jsonl`)
+  writeFileSync(f, cold ? zstdCompressSync(Buffer.from(text)) : text)
+  return f
+}
+
+/** The share used of the reading's first window, which the fixtures vary to tell the records apart */
+const usedOf = (r: TokenBuildResult): unknown => (r.codexReading?.raw as { primary?: { used_percent?: unknown } } | undefined)?.primary?.used_percent
+
+describe('Codex\'s rate-limit record (plan-usage::REQ-001/AC-02)', () => {
+  it.each([
+    ['codex', { limit_id: 'codex' }],
+    ['null', { limit_id: null }],
+    ['absent', { limit_id: undefined }]
+  ])('a limit_id of %s is Codex\'s own limit; one model\'s limit after it is passed over', async (_what, limits) => {
+    mkLimitsRollout('sessions', 'rollout-ids', [
+      { at: '2026-12-07T10:00:00Z', used: 5 },
+      { at: '2026-12-07T11:00:00Z', used: 30, limits },
+      { at: '2026-12-07T12:00:00Z', used: 99, limits: { limit_id: 'codex_bengalfox', limit_name: 'GPT-5.3-Codex-Spark' } }
+    ])
+    const r = await engine().build(roots(), [proj])
+    expect(usedOf(r)).toBe(30)
+    expect(r.codexReading?.at).toBe(Date.parse('2026-12-07T11:00:00Z'))
+  })
+
+  // Two arrangements, the latest record in the cold archived rollout and then in a plain one, so that in one of them it
+  // is not the last file in scan order
+  it.each([
+    ['in a cold rollout under archived_sessions', '2026-12-07T13:00:00Z', '2026-12-07T11:00:00Z', 30],
+    ['in a plain rollout under sessions', '2026-12-07T11:00:00Z', '2026-12-07T13:00:00Z', 25]
+  ])('the record with the latest event time wins across rollouts, whichever account made it — the latest %s', async (_where, archivedAt, plainAt, used) => {
+    mkLimitsRollout('sessions', 'rollout-a', [{ at: '2026-12-07T12:00:00Z', used: 20, limits: { plan_type: 'plus' } }])
+    mkLimitsRollout('archived_sessions', 'rollout-b', [{ at: archivedAt, used: 30, limits: { plan_type: 'pro' } }], true)
+    mkLimitsRollout('sessions', 'rollout-c', [{ at: plainAt, used: 25, limits: { plan_type: 'prolite' } }])
+    const r = await engine().build(roots(), [proj])
+    expect(usedOf(r)).toBe(used)
+    expect((r.codexReading?.raw as { plan_type?: unknown }).plan_type).toBe(used === 30 ? 'pro' : 'prolite')
+  })
+
+  it('a record after the usage boundary is read: the boundary governs usage, not rate limits', async () => {
+    mkLimitsRollout('sessions', 'rollout-paginated', [
+      { at: '2026-12-07T09:00:00Z', used: 10, record: 'resp_1' },
+      { at: '2026-12-07T10:00:00Z', used: 40, record: 'resp_2' }
+    ])
+    expect(usedOf(await engine().build(roots(), [proj]))).toBe(40)
+  })
+
+  it('within a rollout the latest event time wins, not the last line, and a record whose event time does not read is passed over', async () => {
+    mkLimitsRollout('sessions', 'rollout-time', [
+      { at: '2026-12-07T12:00:00Z', used: 40 },
+      { at: '2026-12-07T09:00:00Z', used: 10 },
+      { at: 'not a time', used: 77 }
+    ])
+    expect(usedOf(await engine().build(roots(), [proj]))).toBe(40)
+  })
+
+  it('a rollout that cannot be read, or a cold one cut short, is passed over: the latest readable record wins (plan-usage, Failure modes)', async () => {
+    mkLimitsRollout('sessions', 'rollout-readable', [{ at: '2026-12-07T09:00:00Z', used: 10 }])
+    const locked = mkLimitsRollout('sessions', 'rollout-locked', [{ at: '2026-12-07T12:00:00Z', used: 60 }])
+    chmodSync(locked, 0o000)
+    const whole = readFileSync(mkLimitsRollout('sessions', 'rollout-cut', [{ at: '2026-12-07T13:00:00Z', used: 70 }], true))
+    writeFileSync(join(dir, '.codex', 'sessions', '2026', '12', '07', 'rollout-cut.jsonl.zst'), whole.subarray(0, whole.length - 8))
+    try {
+      expect(usedOf(await engine().build(roots(), [proj]))).toBe(10)
+    } finally {
+      chmodSync(locked, 0o644)
+    }
+  })
+
+  it('no rollout holding a record gives no reading (plan-usage, Failure modes)', async () => {
+    mkLimitsRollout('sessions', 'rollout-none', [{ at: '2026-12-07T09:00:00Z', limits: null }])
+    expect((await engine().build(roots(), [proj])).codexReading).toBeNull()
+  })
+
+  it('a rescan with every rollout unchanged parses none and keeps the reading; a rollout that grew by lines holding no record keeps its own (plan-usage, Implementation Decisions, "The Codex reading across scans")', async () => {
+    const grown = mkLimitsRollout('sessions', 'rollout-grows', [{ at: '2026-12-07T12:00:00Z', used: 50 }])
+    mkLimitsRollout('sessions', 'rollout-older', [{ at: '2026-12-07T09:00:00Z', used: 10 }])
+    await engine().build(roots(), [proj])
+    const again = await relaunch()
+    expect(again.parsed).toEqual([])
+    expect(usedOf(again.result)).toBe(50)
+    const line = JSON.stringify({ timestamp: '2026-12-07T14:00:00Z', type: 'event_msg', payload: { type: 'token_count', info: null } })
+    writeFileSync(grown, `${readFileSync(grown, 'utf8')}${line}\n`)
+    const after = await relaunch()
+    expect(after.parsed).toEqual([grown])
+    expect(usedOf(after.result)).toBe(50)
   })
 })

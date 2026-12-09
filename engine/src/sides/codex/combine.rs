@@ -50,18 +50,39 @@ struct Agg {
     session_id: Option<Units>,
     parent_id: Option<Units>,
     forked_at: Option<f64>,
+    /// The rate-limit record it keeps, as the text of its `rateLimits`; None when it keeps none
+    reading: Option<String>,
 }
 
 /// The aggregate, when it is well formed: the fields every side carries, the events rows of five, `titleFromThread`
 /// and `paginated` booleans, `boundary` a number, `model` a string, `sessionId` and `parentId` strings or null,
-/// `forkedAt` a number or null
+/// `forkedAt` a number or null, `rateLimits` null or a record holding a numeric `at`
 fn read(agg: &str) -> Option<Agg> {
     let mut events = None;
+    // Absent or not well formed: None; null: Some(None); a record with its event time: Some(Some(its text))
+    let mut rate_limits: Option<Option<String>> = None;
     let [mut from_thread, mut boundary, mut paginated, mut model, mut session, mut parent, mut forked] = [None; 7];
     let common = group::read(agg, |key, r| {
         let slot = match () {
             () if key.is("events") => {
                 events = Some(json::rows(r, "Nnnnn", event)?);
+                return Ok(());
+            }
+            () if key.is("rateLimits") => {
+                rate_limits = match r.kind()? {
+                    json::Kind::Null => {
+                        r.skip()?;
+                        Some(None)
+                    }
+                    json::Kind::Object => {
+                        let text = r.raw()?;
+                        group::reading_at(text).map(|_| Some(text.to_owned()))
+                    }
+                    _ => {
+                        r.skip()?;
+                        None
+                    }
+                };
                 return Ok(());
             }
             () if key.is("titleFromThread") => &mut from_thread,
@@ -85,6 +106,7 @@ fn read(agg: &str) -> Option<Agg> {
         session_id: group::string_or_null(session)?,
         parent_id: group::string_or_null(parent)?,
         forked_at: group::number_or_null(forked)?,
+        reading: rate_limits?,
     })
 }
 
@@ -101,6 +123,7 @@ pub(super) fn decode(agg: &str) -> Option<Decoded> {
         listed: a.fields.listed,
         project: String::from_utf16_lossy(&a.fields.project_key),
         own: a.session_id.as_deref().map(String::from_utf16_lossy),
+        reading: a.reading,
     };
     Some(Decoded { keys, facts })
 }

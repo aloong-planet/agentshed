@@ -33,6 +33,8 @@ export interface TokenStoreHead {
   listed?: boolean | null
   projectKey?: string | null
   ownId?: string | null
+  /** A Codex rollout's rate-limit record as its aggregate's `rateLimits` text; null for every other entry */
+  reading?: string | null
 }
 
 /** One file of a scan, in scan order: its new entry when a parse gave it one, otherwise the one the store holds; its

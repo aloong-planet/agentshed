@@ -56,7 +56,7 @@ fn read(agg: &str) -> Option<Agg> {
 
 pub(super) fn decode(agg: &str) -> Option<Decoded> {
     let a = read(agg)?;
-    let facts = Facts { kind: "grok".to_owned(), listed: a.fields.listed, project: String::from_utf16_lossy(&a.fields.project_key), own: None };
+    let facts = Facts { kind: "grok".to_owned(), listed: a.fields.listed, project: String::from_utf16_lossy(&a.fields.project_key), own: None, reading: None };
     Some(Decoded { keys: Vec::new(), facts })
 }
 
