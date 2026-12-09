@@ -1,5 +1,5 @@
 // The plan usage a side card shows, made from the snapshot's record and the present clock (plan-usage): each window's
-// share left, name, label and tooltip, and the line the orbs share. Pure, so the rules are tested apart from the card.
+// share left, name, label and tooltip, and the line the rings share. Pure, so the rules are tested apart from the card.
 import type { AgentSide, PlanUsage, PlanWindow } from '@shared/domain'
 import { dictOf, type Language } from '@shared/i18n'
 import { weekdayDateTime } from '@shared/format'
@@ -44,7 +44,7 @@ export function age(lang: Language, ms: number): string {
 const SESSION_MIN = 300
 const WEEK_MIN = 7 * DAY_MIN
 
-/** A window's name under its orb (plan-usage::REQ-004); an agent-given name as given */
+/** A window's name under its ring (plan-usage::REQ-004); an agent-given name as given */
 export function windowName(lang: Language, w: PlanWindow): string {
   const t = dictOf(lang).planUsage
   switch (w.kind) {
@@ -85,9 +85,9 @@ function identity(w: PlanWindow): string {
   }
 }
 
-export interface OrbView {
+export interface RingView {
   /** The window's identity, a repeat numbered in order: unique in the list, and the same window keeps it from one reading
-   * to the next, so its orb is kept and its level moves rather than falling again (plan-usage::REQ-008/AC-02) */
+   * to the next, so its ring is kept and its arc moves rather than sweeping again (plan-usage::REQ-008/AC-02) */
   key: string
   /** The share left, whole percent: 100 for a window not started */
   left: number
@@ -100,8 +100,8 @@ export interface OrbView {
 }
 export interface PlanUsageView {
   plan?: string
-  orbs: OrbView[]
-  /** The one line under the orbs when every window's label reads the same; otherwise each orb carries its own
+  rings: RingView[]
+  /** The one line under the rings when every window's label reads the same; otherwise each ring carries its own
    * (plan-usage::REQ-006/AC-02) */
   shared?: string
 }
@@ -112,7 +112,7 @@ export function planUsageView(usage: PlanUsage, side: AgentSide, now: number, la
   // Present whenever there are windows (the snapshot's contract)
   const ago = age(lang, now - (usage.recordedAt ?? now))
   const repeats = new Map<string, number>()
-  const orbs = usage.windows.map((w): OrbView => {
+  const rings = usage.windows.map((w): RingView => {
     const id = identity(w)
     const n = repeats.get(id) ?? 0
     repeats.set(id, n + 1)
@@ -125,8 +125,8 @@ export function planUsageView(usage: PlanUsage, side: AgentSide, now: number, la
         tip: [t.tipResetSince(full, at, sideName), t.tipNextPeriod, t.tipLastRecord(ago)].join('\n') }
     }
     const left = shareLeft(w.usedPercent)
-    // The share used beside it is the agent's own rounded up to a whole percent, below 0 taken as 0 as the orb takes it:
-    // within 0–100 the two make 100, and past 100 it is not held, so an overage shows while the orb stops at 0
+    // The share used beside it is the agent's own rounded up to a whole percent, below 0 taken as 0 as the ring takes it:
+    // within 0–100 the two make 100, and past 100 it is not held, so an overage shows while the ring stops at 0
     // (plan-usage::REQ-007/AC-01)
     const lines = [t.tipShare(full, left, Math.max(0, Math.ceil(w.usedPercent)))]
     let label: string | undefined
@@ -137,9 +137,9 @@ export function planUsageView(usage: PlanUsage, side: AgentSide, now: number, la
     lines.push(t.tipRecorded(sideName, ago))
     return { key, left, notStarted: false, name, ...(label === undefined ? {} : { label }), tip: lines.join('\n') }
   })
-  const first = orbs[0]?.label
-  const shared = first !== undefined && orbs.every(o => o.label === first)
-    ? (orbs[0].notStarted ? t.startsOnUse : t.resetsIn(first))
+  const first = rings[0]?.label
+  const shared = first !== undefined && rings.every(o => o.label === first)
+    ? (rings[0].notStarted ? t.startsOnUse : t.resetsIn(first))
     : undefined
-  return { ...(usage.plan === undefined ? {} : { plan: usage.plan }), orbs, ...(shared === undefined ? {} : { shared }) }
+  return { ...(usage.plan === undefined ? {} : { plan: usage.plan }), rings, ...(shared === undefined ? {} : { shared }) }
 }

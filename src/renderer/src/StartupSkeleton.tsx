@@ -54,15 +54,15 @@ const BARS = [
   40, 52, 64, 46, 34, 26
 ]
 
-/** The widths of a side card's figure and third line (its project count), and the orbs of the sides that record
+/** The widths of a side card's figure and third line (its project count), and the rings of the sides that record
  * plan usage — a nominal count, so the fill keeps the card's height (plan-usage::REQ-010/AC-02). Total over AgentSide:
  * a list by position leaves a side past its end with no placeholder, and a width of undefined draws nothing without an
  * error */
-const SIDE_WIDTHS: Record<AgentSide, { figure: number; line: number; orbs: number }> = {
-  claude: { figure: 58, line: 40, orbs: 2 },
-  codex: { figure: 46, line: 40, orbs: 1 },
-  grok: { figure: 50, line: 36, orbs: 0 },
-  antigravity: { figure: 52, line: 40, orbs: 0 }
+const SIDE_WIDTHS: Record<AgentSide, { figure: number; line: number; rings: number }> = {
+  claude: { figure: 58, line: 40, rings: 2 },
+  codex: { figure: 46, line: 40, rings: 1 },
+  grok: { figure: 50, line: 36, rings: 0 },
+  antigravity: { figure: 52, line: 40, rings: 0 }
 }
 
 /** The side cards' static identity, derived from the side Record (complete by construction; the
@@ -187,12 +187,12 @@ export function AgentsSkeleton(): JSX.Element {
                     <SkLine w={s.line} h={8} />
                   </div>
                 </div>
-                {s.orbs > 0 && (
+                {s.rings > 0 && (
                   <div className="quota">
                     <div className="quota-rings">
-                      {Array.from({ length: s.orbs }, (_, i) => (
+                      {Array.from({ length: s.rings }, (_, i) => (
                         <div key={i} className="quota-w">
-                          <span className="orb">
+                          <span className="quota-ring">
                             <Sk w={28} h={28} />
                           </span>
                           <span className="quota-name">

@@ -22,8 +22,8 @@ describe('a window whose reset has passed (plan-usage::REQ-005/AC-01)', () => {
     ['exactly at', TUE_2AM, 100, 'Not started'],
     ['a moment after', TUE_2AM + 1, 100, 'Not started']
   ])('%s its reset', (_when, now, left, label) => {
-    const [orb] = planUsageView({ recordedAt: NOW, windows: [{ kind: 'weekly_all', usedPercent: 40, resetsAt: TUE_2AM }] }, 'claude', now, 'en').orbs
-    expect([orb.left, orb.label, orb.notStarted]).toEqual([left, label, label === 'Not started'])
+    const [ring] = planUsageView({ recordedAt: NOW, windows: [{ kind: 'weekly_all', usedPercent: 40, resetsAt: TUE_2AM }] }, 'claude', now, 'en').rings
+    expect([ring.left, ring.label, ring.notStarted]).toEqual([left, label, label === 'Not started'])
   })
 })
 
@@ -86,7 +86,7 @@ describe('a reading\'s age (plan-usage::REQ-007/AC-02)', () => {
   })
 })
 
-describe('the line under the orbs (plan-usage::REQ-006/AC-02, AC-04)', () => {
+describe('the line under the rings (plan-usage::REQ-006/AC-02, AC-04)', () => {
   const at = (resetsAt?: number, usedPercent = 40): PlanWindow => ({ kind: 'weekly_all', usedPercent, ...(resetsAt === undefined ? {} : { resetsAt }) })
   const view = (windows: PlanWindow[], lang: 'en' | 'zh' = 'en'): ReturnType<typeof planUsageView> =>
     planUsageView({ recordedAt: NOW, windows }, 'claude', NOW, lang)
@@ -101,62 +101,62 @@ describe('the line under the orbs (plan-usage::REQ-006/AC-02, AC-04)', () => {
   it('windows whose labels differ carry their own', () => {
     const v = view([at(TUE_2AM), at(NOW + 2 * 60 * MIN + 18 * MIN)])
     expect(v.shared).toBeUndefined()
-    expect(v.orbs.map(o => o.label)).toEqual(['6d 3h', '2h 18m'])
+    expect(v.rings.map(o => o.label)).toEqual(['6d 3h', '2h 18m'])
   })
 
   it('windows all not started share "Starts with your next use"', () => {
     expect(view([at(NOW - MIN), at(NOW)]).shared).toBe('Starts with your next use')
     expect(view([at(NOW - MIN), at(NOW)], 'zh').shared).toBe('下次使用时开始计时')
     // One started, one not: the labels differ
-    expect(view([at(NOW - MIN), at(TUE_2AM)]).orbs.map(o => o.label)).toEqual(['Not started', '6d 3h'])
+    expect(view([at(NOW - MIN), at(TUE_2AM)]).rings.map(o => o.label)).toEqual(['Not started', '6d 3h'])
   })
 
   it('a window with no reset time has no label, and the windows then never share a line', () => {
     const v = view([at(undefined), at(undefined)])
     expect(v.shared).toBeUndefined()
-    expect(v.orbs.map(o => 'label' in o)).toEqual([false, false])
-    expect(view([at(TUE_2AM), at(undefined)]).orbs.map(o => o.label)).toEqual(['6d 3h', undefined])
+    expect(v.rings.map(o => 'label' in o)).toEqual([false, false])
+    expect(view([at(TUE_2AM), at(undefined)]).rings.map(o => o.label)).toEqual(['6d 3h', undefined])
   })
 })
 
-describe('the tooltip of an orb (plan-usage::REQ-007, REQ-005/AC-02)', () => {
+describe('the tooltip of a ring (plan-usage::REQ-007, REQ-005/AC-02)', () => {
   const usage = (w: PlanWindow, recordedAt = NOW - 3 * MIN): PlanUsage => ({ plan: 'Max', recordedAt, windows: [w] })
 
   it('gives the full name with the shares, the reset with the countdown, and who recorded it how long ago', () => {
     const w: PlanWindow = { kind: 'weekly_all', usedPercent: 40, resetsAt: TUE_2AM }
-    expect(planUsageView(usage(w), 'claude', NOW, 'en').orbs[0].tip).toBe(
+    expect(planUsageView(usage(w), 'claude', NOW, 'en').rings[0].tip).toBe(
       'Weekly limit (all models): 60% left (40% used)\nResets Tuesday, Dec 15, 2:00 AM (in 6d 3h)\nClaude Code recorded this 3 min ago')
-    expect(planUsageView(usage(w), 'claude', NOW, 'zh').orbs[0].tip).toBe(
+    expect(planUsageView(usage(w), 'claude', NOW, 'zh').rings[0].tip).toBe(
       '每周限额(全部模型)剩余 60%(已用 40%)\n12月15日星期二 2:00 重置(还有 6天3小时)\nClaude Code 3 分钟前记下这个数')
   })
 
   it('shows the agent\'s share used rounded up to a whole percent, below 0 as 0 and past 100 not held', () => {
     const tip = (usedPercent: number): string =>
-      planUsageView(usage({ kind: 'session', usedPercent }), 'codex', NOW, 'en').orbs[0].tip.split('\n')[0]
+      planUsageView(usage({ kind: 'session', usedPercent }), 'codex', NOW, 'en').rings[0].tip.split('\n')[0]
     expect([tip(12.5), tip(0.4), tip(40), tip(100.2), tip(-3)]).toEqual([
       '5-hour limit: 87% left (13% used)', '5-hour limit: 99% left (1% used)', '5-hour limit: 60% left (40% used)',
       '5-hour limit: 0% left (101% used)', '5-hour limit: 100% left (0% used)'])
   })
 
   it('leaves out the reset line for a window with no reset time (plan-usage::REQ-007/AC-03)', () => {
-    expect(planUsageView(usage({ kind: 'weekly_scoped', name: 'Fable', usedPercent: 73 }), 'claude', NOW, 'en').orbs[0].tip).toBe(
+    expect(planUsageView(usage({ kind: 'weekly_scoped', name: 'Fable', usedPercent: 73 }), 'claude', NOW, 'en').rings[0].tip).toBe(
       'Fable weekly limit: 27% left (73% used)\nClaude Code recorded this 3 min ago')
   })
 
   it('for a window not started says when it reset, that no use is recorded since, when the next period starts, and the last record\'s age', () => {
     const w: PlanWindow = { kind: 'weekly_all', usedPercent: 40, resetsAt: TUE_2AM }
     const later = TUE_2AM + 60 * MIN
-    expect(planUsageView(usage(w, NOW), 'claude', later, 'en').orbs[0].tip).toBe(
+    expect(planUsageView(usage(w, NOW), 'claude', later, 'en').rings[0].tip).toBe(
       'Weekly limit (all models) reset Tuesday, Dec 15, 2:00 AM, and Claude Code has recorded no use since: 100% left\n' +
       'The next period starts with your next use\nThe last record was 6 days ago')
-    expect(planUsageView(usage(w, NOW), 'claude', later, 'zh').orbs[0].tip).toBe(
+    expect(planUsageView(usage(w, NOW), 'claude', later, 'zh').rings[0].tip).toBe(
       '每周限额(全部模型)已于 12月15日星期二 2:00 重置,之后 Claude Code 没有记下用量:剩余 100%\n新一轮从下次使用时开始计时\n上一条记录是6 天前')
   })
 })
 
-describe('an orb\'s key (plan-usage::REQ-008/AC-02)', () => {
+describe('a ring\'s key (plan-usage::REQ-008/AC-02)', () => {
   const keys = (windows: PlanWindow[], lang: 'en' | 'zh' = 'en'): string[] =>
-    planUsageView({ recordedAt: NOW, windows }, 'claude', NOW, lang).orbs.map(o => o.key)
+    planUsageView({ recordedAt: NOW, windows }, 'claude', NOW, lang).rings.map(o => o.key)
 
   it('differs for every window, a repeat included, and stays with its window across readings and languages', () => {
     const list: PlanWindow[] = [
@@ -180,7 +180,7 @@ describe('an orb\'s key (plan-usage::REQ-008/AC-02)', () => {
 
 describe('the plan name (plan-usage::REQ-002/AC-02)', () => {
   it('is carried with no windows, and absent with windows alone', () => {
-    expect(planUsageView({ plan: 'Max (20x)', windows: [] }, 'claude', NOW, 'en')).toEqual({ plan: 'Max (20x)', orbs: [] })
+    expect(planUsageView({ plan: 'Max (20x)', windows: [] }, 'claude', NOW, 'en')).toEqual({ plan: 'Max (20x)', rings: [] })
     expect('plan' in planUsageView({ recordedAt: NOW, windows: [{ kind: 'session', usedPercent: 1 }] }, 'claude', NOW, 'en')).toBe(false)
   })
 })

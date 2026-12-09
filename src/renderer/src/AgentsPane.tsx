@@ -3,7 +3,7 @@ import { StartupHint } from './StartupHint'
 import { useDisplayClock } from './DisplayClock'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SIDE_BADGE, SIDE_CHIP_LABEL, SIDE_FULL_NAME, SIDE_ORDER } from './side-badge'
-import { PlanUsageOrbs } from './PlanUsage'
+import { PlanUsageRings } from './PlanUsage'
 import { InstructionsSection } from './InstructionsSection'
 import type { AgentSide, GlobalSkill, PlanUsage, ProjectEntry, Snapshot } from '@shared/domain'
 import type { SkillHoldings, SkillLibraryDirs } from '@shared/ipc'
@@ -193,7 +193,7 @@ function SideCard({
             </div>
           )}
         </div>
-        {planUsage !== undefined && <PlanUsageOrbs usage={planUsage} side={side} />}
+        {planUsage !== undefined && <PlanUsageRings usage={planUsage} side={side} />}
       </div>
     </div>
   )

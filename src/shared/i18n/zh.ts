@@ -116,18 +116,18 @@ export const zh = {
    * sentence is assembled here.
    */
   /** Placeholder wording the renderer supplies when the main process sends null (ticket 07) */
-  /** The plan usage on a side card: the orbs, their names and reset times, and their tooltips (plan-usage) */
+  /** The plan usage on a side card: the rings, their names and reset times, and their tooltips (plan-usage) */
   planUsage: {
     // The time to a reset in its two largest units, each rounded down, a zero second unit left out
     // (plan-usage::REQ-006/AC-01)
     days: (d: number, h: number) => (h === 0 ? `${d}天` : `${d}天${h}小时`),
     hours: (h: number, m: number) => (m === 0 ? `${h}小时` : `${h}小时${m}分`),
     minutes: (m: number) => `${m}分钟`,
-    /** The one line under the orbs when every window's label reads the same (plan-usage::REQ-006/AC-02) */
+    /** The one line under the rings when every window's label reads the same (plan-usage::REQ-006/AC-02) */
     resetsIn: (time: string) => `${time}后重置`,
     notStarted: '未开始',
     startsOnUse: '下次使用时开始计时',
-    /** A window's name under its orb (plan-usage::REQ-004); an agent-given name is shown as given */
+    /** A window's name under its ring (plan-usage::REQ-004); an agent-given name is shown as given */
     nameSession: '5 小时',
     nameWeekly: '每周',
     nameDays: (n: number) => `${n} 天`,
