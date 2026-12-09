@@ -36,7 +36,7 @@ const CHUNK: usize = 1024 * 1024;
 /// from #479 and not confirmed: the line buffer at most the limit and one byte, a lossy copy of invalid UTF-8 at most
 /// about three times it. The longest line found in the agents' session data on 2026-11-17 was 67.7 MB, about a quarter
 /// of the limit (#485).
-const LINE_MAX: usize = 256 * 1024 * 1024;
+pub(crate) const LINE_MAX: usize = 256 * 1024 * 1024;
 
 /// How a file's bytes are stored
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -5937,7 +5937,38 @@ describe('Codex\'s latest record read ahead of the scan (plan-usage::REQ-009/AC-
     expect(usedEarly()).toBe(30)
   })
 
+  it('finds a record that is itself longer than several of the reads it makes backwards', () => {
+    const f = mkLimitsRollout('sessions', 'rollout-long-record', [{ at: '2026-12-07T10:00:00Z', used: 30 }])
+    // About 700 KB of padding ahead of the record's limits, so that its parts are only one line again in file order
+    const long = JSON.stringify({ timestamp: '2026-12-07T11:00:00Z', type: 'event_msg', payload: { type: 'token_count', info: { pad: 'x'.repeat(700_000) }, rate_limits: { limit_id: 'codex', primary: { used_percent: 60, window_minutes: 300, resets_at: 1796906586 } } } })
+    writeFileSync(f, `${readFileSync(f, 'utf8')}${long}\n`)
+    expect(usedEarly()).toBe(60)
+  })
+
   it('gives none when Codex has no rollouts', () => {
     expect(early()).toBeNull()
+  })
+
+  // A line over the line limit fails its file, as it fails the parse's read; the limit is lowered through the line-limit
+  // seam around a line of about 600 KB after the record, so that reads backwards meet it across several of them. Under the
+  // limit the record before it is found; one byte over, the file gives none.
+  describe('a rollout with a line longer than the line limit', () => {
+    const seam = (): LineLimitSeam => loadEngineModule(TEST_ENGINE) as LineLimitSeam
+    const named: string[] = []
+    afterEach(() => {
+      for (const file of named.splice(0)) seam().seamLimitLinesOf(file, null)
+    })
+
+    it.each([
+      ['is read through under the limit', 0, 30],
+      ['fails the file one byte over it', 1, null]
+    ])('%s', (_what, over, used) => {
+      const f = mkLimitsRollout('sessions', 'rollout-long-line', [{ at: '2026-12-07T10:00:00Z', used: 30 }])
+      const long = JSON.stringify({ timestamp: '2026-12-07T10:30:00Z', type: 'response_item', payload: { type: 'message', text: 'x'.repeat(600_000) } })
+      writeFileSync(f, `${readFileSync(f, 'utf8')}${long}\n`)
+      named.push(f)
+      seam().seamLimitLinesOf(f, Buffer.byteLength(long) - over)
+      expect(usedEarly()).toBe(used)
+    })
   })
 })

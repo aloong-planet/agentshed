@@ -164,7 +164,8 @@ only the agents' files (ADR-0059).
   limit window is left out and logged; the other shows.
 - No Codex rollout holds a rate-limit record: no plan usage on the Codex card.
 - The reading ahead of the scan picks another Codex record than the scan's (a rollout whose modification time was set
-  back past its records, or the latest record in a cold rollout): its figure shows until the scan's reading replaces it.
+  back past its records, the latest record in a cold rollout, or in a rollout with a line longer than the line limit
+  before that record): its figure shows until the scan's reading replaces it.
 - The reading ahead of the scan fails: it shows nothing and is logged; the scan's reading still comes.
 - A reading older than its limit windows' resets, restored after the app was closed for a week: every limit window shows
   not started (plan-usage::REQ-005), until the agent records again.
@@ -202,7 +203,8 @@ only the agents' files (ADR-0059).
   `archived_sessions`, newest modification time first. Each plain rollout gives its last complete line that is an
   `event_msg` of type `token_count` with Codex's own `rate_limits` (plan-usage::REQ-001/AC-02) and a readable event time;
   the latest of these wins. A record is written no later than its rollout's modification time, so the read stops at the
-  first rollout whose modification time is not later than the best event time found. A cold rollout is passed over.
+  first rollout whose modification time is not later than the best event time found. A cold rollout is passed over, and
+  a rollout gives none once its read meets a line longer than the line limit (token-stats A10).
 
 ## Out of Scope
 

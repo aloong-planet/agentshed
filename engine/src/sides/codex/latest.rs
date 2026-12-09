@@ -64,39 +64,67 @@ fn list(dir: &str, out: &mut Vec<Listed>) {
 
 /// The last line of a plain rollout that is an `event_msg` of type `token_count` holding Codex's own `rate_limits` with an
 /// event time it can read: that time and the record's text. A last line with no line feed is still being written and is
-/// not read, as the parse does not read it. None when no line holds one, or the file cannot be read.
+/// not read, as the parse does not read it. None when no line holds one, or the file cannot be read. A line longer than
+/// the line reader's limit (read.rs `LINE_MAX`) ends the read with none, as the parse fails such a file, before more of
+/// it is held: so that one such line costs this read its own file and never the process.
 fn last_record(path: &str, date_parse: &mut dyn FnMut(&[u16]) -> f64) -> Option<(f64, String)> {
+    let max = crate::seams::line_max(path, crate::read::LINE_MAX);
     let mut file = File::open(path).ok()?;
     let mut end = file.seek(SeekFrom::End(0)).ok()?;
-    // The bytes from `end` to the end of what is held, which begin a line whose start is not read yet
-    let mut held: Vec<u8> = Vec::new();
-    // Whether the bytes held after the last line feed seen are a line cut short (none seen yet: the file's own end)
+    // The bytes from `end` to the next line feed, which end a line whose start is not read yet: the chunks they came in,
+    // the latest read first, so that each byte is copied once more only when its line is whole
+    let mut held: Vec<Vec<u8>> = Vec::new();
+    let mut held_len = 0usize;
+    // Whether the bytes after the last line feed seen are a line cut short (none seen yet: the file's own end)
     let mut at_file_end = true;
+    // A line made of `head` and the bytes held after it, in file order
+    let joined = |head: &[u8], held: &mut Vec<Vec<u8>>| -> Vec<u8> {
+        let mut line = head.to_vec();
+        for part in held.drain(..).rev() {
+            line.extend_from_slice(&part);
+        }
+        line
+    };
     loop {
         let start = end.saturating_sub(STEP);
         let mut chunk = vec![0u8; (end - start) as usize];
         file.seek(SeekFrom::Start(start)).ok()?;
         file.read_exact(&mut chunk).ok()?;
-        chunk.extend_from_slice(&held);
         // Whole lines are those after a line feed; the part before the first one waits for the next chunk, unless this
         // chunk starts the file
         let mut cut = chunk.len();
         while let Some(i) = chunk[..cut].iter().rposition(|&b| b == b'\n') {
-            let line = &chunk[i + 1..cut];
             let whole = !at_file_end;
             at_file_end = false;
-            cut = i;
-            if whole {
-                if let Some(found) = record(line, date_parse) {
-                    return Some(found);
-                }
+            if cut - (i + 1) + held_len > max {
+                return None;
             }
+            let found = if held.is_empty() {
+                if whole { record(&chunk[i + 1..cut], date_parse) } else { None }
+            } else {
+                let line = joined(&chunk[i + 1..cut], &mut held);
+                held_len = 0;
+                if whole { record(&line, date_parse) } else { None }
+            };
+            cut = i;
+            if found.is_some() {
+                return found;
+            }
+        }
+        if cut + held_len > max {
+            return None;
         }
         if start == 0 {
             // The file's first line, when one line feed ends it
-            return if at_file_end { None } else { record(&chunk[..cut], date_parse) };
+            if at_file_end {
+                return None;
+            }
+            let line = joined(&chunk[..cut], &mut held);
+            return record(&line, date_parse);
         }
-        held = chunk[..cut].to_vec();
+        chunk.truncate(cut);
+        held_len += cut;
+        held.push(chunk);
         end = start;
     }
 }
