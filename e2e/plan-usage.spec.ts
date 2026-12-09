@@ -196,9 +196,10 @@ test('the Claude Code card reads its plan and one orb per limit, in order, level
   }
 })
 
-// plan-usage::REQ-002/AC-02 (the name alone), REQ-008/AC-02 (a first reading falls; a later one moves the level; a
-// window not started is drawn full), REQ-009/AC-01, REQ-005/AC-01, REQ-006/AC-02 and AC-03 (the shared line).
-test('a rescan\'s reading replaces the one shown: orbs fall on the first, a later one moves the level, and windows reset are full and still', async () => {
+// plan-usage::REQ-002/AC-02 (the name alone), REQ-008/AC-02 (a first reading falls; a later one or the page's
+// return moves the level with no fall; a window not started is drawn full), REQ-009/AC-01, REQ-005/AC-01, REQ-006/AC-02
+// and AC-03 (the shared line).
+test('a rescan\'s reading replaces the one shown: orbs fall on the first, a later one or the page\'s return moves the level, and windows reset are full and still', async () => {
   const { home, write } = mkPlanHome({ plan: 'Ultra' })
   const l = await start(home, { AGENTSHED_RESCAN_MS: '500' })
   const { win } = l
@@ -230,15 +231,38 @@ test('a rescan\'s reading replaces the one shown: orbs fall on the first, a late
     // -2 + (1 - 45 / 100) * 31
     await expect.poll(() => liquid.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, 15.05)')
 
+    // Back on the page from another, each orb is drawn again at the level it last showed, with no fall
+    const away = async (): Promise<void> => {
+      await win.locator('.rail .ri').nth(1).click()
+      await expect(win.locator('.stat.side-claude')).toHaveCount(0)
+    }
+    const transitions = (el: Locator): Promise<number> => el.evaluate((n) => n.getAnimations().filter((a) => a instanceof CSSTransition).length)
+    await away()
+    await win.locator('.rail .ri').nth(0).click()
+    await expect(cl.locator('.orb-pct')).toHaveText(['45%', '27%'])
+    expect(await cssAnimations(liquid)).toEqual([])
+    expect(await transitions(liquid)).toBe(0)
+    expect(await liquid.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, 15.05)')
+
+    // A reading that came while the page was away: the level moves from the one last shown to the new share, no fall
+    await away()
+    write({ plan: 'Ultra', limits: [{ kind: 'weekly_all', percent: 80, resets: reset }, { kind: 'weekly_scoped', percent: 73, resets: reset + 0.5, model: 'Fable' }] })
+    await win.waitForTimeout(1_500)
+    await win.locator('.rail .ri').nth(0).click()
+    await expect(cl.locator('.orb-pct').first()).toHaveText('20%')
+    expect(await cssAnimations(liquid)).toEqual([])
+    expect(await transitions(liquid)).toBe(1)
+    // -2 + (1 - 20 / 100) * 31
+    await expect.poll(() => liquid.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, 22.8)')
+
     // Both windows' resets pass: not started, full, and one line saying the next period starts with the next use
     const passed = Date.now() - MIN
     write({ plan: 'Ultra', limits: [{ kind: 'weekly_all', percent: 55, resets: passed }, { kind: 'weekly_scoped', percent: 73, resets: passed, model: 'Fable' }] })
     await expect(cl.locator('.orb-pct')).toHaveText(['100%', '100%'])
     await expect(cl.locator('.quota > .quota-reset')).toHaveText('Starts with your next use')
 
-    // Drawn afresh on the page's next opening, a window not started is full with no fall
-    await win.locator('.rail .ri').nth(1).click()
-    await expect(win.locator('.stat.side-claude')).toHaveCount(0)
+    // Back on the page, a window not started is full with no fall
+    await away()
     await win.locator('.rail .ri').nth(0).click()
     await expect(cl.locator('.orb-pct')).toHaveText(['100%', '100%'])
     for (const el of await cl.locator('.orb-liquid').all()) {

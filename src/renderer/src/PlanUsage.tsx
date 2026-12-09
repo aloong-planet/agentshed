@@ -1,7 +1,7 @@
 // A side card's plan usage (plan-usage): an energy orb per limit window with its name, and when the windows reset —
 // one line under the orbs when every label reads the same, otherwise a label under each. The figures, labels and
 // tooltips follow the display clock, so they change while the page shows with no scan (REQ-009/AC-02).
-import { useId, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useState, type CSSProperties } from 'react'
 import type { AgentSide, PlanUsage } from '@shared/domain'
 import { useDisplayClock } from './DisplayClock'
 import { useLanguage } from './language'
@@ -21,7 +21,7 @@ export function PlanUsageOrbs({ usage, side }: { usage: PlanUsage; side: AgentSi
         {view.orbs.map((o) => (
           // Keyed by its window, so a later reading keeps each window's orb and moves its level rather than drawing it anew
           <div key={o.key} className="quota-w" title={o.tip}>
-            <Orb left={o.left} notStarted={o.notStarted} />
+            <Orb id={`${side}:${o.key}`} left={o.left} notStarted={o.notStarted} />
             <span className="quota-name">{o.name}</span>
             {labelled && (o.label !== undefined
               ? <span className="quota-reset">{o.label}</span>
@@ -39,15 +39,31 @@ const surface = (left: number): number => -2 + (1 - left / 100) * 31
 /** Bubbles as [x, radius, delay in seconds] */
 const BUBBLES: ReadonlyArray<readonly [number, number, number]> = [[8, 1, 0], [15, 1.3, 1.1], [20, 0.9, 2.2]]
 
+/** The share left each window's orb last showed, by side and window, for as long as the page's process lives: the orbs
+ * leave with the agents page, and on its return each starts from there (REQ-008/AC-02) */
+const lastShown = new Map<string, number>()
+
 /**
  * The orb: liquid in the side colour clipped to the ball, standing at the share left, with that percentage inside.
- * Whether it falls from full is settled when it is first drawn and kept for its life (REQ-008/AC-02): a window not
- * started then is drawn full with no fall, and a later reading only moves the level. An empty orb has no bubbles.
+ * Whether it falls from full is settled when it is first drawn and kept for its life (REQ-008/AC-02): on its window's
+ * first drawing it falls, unless the window is not started, which is drawn full with no fall; drawn again on the page's
+ * return it starts at the level it last showed, with no fall; and a later reading only moves the level. An empty orb
+ * has no bubbles.
  */
-function Orb({ left, notStarted }: { left: number; notStarted: boolean }): JSX.Element {
+function Orb({ id, left, notStarted }: { id: string; left: number; notStarted: boolean }): JSX.Element {
   const clip = `orb${useId().replace(/:/g, '')}`
-  const [falls] = useState(!notStarted)
-  const y = surface(left)
+  const [from] = useState(() => lastShown.get(id))
+  const [falls] = useState(from === undefined && !notStarted)
+  // Drawn first at the level it last showed, then, once that frame is painted, moved to the share left by the level's
+  // transition
+  const [moved, setMoved] = useState(from === undefined || from === left)
+  useEffect(() => {
+    if (moved) return
+    const frame = requestAnimationFrame(() => setMoved(true))
+    return () => cancelAnimationFrame(frame)
+  }, [moved])
+  useEffect(() => { lastShown.set(id, left) }, [id, left])
+  const y = surface(moved || from === undefined ? left : from)
   return (
     <span className="orb">
       <svg width="28" height="28" viewBox="0 0 28 28">

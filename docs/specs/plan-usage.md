@@ -93,11 +93,13 @@ Applies to: a limit window whose reset time is at or before the present.
 
 - plan-usage::REQ-008/AC-01: The liquid's surface is still but for a slight rise and fall, and small bubbles rise from
   the bottom to it; an empty orb has none.
-- plan-usage::REQ-008/AC-02: The first time an orb is drawn on the page — the page opening, or the side's first reading
-  arriving — its level falls from full to the share left. A later reading moves the level to the new share without
-  starting from full. A limit window not started is drawn full, with no fall. A limit window is the same from one
-  reading to the next when its kind and its model, surface or group name or its length are the same, wherever it stands
-  in the list; one the earlier reading did not have is drawn for the first time.
+- plan-usage::REQ-008/AC-02: The first time a limit window's orb is drawn while the app runs — the agents page first
+  opening, or the side's first reading arriving — its level falls from full to the share left. A later reading moves
+  the level to the new share without starting from full, and so does a return to the agents page from another page:
+  each orb is drawn at the level it last showed, and moves from there if the share has changed. A limit window not
+  started is drawn full, with no fall. A limit window is the same from one reading to the next when its kind and its
+  model, surface or group name or its length are the same, wherever it stands in the list; one the earlier reading did
+  not have is drawn for the first time.
 - plan-usage::REQ-008/AC-03: Under the system's reduce-motion setting the orb does not move: no rise and fall, no
   bubbles, no fall from full.
 

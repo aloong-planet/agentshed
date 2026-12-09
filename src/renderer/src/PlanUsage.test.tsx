@@ -63,6 +63,34 @@ describe('PlanUsageOrbs', () => {
       .toEqual([['5-hour', null], ['Weekly', 'Weekly'], ['Fable', 'Fable']])
   })
 
+  it('plan-usage::REQ-008/AC-02: an orb drawn again on the page\'s return starts at the level it last showed, with no fall', () => {
+    const tree = (usedPercent: number): JSX.Element => (
+      <DisplayClock>
+        <LanguageProvider lang="en">
+          <PlanUsageOrbs usage={{ recordedAt: T0, windows: [{ kind: 'minutes', minutes: 300, usedPercent }] }} side="codex" />
+        </LanguageProvider>
+      </DisplayClock>
+    )
+    const liquid = (c: HTMLElement): [string | undefined, string | undefined] => {
+      const el = c.querySelector<SVGGElement>('.orb-liquid')
+      return [el?.getAttribute('class') ?? undefined, el?.style.transform]
+    }
+    // The window's first drawing falls; -2 + (1 - 60 / 100) * 31
+    const first = render(tree(40))
+    expect(liquid(first.container)).toEqual(['orb-liquid', 'translateY(10.40px)'])
+    first.unmount()
+    // Drawn again with the same share: still, at its level
+    const again = render(tree(40))
+    expect(liquid(again.container)).toEqual(['orb-liquid orb-still', 'translateY(10.40px)'])
+    again.unmount()
+    // Drawn again after a new reading: still, first at the level it last showed, then at the new share once a frame
+    // has passed; -2 + (1 - 30 / 100) * 31
+    const moved = render(tree(70))
+    expect(liquid(moved.container)).toEqual(['orb-liquid orb-still', 'translateY(10.40px)'])
+    act(() => { vi.advanceTimersByTime(50) })
+    expect(liquid(moved.container)).toEqual(['orb-liquid orb-still', 'translateY(19.70px)'])
+  })
+
   it('plan-usage::REQ-006/AC-04: windows none of which has a reset time carry no label and keep no empty line for one', () => {
     const c = draw({ recordedAt: T0, windows: [{ kind: 'weekly_all', usedPercent: 40 }, { kind: 'session', usedPercent: 5 }] })
     expect(c.querySelectorAll('.quota-w')).toHaveLength(2)
