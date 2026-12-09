@@ -200,4 +200,5 @@ only the agents' files (ADR-0059).
 - A refresh button, or any fetch from the vendors (ADR-0059).
 - Notifications or alerts as a limit window runs low, and a history of readings.
 - Plan usage anywhere but the agents page's side cards.
-- Codex credits and spend controls.
+- Codex credits and spend controls: the record's `credits` is a balance, not a limit window with a share used and a
+  reset, and the record holds no spend control.
