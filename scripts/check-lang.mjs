@@ -264,6 +264,7 @@ const RULES = [
       f === 'src/shared/i18n/zh-script.test.ts' ||
       f === 'src/shared/i18n/types.ts' ||
       f === 'src/renderer/src/subagent-error-label.test.ts' ||
+      f === 'src/renderer/src/plan-usage-view.test.ts' ||
       f === 'src/renderer/src/SubagentsView.tsx' ||
       f === 'scripts/check-lang.mjs',
     test: citedOrLiteral,

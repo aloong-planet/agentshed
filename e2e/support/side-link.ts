@@ -22,9 +22,9 @@ function claudeSession(home: string, cwd: string, name: string, question: string
 }
 
 /**
- * Claude registers live-a (a session a day ago), live-b (a session two days ago) and ghost-a (never on disk), and holds
- * one global skill and one subagent, so the other two counts are one or more; Codex registers live-a alone; Grok's data
- * directory exists with nothing registered (detected, zero); Antigravity has no data directory (not detected, zero).
+ * Claude registers live-a (a session a day ago), live-b (a session two days ago) and ghost-a (never on disk); Codex
+ * registers live-a alone; Grok's data directory exists with nothing registered (detected, zero); Antigravity has no data
+ * directory (not detected, zero).
  * `fillers` adds that many live projects on Claude alone, for a list long enough to take its time mounting.
  */
 export function mkLinkHome(fillers = 0): { home: string; liveA: string; liveB: string } {
@@ -39,18 +39,13 @@ export function mkLinkHome(fillers = 0): { home: string; liveA: string; liveB: s
   writeFileSync(join(home, '.claude.json'), JSON.stringify({ projects: Object.fromEntries([liveA, liveB, ghostA, ...extra].map((p) => [p, {}])) }))
   claudeSession(home, liveA, 'a1', 'Question in live-a', 1)
   claudeSession(home, liveB, 'b1', 'Question in live-b', 2)
-  const skill = join(home, '.claude', 'skills', 'one-skill')
-  mkdirSync(skill, { recursive: true })
-  writeFileSync(join(skill, 'SKILL.md'), '---\nname: one-skill\ndescription: A skill\n---\n\nBody\n')
-  mkdirSync(join(home, '.claude', 'agents'), { recursive: true })
-  writeFileSync(join(home, '.claude', 'agents', 'one-agent.md'), '---\ndescription: A subagent\n---\nPersona.\n')
   mkdirSync(join(home, '.codex'), { recursive: true })
   writeFileSync(join(home, '.codex', 'config.toml'), `[projects."${liveA}"]\ntrust_level = "trusted"\n`)
   mkdirSync(join(home, '.grok'), { recursive: true })
   return { home, liveA, liveB }
 }
 
-export const CLAUDE_LINE = '3 projects · 1 global skill · 1 subagent'
+export const CLAUDE_LINE = '3 projects'
 
 export const card = (win: Page, badge: 'cl' | 'cx' | 'gk' | 'ag'): Locator =>
   win.locator('.pane-head .stats .stat', { has: win.locator(`.badge.${badge}`) })

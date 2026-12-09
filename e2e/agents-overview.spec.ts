@@ -9,7 +9,7 @@ import { mkUsageHome, mkAgyComponentsHome, writeWithDirs } from './support/homes
 import { launch, close, launchAppearance, launchWindow, closeWindow, type WindowLaunched } from './support/launch'
 import { effectiveDark } from './support/colors'
 import { closeApp } from './close-app'
-import { mkLinkHome, CLAUDE_LINE, card, countOf, toAgents, toProjects, dropdown, toggle, rows, chooseSide } from './support/side-link'
+import { mkLinkHome, card, countOf, toAgents, toProjects, dropdown, toggle, rows, chooseSide } from './support/side-link'
 import { skillRow } from './support/skill-row'
 import { paneTab } from './support/pane-tab'
 
@@ -284,13 +284,13 @@ test('an Antigravity-registered project: its card, its row and hover name, the f
   const l = await launch(undefined, home)
   const win = await l.app.firstWindow()
 
-  // The side card: the ANTIGRAVITY chip, detected, and the three projects it registers (the stale one included, as
-  // on every side's card); this home holds no Antigravity skill or subagent
+  // The side card: the ANTIGRAVITY chip alone on its row — detected, and no label says so (agents-overview B2) — and
+  // the three projects it registers (the stale one included, as on every side's card)
   const card = win.locator('.pane-head .stats .stat', { has: win.locator('.badge.ag') })
   await expect(win.locator('.pane-head .stats .stat')).toHaveCount(4)
   await expect(card.locator('.badge.ag')).toHaveText('ANTIGRAVITY')
-  await expect(card.locator('.k')).toContainText('Detected')
-  await expect(card.locator('.s')).toHaveText('3 projects · 0 global skills · 0 subagents')
+  await expect(card.locator('.k')).toHaveText('ANTIGRAVITY')
+  await expect(card.locator('.s')).toHaveText('3 projects')
 
   // Memory: the Claude row is there, and nothing of Antigravity's — read once the list has rendered, since a retried
   // "none" would pass before it did
@@ -478,7 +478,7 @@ test('Antigravity usage: the card in every window, the unreadable notice, and a 
   await win.locator('.rail .ri').nth(0).click()
   rmSync(join(conversations, 'c-new-format.db'))
   writeConversation(conversations, 'c-new-format', encodeTrajectoryMetadata({ folders: [join(home, 'both-sides')], conversationId: 'c-new-format' }))
-  await expect(line).toHaveText('1 project · 0 global skills · 0 subagents')
+  await expect(line).toHaveText('1 project')
   await expect(card.locator('.side-warn')).toHaveCount(0)
   await expect(card.locator('.v')).toHaveText('37k')
 
@@ -574,19 +574,18 @@ test('a side whose registry cannot be read says so on its card, naming the file'
   await close(l)
 })
 
-// skills-view::REQ-001/AC-01…AC-05, subagents-view::REQ-001/AC-01…AC-04 and AC-06, plugins-view::REQ-001/AC-01…AC-04
-// and AC-06, agents-overview::REQ-003/AC-01 (the counts), AC-03 and AC-04: the agents page with Antigravity CLI's
+// skills-view::REQ-001/AC-01…AC-04, subagents-view::REQ-001/AC-01…AC-04 and AC-06, plugins-view::REQ-001/AC-01…AC-04
+// and AC-06, agents-overview::REQ-003/AC-01 (the project count), AC-03 and AC-04: the agents page with Antigravity CLI's
 // components, ending with a plugin agy disabled leaving the Skills and MCP sections at the next scan.
-test('the agents page with Antigravity\'s components: card counts, Skills, Subagents, Plugins, MCP, and a plugin disabled', async () => {
+test('the agents page with Antigravity\'s components: card project count, Skills, Subagents, Plugins, MCP, and a plugin disabled', async () => {
   const { home } = mkAgyComponentsHome()
   // A brisk rescan interval, for the last step only: disabling a plugin reaches the page through the automatic scan
   const l = await launch(undefined, home, { AGENTSHED_RESCAN_MS: '500' })
   const win = await l.app.firstWindow()
 
-  // The card: two projects; three global skills — agy's three directories' names, the built-in and the plugin's not
-  // counted (skills-view::REQ-001/AC-05); three subagents — the plugin's not among them (subagents-view AC-06)
+  // The card's third line is its project count alone, with no global skill or subagent count (agents-overview B2)
   const card = win.locator('.pane-head .stats .stat', { has: win.locator('.badge.ag') })
-  await expect(card.locator('.s')).toHaveText('2 projects · 3 global skills · 3 subagents')
+  await expect(card.locator('.s')).toHaveText('2 projects')
 
   // Skills: one row per name, the copy agy uses
   await paneTab(win, 'Skills').click()
@@ -809,8 +808,8 @@ function mkAntigravityCloseoutHome(): { home: string; all: string } {
   return { home, all }
 }
 
-// agents-overview::REQ-003/AC-01 (the side card whole: detection, the usage figure, the project, global skill and
-// subagent counts — #322's, #323's and #325's parts together) and project-detail::REQ-002/AC-04 (a project's page
+// agents-overview::REQ-003/AC-01 (the side card whole: detection, the usage figure and the project count — #322's,
+// #323's and #325's parts together) and project-detail::REQ-002/AC-04 (a project's page
 // showing the side in Overview, Sessions, Skills, Subagents, Plugins and Memory at once — #322's to #325's parts), with
 // project-detail::REQ-002/AC-01 (the header chips) and AC-03 (MCP) on the same page. The closeout's combination case:
 // each ticket's own cases read their part alone.
@@ -819,9 +818,8 @@ test('the Antigravity side whole: its card read in one pass, and a project every
   const l = await launch(undefined, home)
   const win = await l.app.firstWindow()
 
-  // The card, read whole in one DOM read, so its four parts are true of one render: the chip, detected, the figure
-  // for all history (5k + 7k), two trusted folders, three library names (release-notes once; the built-in and the
-  // plugin's skill not counted) and five subagents (the plugin's agent not counted)
+  // The card, read whole in one DOM read, so its parts are true of one render: the chip with nothing after it —
+  // detected, and no label says so —, the figure for all history (5k + 7k) and two trusted folders
   const card = win.locator('.pane-head .stats .stat', { has: win.locator('.badge.ag') })
   await expect
     .poll(() =>
@@ -832,7 +830,7 @@ test('the Antigravity side whole: its card read in one pass, and a project every
         el.querySelector('.s')?.textContent ?? ''
       ])
     )
-    .toEqual(['ANTIGRAVITY', 'Detected', '12k', '2 projects · 3 global skills · 5 subagents'])
+    .toEqual(['ANTIGRAVITY', '', '12k', '2 projects'])
 
   // The project every side registers: the four chips
   await win.locator('.rail .ri').nth(1).click()
@@ -925,7 +923,7 @@ test('the Antigravity side whole: its card read in one pass, and a project every
 //     the exact race: the card and the handler read the same snapshot from one render. The scan case in
 //     projects-list.spec.ts asserts that the card and the rows agree once a scan has landed.
 
-const ZERO_LINE = '0 projects · 0 global skills · 0 subagents'
+const ZERO_LINE = '0 projects'
 
 /** The theme's token values, spelled out: the default colour scheme of theme.css */
 const LOOK = {
@@ -948,8 +946,8 @@ const paint = (link: Locator): Promise<{ color: string; line: string; underline:
     }
   })
 
-// agents-overview::REQ-007/AC-01 (keyboard), AC-02, AC-03, AC-04, AC-05.
-test('the count\'s look in light and dark, its keyboard path, plain text at zero, and a card measuring the same', async () => {
+// agents-overview::REQ-007/AC-01 (keyboard), AC-02, AC-03, AC-04, and B2 over every card.
+test('the count\'s look in light and dark, its keyboard path, plain text at zero, a card measuring the same, and every card\'s three lines', async () => {
   const { home } = mkLinkHome()
   const l = await launchWindow(home, {}, undefined, { colorScheme: null })
   const { win } = l
@@ -1008,7 +1006,7 @@ test('the count\'s look in light and dark, its keyboard path, plain text at zero
         const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
         return el?.closest('button')?.className ?? null
       }, [badge, from, to] as const)
-    await expect(card(win, 'gk').locator('.k')).toContainText('Detected')
+    await expect(card(win, 'gk').locator('.k')).toHaveText('GROK')
     await expect(card(win, 'gk').locator('.s')).toHaveText(ZERO_LINE)
     await expect(card(win, 'ag').locator('.k')).toContainText('Not detected')
     await expect(card(win, 'ag').locator('.s')).toHaveText(ZERO_LINE)
@@ -1018,10 +1016,11 @@ test('the count\'s look in light and dark, its keyboard path, plain text at zero
     expect(await card(win, 'ag').locator('button').count()).toBe(0)
     expect(await hitAt('cl', 0, '3 projects'.length)).toBe('stat-link')
 
-    // Only the project count is a control: the skill and subagent counts, here one each, stay text
-    expect(await card(win, 'cl').locator('.s button').count()).toBe(1)
-    expect(await hitAt('cl', '3 projects · '.length, '3 projects · 1 global skill'.length)).toBeNull()
-    expect(await hitAt('cl', '3 projects · 1 global skill · '.length, CLAUDE_LINE.length)).toBeNull()
+    // Every card has three lines — the chip with "Not detected" after it or nothing, the figure, the project count — and
+    // no label says a side is detected (B2)
+    expect(await win.locator('.pane-head .stats .stat .stat-head').evaluateAll((heads) =>
+      heads.map((h) => [...h.children].map((c) => c.className)))).toEqual(Array(4).fill(['k', 'v', 's']))
+    await expect(win.locator('.pane-head .stats .stat .k')).toHaveText(['CLAUDE CODE', 'CODEX', 'GROK', /^ANTIGRAVITY\s*Not detected$/])
 
     // The card measures the same with a link as with plain text. `.stats` stretches its cards to one height, so
     // comparing them as drawn is always equal: the third lines are measured directly, and the cards with the stretch

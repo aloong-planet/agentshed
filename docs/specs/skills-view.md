@@ -350,8 +350,6 @@ Applies to: the agents page's Skills section, and the global library every insta
 - skills-view::REQ-001/AC-04: The bundled skills of Antigravity's effectively enabled plugins join the
   list as namespaced entries — `<plugin>:<skill>`, as agy names them (measured) — with the AG badge
   and the plugin badge ([plugins-view::REQ-001/AC-04](plugins-view.md)).
-- skills-view::REQ-001/AC-05: The global skill count on the Antigravity card counts AC-01's names,
-  without built-in or plugin entries.
 - skills-view::REQ-001/AC-06: Codex's global library (`~/.agents/skills`) is not Antigravity's: agy does
   not load it (measured).
 

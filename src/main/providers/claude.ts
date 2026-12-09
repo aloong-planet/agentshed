@@ -2,7 +2,9 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { ERR, type AppError } from '@shared/errors'
+import type { PlanUsage } from '@shared/domain'
 import { isAbsent } from './read-utils'
+import { claudePlanUsage } from './claude-plan-usage'
 
 /** A transcript below Claude Code's projects tree, as the engine module's session walk lists it
  * (engine/src/sides/claude/walk.rs) */
@@ -22,29 +24,39 @@ export interface RegistryResult {
   error?: AppError
 }
 
-export function readClaudeRegistry(configFile: string): RegistryResult {
+/** Claude Code's registry, with the plan usage read from the same file (plan-usage::REQ-001/AC-01) */
+export interface ClaudeRegistryResult extends RegistryResult {
+  planUsage?: PlanUsage
+  /** What of the plan usage could not be read, for the app's log; each names no value from the file */
+  planUsageProblems: string[]
+}
+
+export function readClaudeRegistry(configFile: string): ClaudeRegistryResult {
   // Only a file that is really not there: one it may not look at is unreadable (agents-overview A3)
-  if (isAbsent(configFile)) return { detected: false, paths: [] }
+  if (isAbsent(configFile)) return { detected: false, paths: [], planUsageProblems: [] }
   let text: string
   try {
     text = readFileSync(configFile, 'utf8')
   } catch {
-    return { detected: true, paths: [], error: { code: ERR.registryUnreadable, params: { path: configFile } } }
+    return { detected: true, paths: [], error: { code: ERR.registryUnreadable, params: { path: configFile } }, planUsageProblems: [] }
   }
   let raw: unknown
   try {
     raw = JSON.parse(text)
   } catch {
-    return { detected: true, paths: [], error: { code: ERR.registryParseFailed, params: { path: configFile } } }
+    return { detected: true, paths: [], error: { code: ERR.registryParseFailed, params: { path: configFile } }, planUsageProblems: [] }
   }
+  // Read from a file that parses, whatever its projects (plan-usage, Failure modes)
+  const plan = claudePlanUsage(raw)
+  const usage = { ...(plan.usage === undefined ? {} : { planUsage: plan.usage }), planUsageProblems: plan.problems }
   const projects =
     typeof raw === 'object' && raw !== null
       ? (raw as Record<string, unknown>)['projects']
       : undefined
   if (typeof projects !== 'object' || projects === null) {
-    return { detected: true, paths: [], error: { code: ERR.registryProjectsInvalid, params: {} } }
+    return { detected: true, paths: [], error: { code: ERR.registryProjectsInvalid, params: {} }, ...usage }
   }
-  return { detected: true, paths: Object.keys(projects) }
+  return { detected: true, paths: Object.keys(projects), ...usage }
 }
 
 /**

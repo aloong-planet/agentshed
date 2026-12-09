@@ -64,11 +64,9 @@ see [appearance](appearance.md) (the rail's settings dimension).
   language or appearance from settings restyles the skeleton like any page — its labels come from
   the same dictionaries and its colours from the same theme tokens.
 - A4b Filling is in place: when the first snapshot arrives, data replaces placeholders with **no
-  anchor moving** — the hint sits in the title row precisely so its disappearance causes no vertical
-  shift. Two stated exceptions: the number of placeholder model rows is nominal, since the model
-  count is unknown until the scan lands; and a machine whose sides report no usage at all collapses
-  the usage-only regions (composition bar, legend, model rows) on fill, because the loaded page
-  omits them — the skeleton is shaped for the common case of data being present.
+  anchor moving**, the scanning hint leaving the title row. Two exceptions: the number of placeholder
+  model rows is nominal; and a machine whose sides report no usage at all collapses the usage-only
+  regions (composition bar, legend, model rows) on fill.
 - A4c The skeleton exists only while no live or restored snapshot is available. Later scans keep the previous
   data on screen and never fall back to the skeleton.
 - A4d First scan failure without a restored snapshot → the skeleton and hint stay as they are; recovery rides the automatic
@@ -81,23 +79,21 @@ see [appearance](appearance.md) (the rail's settings dimension).
 **Sequence B: sections and accounting**
 - B1 The sections, in this order = Token / Instructions / Skills / Subagents / Plugins / MCP / Memory
   (agents-overview::REQ-006); a new component type extends this list.
-- B2 A summary card's secondary row shows that side's project count, global skill count and subagent
-  count — using the same accounting as the corresponding section, with one stated difference: the
-  skill count is the side's own global library (its on-disk names), never the plugin entries the
-  Skills section also lists (skills-view::REQ-001/AC-05; the same for every side, Claude's included
-  — one label on every card cannot count two ways). The project count is every project the side's
-  registry records, stale ones included: the list its link opens shows exactly those
-  (agents-overview::REQ-007).
-- B3 The Token totals **include stale projects** (this differs from the project list's default
-  filtering; ADR-0022). The all-history card's label reads `Total · all history` bare, with no
-  "(includes stale projects)" note; the inclusion is documented here rather than restated on the
-  card.
+- B2 A summary card has three lines. The first is the side's chip, followed by "not detected" for a
+  side not detected (A2) or by its plan name ([plan-usage::REQ-002](plan-usage.md)); no label says a
+  side is detected. The second is the side's usage in the selected window. The third is its project
+  count: every project the side's registry records, stale ones included, which the list its link opens
+  shows exactly (agents-overview::REQ-007). The card shows no global skill or subagent count; its plan
+  usage stands to the right of the three lines ([plan-usage::REQ-003](plan-usage.md)).
+- B3 The Token totals **include stale projects**, unlike the project list's default filtering
+  (ADR-0022). The all-history card's label reads `Total · all history` bare, with no "(includes stale
+  projects)" note.
 - B4 Sections where the sides' concepts are asymmetric (the Codex group under Plugins, the Codex
-  global entry under Memory) follow their own spec's probe-style rules, and no false signal is
-  manufactured for the sake of symmetry.
+  global entry under Memory) follow their own spec's probe-style rules, and show no signal a side
+  does not have.
 - B5 Instructions section: an entry with no file shows "None" in its card rather than an error;
   oversized files are truncated; the card keeps about half the window's height and its files scroll
-  inside it, as the prototypes draw it.
+  inside it.
 - B6 Token section (the default tab): a daily trend chart over 30 / 60 / 90 days, switchable between
   combined and a single side, and a cross-project model breakdown; the totals include stale
   projects (B3).
@@ -126,10 +122,8 @@ see [appearance](appearance.md) (the rail's settings dimension).
   borrows from Claude Code's configuration at runtime never joins its lists — the exclusion is by
   construction (only its own root is read), and the Skills section carries one line of copy saying
   the borrowing happens (ADR-0019).
-- G2 Agent definitions, plugins, memory and user-level MCP ship as explicit empty states: on the
-  reference machine those categories have no real data (no directories, no config sections), and
-  per the AGENTS.md sampling invariant no parser is written from a documentation name alone. Each
-  category's parser lands when a real sample exists.
+- G2 Grok's agent definitions, plugins, memory and user-level MCP show as explicit empty states: no
+  sample of them exists to read (AGENTS.md, Reading agent data).
 - G3 The third summary card follows A2/A3 like the others; installing a Grok skill into a project
   lands in the project's own .grok/skills (the same copy semantics as the other sides).
 
@@ -150,7 +144,7 @@ and the IDE (ADR-0037).
 
 - agents-overview::REQ-003/AC-01: A summary card for the side: detected when agy's data root exists
   (A1, A2); its figure is the side's usage in the selected window; its third line is the side's project
-  count, global skill count and subagent count (B2), each by the same accounting as its section.
+  count (B2).
 - agents-overview::REQ-003/AC-02: When the scan left Antigravity conversations unread
   ([token-stats::REQ-004](token-stats.md)), the card's third line reads "N conversations couldn't be
   read" in the warning colour instead, with a tooltip saying that agy may have changed its conversation
@@ -164,7 +158,7 @@ and the IDE (ADR-0037).
   MCP file (`~/.gemini/config/mcp_config.json`), a server marked disabled carrying the disabled pill,
   and the servers bundled with its effectively enabled plugins, under the name agy gives them
   (`<plugin>_<server>`, measured) and marked as coming from that plugin. A project's own
-  `.agents/mcp_config.json` is shown nowhere: agy was not observed to load it (ADR-0049).
+  `.agents/mcp_config.json` is shown nowhere (ADR-0049).
 
 ### agents-overview::REQ-004 Instructions shows CLAUDE.md and AGENTS.md
 
@@ -186,19 +180,16 @@ governs the project page's).
 ### Failure modes and boundaries: the Antigravity side on the agents page
 
 - agy installed but never used (data root present, no conversation, no trusted folder): the card is
-  detected with zero usage and zero counts (A9 in the projects-list spec).
+  detected with zero usage and a project count of zero (A9 in the projects-list spec).
 - An automatic update of agy breaks the format: the card's third line turns into the unreadable count
   at the next scan and back once the count returns to zero; the usage figure shows what could be read.
 - The side's settings file is corrupt or unreadable (A3) while conversations were left unread: the third
-  line explains the error, and the count shows once the error is gone — an error says the side's data is empty, which
-  explains the figure more than the count does.
+  line explains the error, and the count shows once the error is gone.
 - The count is part of the saved snapshot (agents-overview::REQ-001): after a restart the notice is back
   before the first scan, which then replaces it.
 - One of the three global AGENTS.md files cannot be read, a file inside a directory that cannot be entered
   included: its slot shows the read error under its path and the others render (B5); all three absent →
-  "None". The read error takes the "None" line's form
-  under the file's path heading: the prototypes draw no unreadable state, so the slot is made of two
-  forms they do draw — declared as the prototype exemption (no new form).
+  "None". The read error takes the "None" line's form under the file's path heading.
 - `~/.gemini/GEMINI.md` exists and no AGENTS.md does: the AGENTS.md entry shows "None"
   (agents-overview::REQ-004/AC-05).
 - A global MCP file that does not parse: the Antigravity group shows no servers from it, the plugin
@@ -207,9 +198,9 @@ governs the project page's).
   says that neither the global file nor an enabled plugin brings one. A server's row is its name, its
   source, the Disabled pill when its configuration disables it, and for a plugin's server the note
   naming that plugin — one row form for every side's group, so Claude's plugin servers carry the note
-  too. A server's command or URL is shown on no row: it can carry a token.
-- Copy never enumerates the sides as a closed set: the unreadable notice names only this side's own
-  conversations, and the Instructions entries are named by file, not by side.
+  too. A server's command or URL is shown on no row.
+- The unreadable notice names only this side's own conversations, and the Instructions entries are
+  named by file, not by side.
 
 ## The Instructions section and the way into the project list
 
@@ -237,7 +228,6 @@ Applies to: a side card's project count, in the card's usual third line (B2).
   keyboard focus draws a visible ring in the accent colour.
 - agents-overview::REQ-007/AC-04: The control does not change the height of the card or the width of the line:
   the card measures the same with a link as with plain text.
-- agents-overview::REQ-007/AC-05: Only the project count is a control; the skill and subagent counts stay text.
 
 Failure modes and boundaries, by what the user is doing when the card is drawn:
 
@@ -403,22 +393,18 @@ a registration the main process produced.
   page's own; placeholder blocks take the separator-line grey with a subtle opacity pulse that
   honours reduced-motion preferences. Placeholder geometry matches the loaded content's line boxes
   so the fill is shift-free (A4b).
-- **Saved field names**: the Instructions section's saved fields `configs`, `claudeMd` and
-  `agentsMd` keep their names, so the display copy's format does not change.
-- **The project count is its own element** (agents-overview::REQ-007): the count and the rest of the
-  line are separate, so one can be a control while the sentence stays each language's own.
+- **Saved field names**: the Instructions section's saved fields are `configs`, `claudeMd` and
+  `agentsMd`.
 - **Instruction files carry their paths** (agents-overview::REQ-004): each file the section shows
   travels with its absolute path, which heads it, and with its contents — or none, for a file that
   exists but cannot be read; an absent file is not sent, so an entry with no file shows "None". The
-  global AGENTS.md files are a fixed list in AC-03's order, which keeps GEMINI.md, rules and Grok's
-  AGENTS.md out by construction (AC-05). A snapshot saved before the files carried their paths restores
+  global AGENTS.md files are a fixed list in AC-03's order (AC-05). A snapshot saved before the files carried their paths restores
   with the two files that version read — CLAUDE.md and Codex's AGENTS.md — at the paths the main
   process knows them by, and without its settings summary (AGENTS.md: a saved page restores across an
   update).
 
 ## Out of Scope
 
-- Links on a side card's skill and subagent counts.
 - Write operations on the global library / plugins / memories (the one write operation is installing
   a skill into a project).
 - Cross-component aggregate views. Global search is a page of its own and covers session questions only

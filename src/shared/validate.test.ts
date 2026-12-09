@@ -44,6 +44,55 @@ describe('validateSnapshot', () => {
     }
   })
 
+  describe('plan usage (plan-usage, "The snapshot\'s plan usage")', () => {
+    const withUsage = (planUsage: unknown): unknown => {
+      const snap = JSON.parse(JSON.stringify(emptySnapshot(1))) as { sides: { claude: Record<string, unknown> } }
+      snap.sides.claude = { detected: true, planUsage }
+      return snap
+    }
+    const every = {
+      plan: 'Max (20x)',
+      recordedAt: 1_765_000_000_000,
+      windows: [
+        { kind: 'session', usedPercent: 12.5, resetsAt: 1_765_010_000_000 },
+        { kind: 'weekly_all', usedPercent: 40 },
+        { kind: 'weekly_scoped', name: 'Fable', usedPercent: 101, resetsAt: 1 },
+        { kind: 'other', name: 'Design', usedPercent: -3 },
+        { kind: 'minutes', minutes: 300, usedPercent: 0, resetsAt: 2 }
+      ]
+    }
+
+    it('admits every window kind with its optional fields present and absent, a plan name alone, and windows alone', () => {
+      for (const usage of [every, { plan: 'Pro', windows: [] }, { recordedAt: 5, windows: [{ kind: 'session', usedPercent: 1 }] }])
+        expect(validateSnapshot(withUsage(usage))).toEqual({ ok: true })
+    })
+
+    const at = 'sides.claude.planUsage'
+    const window = (patch: Record<string, unknown>): unknown => ({ recordedAt: 5, windows: [{ kind: 'session', usedPercent: 1, ...patch }] })
+    it.each<[string, unknown, unknown]>([
+      ['a plan usage that is no object', [], { kind: 'type', path: at, expect: 'PlanUsage' }],
+      ['an empty plan name', { plan: '', windows: [] }, { kind: 'type', path: `${at}.plan`, expect: 'string(non-empty)|undefined' }],
+      ['a plan name that is no string', { plan: 7, windows: [] }, { kind: 'type', path: `${at}.plan`, expect: 'string(non-empty)|undefined' }],
+      ['windows that are no list', { plan: 'Pro', windows: {} }, { kind: 'type', path: `${at}.windows`, expect: 'array' }],
+      ['windows with no reading time', { windows: [{ kind: 'session', usedPercent: 1 }] }, { kind: 'type', path: `${at}.recordedAt`, expect: 'number' }],
+      ['a reading time that is no number', { recordedAt: '5', windows: [{ kind: 'session', usedPercent: 1 }] },
+        { kind: 'type', path: `${at}.recordedAt`, expect: 'number' }],
+      ['a reading time with no windows', { plan: 'Pro', recordedAt: 5, windows: [] }, { kind: 'type', path: `${at}.recordedAt`, expect: 'undefined' }],
+      ['a window that is no object', { recordedAt: 5, windows: ['session'] }, { kind: 'type', path: `${at}.windows[0]`, expect: 'object' }],
+      ['a kind this build does not know', window({ kind: 'hourly' }), { kind: 'enum', path: `${at}.windows[0].kind`, value: 'hourly' }],
+      ['a weekly window for one model with no name', window({ kind: 'weekly_scoped' }),
+        { kind: 'type', path: `${at}.windows[0].name`, expect: 'string(non-empty)' }],
+      ['another kind with an empty name', window({ kind: 'other', name: '' }), { kind: 'type', path: `${at}.windows[0].name`, expect: 'string(non-empty)' }],
+      ['a window by length with no length', window({ kind: 'minutes' }), { kind: 'type', path: `${at}.windows[0].minutes`, expect: 'number(>0)' }],
+      ['a window by length of zero minutes', window({ kind: 'minutes', minutes: 0 }), { kind: 'type', path: `${at}.windows[0].minutes`, expect: 'number(>0)' }],
+      ['a share used that is no number', window({ usedPercent: '40' }), { kind: 'type', path: `${at}.windows[0].usedPercent`, expect: 'number' }],
+      ['a share used that is not finite', window({ usedPercent: Infinity }), { kind: 'type', path: `${at}.windows[0].usedPercent`, expect: 'number' }],
+      ['a reset time that is no number', window({ resetsAt: '2026-12-15' }), { kind: 'type', path: `${at}.windows[0].resetsAt`, expect: 'number|undefined' }]
+    ])('refuses %s and names its path', (_what, usage, failure) => {
+      expect(validateSnapshot(withUsage(usage))).toEqual({ ok: false, failure })
+    })
+  })
+
   it('refuses a non-object', () => {
     expect(validateSnapshot(null).ok).toBe(false)
     expect(validateSnapshot('x').ok).toBe(false)

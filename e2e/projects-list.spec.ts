@@ -508,7 +508,7 @@ test('project list: selection is a deeper wash with no ring, and adjacent rows k
 //     rail, the only way from the search page to the agents page, has already superseded it. The search spec's case
 //     goes red only when both are gone. Re-test when another way reaches the agents page with a jump pending.
 
-const CODEX_LINE = '1 project · 0 global skills · 0 subagents'
+const CODEX_LINE = '1 project'
 
 const search = (win: Page): Locator => win.locator('.sh-field input')
 
@@ -853,7 +853,7 @@ test('a scan landing while the list is open keeps its filters, and the card and 
 
     // The card reads the scan's count, and a new arrival is judged afresh, so its rows equal that count
     await toAgents(win)
-    await expect(card(win, 'cx').locator('.s')).toHaveText('2 projects · 0 global skills · 0 subagents')
+    await expect(card(win, 'cx').locator('.s')).toHaveText('2 projects')
     await countOf(win, 'cx').click()
     await expect(toggle(win)).toBeChecked()
     await expect(rows(win)).toHaveText(['live-a', 'live-b'])

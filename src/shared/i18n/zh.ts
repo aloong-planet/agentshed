@@ -116,19 +116,53 @@ export const zh = {
    * sentence is assembled here.
    */
   /** Placeholder wording the renderer supplies when the main process sends null (ticket 07) */
+  /** The plan usage on a side card: the orbs, their names and reset times, and their tooltips (plan-usage) */
+  planUsage: {
+    // The time to a reset in its two largest units, each rounded down, a zero second unit left out
+    // (plan-usage::REQ-006/AC-01)
+    days: (d: number, h: number) => (h === 0 ? `${d}天` : `${d}天${h}小时`),
+    hours: (h: number, m: number) => (m === 0 ? `${h}小时` : `${h}小时${m}分`),
+    minutes: (m: number) => `${m}分钟`,
+    /** The one line under the orbs when every window's label reads the same (plan-usage::REQ-006/AC-02) */
+    resetsIn: (time: string) => `${time}后重置`,
+    notStarted: '未开始',
+    startsOnUse: '下次使用时开始计时',
+    /** A window's name under its orb (plan-usage::REQ-004); an agent-given name is shown as given */
+    nameSession: '5 小时',
+    nameWeekly: '每周',
+    nameDays: (n: number) => `${n} 天`,
+    nameHours: (n: number) => `${n} 小时`,
+    nameMinutes: (n: number) => `${n} 分钟`,
+    /** A window's full name in its tooltip (plan-usage::REQ-007/AC-02) */
+    fullSession: '5 小时限额',
+    fullWeekly: '每周限额(全部模型)',
+    fullWeeklyModel: (model: string) => `${model} 每周限额`,
+    fullLength: (name: string) => `${name}限额`,
+    /** How long ago the agent recorded the reading (plan-usage::REQ-007/AC-02) */
+    ageNow: '刚刚',
+    ageMinutes: (n: number) => `${n} 分钟前`,
+    ageHours: (n: number) => `${n} 小时前`,
+    ageDays: (n: number) => `${n} 天前`,
+    // The tooltip's lines (plan-usage::REQ-007/AC-01)
+    tipShare: (name: string, left: number, used: number) => `${name}剩余 ${left}%(已用 ${used}%)`,
+    tipReset: (at: string, countdown: string) => `${at} 重置(还有 ${countdown})`,
+    tipRecorded: (side: string, age: string) => `${side} ${age}记下这个数`,
+    // A window not started (plan-usage::REQ-005/AC-02)
+    tipResetSince: (name: string, at: string, side: string) => `${name}已于 ${at} 重置,之后 ${side} 没有记下用量:剩余 100%`,
+    tipNextPeriod: '新一轮从下次使用时开始计时',
+    tipLastRecord: (age: string) => `上一条记录是${age}`
+  },
+
   /** The global Agents page and the application shell (ticket 11) */
   agents: {
-    // Two entries, so the project count can be a control while the rest of the line stays text
-    // (agents-overview::REQ-007)
+    // The side card's third line, a control when one or more (agents-overview::REQ-007)
     sideProjects: (projects: number) => `${projects} 项目`,
-    sideRest: (skills: number, subagents: number) => `${skills} 全局 skills · ${subagents} subagents`,
     tabInstructions: '指令',
     notDetected: '本机未检测到任何 agent 侧的数据目录',
     notDetectedHint: '安装并使用任一 agent 后,下次自动扫描即可看到全景(切回本窗口会触发扫描)',
     archivedNote: (days: number, earliest: string) =>
       `其中 ${days} 天(最早 ${earliest})源会话文件已被 agent 自动清理,数值来自本地归档(斜纹柱)`,
     byModel: '按模型拆分(跨项目;Codex 侧为会话主模型近似)',
-    detected: '已检测',
     undetected: '未检测到',
     // The Antigravity side card's third line when the scan left conversations unread (agents-overview::REQ-003/AC-02)
     unreadableConversations: (n: number) => `${n} 个对话读不出`,

@@ -497,6 +497,11 @@ body {
 .sk-line {
   white-space: nowrap;
 }
+/* An orb's placeholder is the orb's own round box (plan-usage::REQ-010/AC-02) */
+.orb > .sk-ph {
+  display: block;
+  border-radius: 50%;
+}
 /* The fill inside an .m track: the track itself is --line, so this placeholder needs the next step
    of grey to be visible at all */
 .sk-ph-deep {
@@ -913,6 +918,151 @@ body {
    the side's counts (agents-overview::REQ-003/AC-02) */
 .stat .s.side-warn {
   color: var(--warn-fg);
+}
+/* Plan usage (plan-usage). The card's three lines and the orbs beside them align on their last baselines, so the reset
+   under the orbs reads on the project count's line, one line for all the orbs or one under each (REQ-006/AC-03) */
+.stat-top {
+  display: flex;
+  align-items: last baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.stat-head {
+  min-width: 0;
+}
+/* The plan name follows the chip in the row's secondary colour, cut past its cap and whole in its tooltip (REQ-002) */
+.stat-plan {
+  min-width: 0;
+  max-width: 96px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The card keeps the height it has without the orbs (REQ-003/AC-01) whatever the font: the column of orb, name and
+   label is about as tall as the three lines on macOS, and on Linux's fonts it reaches 4 px higher and its label 1 px
+   lower than the lines around the shared baseline. Large negative margins above and below leave the line's height to
+   the three lines; where the column reaches further it runs into the card's padding */
+.quota {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  margin-block: -100px;
+}
+.quota-rings {
+  display: flex;
+  gap: 8px;
+  align-items: last baseline;
+}
+.quota-w {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 28px;
+}
+.quota-name {
+  font-size: 9.5px;
+  line-height: 12px;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+.quota-reset {
+  font-size: 9.5px;
+  line-height: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* The empty line a window with no reset time keeps beside labelled ones: a zero-width space gives it the label's own
+   line box and baseline, so the row's last-baseline alignment holds every orb level (REQ-003/AC-01) */
+.quota-blank {
+  font-size: 9.5px;
+  line-height: 12px;
+}
+/* The liquid takes the side's colour, its provider's (ADR-0021); only the sides that record plan usage have one */
+.stat.side-claude {
+  --side: var(--p-anthropic);
+}
+.stat.side-codex {
+  --side: var(--p-openai);
+}
+/* The energy orb (REQ-008): a surface still but for a slight rise and fall, bubbles rising from the bottom to it, and
+   on its first drawing a fall from full to the share left. A later reading moves the level by the transition, never
+   from full again, since the fall runs once in an element's life; a window not started is drawn full and still */
+.orb {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+.orb svg {
+  display: block;
+}
+.orb-shell {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.orb-front {
+  fill: var(--side);
+}
+/* The figure is the appearance's text colour over the liquid as well as above it (REQ-003/AC-03) */
+.orb-pct {
+  font-size: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text);
+}
+.orb-liquid {
+  animation: orb-drain 1.4s cubic-bezier(0.25, 0.8, 0.25, 1) both;
+  transition: transform 1.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+.orb-liquid.orb-still {
+  animation: none;
+}
+@keyframes orb-drain {
+  from {
+    transform: translateY(-2px);
+  }
+}
+.orb-bob {
+  animation: orb-bob 2.8s ease-in-out infinite;
+}
+@keyframes orb-bob {
+  50% {
+    transform: translateY(0.8px);
+  }
+}
+.orb-bubble {
+  fill: var(--card);
+  opacity: 0;
+  animation: orb-rise 3s ease-in infinite;
+}
+@keyframes orb-rise {
+  0% {
+    transform: translateY(var(--travel));
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(1.5px);
+    opacity: 0;
+  }
+}
+/* Under the system's reduce-motion setting the orb does not move (REQ-008/AC-03) */
+@media (prefers-reduced-motion: reduce) {
+  .orb-liquid,
+  .orb-bob {
+    animation: none;
+    transition: none;
+  }
+  .orb-bubble {
+    display: none;
+  }
 }
 /* ── The time-window row and the composition bar (token-stats sequence G) ── */
 

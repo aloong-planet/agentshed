@@ -2,9 +2,10 @@ import { useTrendSpan } from './TrendSpan'
 import { StartupHint } from './StartupHint'
 import { useDisplayClock } from './DisplayClock'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { SIDE_BADGE, SIDE_CHIP_LABEL, SIDE_FULL_NAME, SIDE_ORDER, type SideBadgeClass } from './side-badge'
+import { SIDE_BADGE, SIDE_CHIP_LABEL, SIDE_FULL_NAME, SIDE_ORDER } from './side-badge'
+import { PlanUsageOrbs } from './PlanUsage'
 import { InstructionsSection } from './InstructionsSection'
-import type { AgentSide, GlobalSkill, ProjectEntry, Snapshot } from '@shared/domain'
+import type { AgentSide, GlobalSkill, PlanUsage, ProjectEntry, Snapshot } from '@shared/domain'
 import type { SkillHoldings, SkillLibraryDirs } from '@shared/ipc'
 import { skillLandings, type SkillLanding } from '@shared/skill-landing'
 import { fmtTok, ModelBars, TotalsCards, TrendChart, useWindowLabel } from './TokenViz'
@@ -52,15 +53,8 @@ export function AgentsPane({ snap, onOpenSide }: { snap: Snapshot; onOpenSide: (
   const { span: trendSpan, onSpan: setTrendSpan } = useTrendSpan()
   const winLabel = useWindowLabel()
   const slice = useMemo(() => sliceUsage(snap.tokens.rows, win, now, trendSpan), [snap.tokens.rows, win, now, trendSpan])
-  // One accessor over the side rather than nine hand-named variables: the card row below maps over
-  // SIDE_ORDER, so a new side gets its card (and its counts) by construction. The skill count is the side's
-  // global library — its on-disk names — and not the plugin entries the Skills section also lists
-  // (skills-view::REQ-001/AC-05)
-  const sideStats = (side: AgentSide): { projects: number; skills: number; subs: number } => ({
-    projects: snap.projects.filter((p) => p.sides.includes(side)).length,
-    skills: snap.global.skills.filter((s) => s.origin === 'disk' && s.sides.includes(side)).length,
-    subs: snap.global.subagents.filter((s) => s.sides.includes(side)).length
-  })
+  // The card row maps over SIDE_ORDER, so a new side gets its card (and its project count) by construction
+  const sideProjects = (side: AgentSide): number => snap.projects.filter((p) => p.sides.includes(side)).length
 
   return (
     <div className="pane">
@@ -74,23 +68,19 @@ export function AgentsPane({ snap, onOpenSide }: { snap: Snapshot; onOpenSide: (
           onWindow={setWin}
         />
         <div className="stats">
-          {SIDE_ORDER.map((side) => {
-            const st = sideStats(side)
-            return (
-              <SideCard
-                key={side}
-                label={SIDE_CHIP_LABEL[side]}
-                cls={SIDE_BADGE[side].cls}
-                detected={snap.sides[side].detected}
-                error={snap.sides[side].error}
-                unreadable={snap.sides[side].unreadable ?? 0}
-                total={slice.bySide[side]}
-                projects={st.projects}
-                onOpenProjects={() => onOpenSide(side)}
-                rest={t.agents.sideRest(st.skills, st.subs)}
-              />
-            )
-          })}
+          {SIDE_ORDER.map((side) => (
+            <SideCard
+              key={side}
+              side={side}
+              detected={snap.sides[side].detected}
+              error={snap.sides[side].error}
+              unreadable={snap.sides[side].unreadable ?? 0}
+              planUsage={snap.sides[side].planUsage}
+              total={slice.bySide[side]}
+              projects={sideProjects(side)}
+              onOpenProjects={() => onOpenSide(side)}
+            />
+          ))}
         </div>
         <nav className="tabs">
           {agentTabs(t).map(([t, label]) => (
@@ -146,59 +136,65 @@ export function AgentsPane({ snap, onOpenSide }: { snap: Snapshot; onOpenSide: (
   )
 }
 
+/**
+ * A side's summary card (agents-overview B2): three lines — the chip followed by "not detected" or the plan name, the
+ * usage in the selected window, the project count — and the side's plan usage to their right (plan-usage).
+ */
 function SideCard({
-  label,
-  cls,
+  side,
   detected,
   error,
   unreadable,
+  planUsage,
   total,
   projects,
-  onOpenProjects,
-  rest
+  onOpenProjects
 }: {
-  label: string
-  cls: SideBadgeClass
+  side: AgentSide
   detected: boolean
   error?: AppError
   /** Sessions the scan could not read in the supported format (only the Antigravity CLI side counts any) */
   unreadable: number
+  planUsage?: PlanUsage
   total: number
   /** The side's project count; one or more is a control that opens them (agents-overview::REQ-007) */
   projects: number
   onOpenProjects: () => void
-  /** The rest of the line after the project count */
-  rest: string
 }): JSX.Element {
   const t = useDict()
   const lang = useLanguage()
   return (
-    <div className="stat">
-      <div className="k">
-        <span className={`badge ${cls}`}>{label}</span>
-        {detected ? t.agents.detected : t.agents.undetected}
-      </div>
-      <div className="v">{fmtTok(total)}</div>
-      {/* The third line: the side's error explanation (A3) first; else the count of conversations the scan could not
-          read, in the warning colour with its reason on hover, the figure above staying (agents-overview::REQ-003/AC-02,
-          the owner's ruling of 2026-10-28); else the side's counts */}
-      {error ? (
-        <div className="stat-err">{errorText(lang, appError(error.code, error.params))}</div>
-      ) : unreadable > 0 ? (
-        <div className="s side-warn" title={t.agents.unreadableTip}>{t.agents.unreadableConversations(unreadable)}</div>
-      ) : (
-        <div className="s">
-          {projects > 0 ? (
-            <button type="button" className="stat-link" onClick={onOpenProjects}>
-              {t.agents.sideProjects(projects)}
-            </button>
+    <div className={`stat side-${side}`}>
+      <div className="stat-top">
+        <div className="stat-head">
+          <div className="k">
+            <span className={`badge ${SIDE_BADGE[side].cls}`}>{SIDE_CHIP_LABEL[side]}</span>
+            {!detected ? t.agents.undetected : planUsage?.plan !== undefined && (
+              <span className="stat-plan" title={planUsage.plan}>{planUsage.plan}</span>
+            )}
+          </div>
+          <div className="v">{fmtTok(total)}</div>
+          {/* The third line: the side's error explanation (A3) first; else the count of conversations the scan could
+              not read, in the warning colour with its reason on hover, the figure above staying
+              (agents-overview::REQ-003/AC-02, the owner's ruling of 2026-10-28); else the side's project count */}
+          {error ? (
+            <div className="stat-err">{errorText(lang, appError(error.code, error.params))}</div>
+          ) : unreadable > 0 ? (
+            <div className="s side-warn" title={t.agents.unreadableTip}>{t.agents.unreadableConversations(unreadable)}</div>
           ) : (
-            t.agents.sideProjects(projects)
+            <div className="s">
+              {projects > 0 ? (
+                <button type="button" className="stat-link" onClick={onOpenProjects}>
+                  {t.agents.sideProjects(projects)}
+                </button>
+              ) : (
+                t.agents.sideProjects(projects)
+              )}
+            </div>
           )}
-          {' · '}
-          {rest}
         </div>
-      )}
+        {planUsage !== undefined && <PlanUsageOrbs usage={planUsage} side={side} />}
+      </div>
     </div>
   )
 }

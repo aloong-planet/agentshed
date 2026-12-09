@@ -55,6 +55,9 @@ export function scan(roots: ScanRoots, deps: ScanDeps): Promise<Snapshot> {
   const antigravity = readAntigravityRegistry(roots.antigravityHome)
   snap.sides.claude.detected = claude.detected
   if (claude.error) snap.sides.claude.error = claude.error
+  if (claude.planUsage) snap.sides.claude.planUsage = claude.planUsage
+  // A problem names the place, never the file's content, which holds the account's e-mail (plan-usage, Failure modes)
+  for (const problem of claude.planUsageProblems) console.warn(`[plan-usage] Claude Code: ${problem}`)
   snap.sides.codex.detected = codex.detected
   if (codex.error) snap.sides.codex.error = codex.error
   snap.sides.grok.detected = grok.detected

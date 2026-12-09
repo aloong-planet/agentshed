@@ -103,3 +103,18 @@ export function monthDay(lang: Language, mon: number, dom: number): string {
     new Date(2001, mon - 1, dom)
   )
 }
+
+/**
+ * A moment as weekday, date and time — "Tuesday, Dec 15, 2:00 AM" — in the language's own order and clock, for a
+ * limit window's reset (plan-usage::REQ-007/AC-01)
+ */
+export function weekdayDateTime(lang: Language, ms: number): string {
+  if (!isFinite_(ms)) return DASH
+  return new Intl.DateTimeFormat(tag(lang), {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  }).format(new Date(ms))
+}

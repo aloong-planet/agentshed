@@ -81,17 +81,43 @@ export const en: Locale = {
     toastFound: (version) => `Version ${version} found — downloading in the background`
   },
 
+  planUsage: {
+    days: (d, h) => (h === 0 ? `${d}d` : `${d}d ${h}h`),
+    hours: (h, m) => (m === 0 ? `${h}h` : `${h}h ${m}m`),
+    minutes: (m) => `${m}m`,
+    resetsIn: (time) => `Resets in ${time}`,
+    notStarted: 'Not started',
+    startsOnUse: 'Starts with your next use',
+    nameSession: '5-hour',
+    nameWeekly: 'Weekly',
+    nameDays: (n) => `${n}-day`,
+    nameHours: (n) => `${n}-hour`,
+    nameMinutes: (n) => `${n}-min`,
+    fullSession: '5-hour limit',
+    fullWeekly: 'Weekly limit (all models)',
+    fullWeeklyModel: (model) => `${model} weekly limit`,
+    fullLength: (name) => `${name} limit`,
+    ageNow: 'just now',
+    ageMinutes: (n) => `${n} min ago`,
+    ageHours: (n) => `${n} h ago`,
+    ageDays: (n) => `${n} ${plural('en', n, { one: 'day', other: 'days' })} ago`,
+    tipShare: (name, left, used) => `${name}: ${left}% left (${used}% used)`,
+    tipReset: (at, countdown) => `Resets ${at} (in ${countdown})`,
+    tipRecorded: (side, age) => `${side} recorded this ${age}`,
+    tipResetSince: (name, at, side) => `${name} reset ${at}, and ${side} has recorded no use since: 100% left`,
+    tipNextPeriod: 'The next period starts with your next use',
+    tipLastRecord: (age) => `The last record was ${age}`
+  },
+
   agents: {
     sideProjects: (projects) => `${projects} ${plural('en', projects, { one: 'project', other: 'projects' })}`,
-    sideRest: (skills, subagents) =>
-      `${skills} global ${plural('en', skills, { one: 'skill', other: 'skills' })} · ${subagents} ${plural('en', subagents, { one: 'subagent', other: 'subagents' })}`,
     tabInstructions: 'Instructions',
     notDetected: 'No agent side’s data directory was detected on this machine',
     notDetectedHint: 'Install and use any of the agents; the overview appears at the next automatic scan (returning to this window triggers one)',
     archivedNote: (days, earliest) =>
       `For ${days} of those days (earliest ${earliest}) the source session files have already been auto-cleaned by the agent, so the numbers come from the local archive (hatched bars)`,
     byModel: 'By model (across projects; the Codex side approximates each session’s main model)',
-    detected: 'Detected', undetected: 'Not detected',
+    undetected: 'Not detected',
     unreadableConversations: (n) => `${n} ${plural('en', n, { one: 'conversation', other: 'conversations' })} couldn’t be read`,
     unreadableTip: 'agy may have changed its conversation format in an update; their usage is not counted',
     emptyGlobalLib: 'Every side’s global library is empty',
