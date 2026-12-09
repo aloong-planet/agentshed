@@ -920,8 +920,7 @@ body {
   color: var(--warn-fg);
 }
 /* Plan usage (plan-usage). The card's three lines and the orbs beside them align on their last baselines, so the reset
-   under the orbs reads on the project count's line, one line for all the orbs or one under each (REQ-006/AC-03), and
-   the orbs are no taller than the lines, so the card keeps its height (REQ-003/AC-01) */
+   under the orbs reads on the project count's line, one line for all the orbs or one under each (REQ-006/AC-03) */
 .stat-top {
   display: flex;
   align-items: last baseline;
@@ -939,11 +938,15 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The card keeps the height it has without the orbs (REQ-003/AC-01) whatever the font: the column of orb, name and
+   label is about as tall as the three lines on macOS and 4 px taller on Linux's fonts, so its large negative top margin
+   leaves the line's height to the three lines and the orbs rise into the card's padding where they are taller */
 .quota {
   display: flex;
   flex-direction: column;
   align-items: center;
   flex: none;
+  margin-top: -100px;
 }
 .quota-rings {
   display: flex;
