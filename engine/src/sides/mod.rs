@@ -147,6 +147,11 @@ pub(crate) struct Walked {
 
 /// The session walk: each walked side's list, and apart, under `held`, each side's sessions kept below a directory there
 /// that the walk could not list, as the TypeScript `SessionWalk`
+/// Codex's latest rate-limit record, read ahead of the scan (codex::latest_reading)
+pub(crate) fn codex_latest_reading(js: &Js, roots: napi_value) -> Result<napi_value> {
+    codex::latest_reading(js, roots)
+}
+
 pub(crate) fn walk(js: &Js, roots: napi_value, kept: &mut Kept, held: &mut Held, tmp_parent: Option<&str>) -> Result<napi_value> {
     let mut lists = Vec::with_capacity(WALKED.len() + 1);
     let mut apart = Vec::with_capacity(WALKED.len());

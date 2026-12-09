@@ -422,7 +422,7 @@ test('the arc is the Claude Code colour over a track in the line colour and the 
 // failure mode on the account's e-mail and organisation for the saved copy.
 test('a relaunch shows the saved plan usage before its first scan, measured against the present clock, and the copy holds none of the account', async () => {
   const t0 = Date.now()
-  const { home } = mkPlanHome({ plan: 'Ultra', limits: [
+  const { home, write } = mkPlanHome({ plan: 'Ultra', limits: [
     { kind: 'weekly_all', percent: 40, resets: t0 + 20_000 },
     { kind: 'weekly_scoped', percent: 73, resets: t0 + 6 * DAY + 3 * HOUR + 30 * MIN, model: 'Fable' }
   ] })
@@ -438,14 +438,53 @@ test('a relaunch shows the saved plan usage before its first scan, measured agai
     expect(saved).toContain('Ultra')
     for (const leak of [EMAIL, ORG, ACCOUNT]) expect(saved).not.toContain(leak)
 
-    // The first window's reset passes while the app is closed
+    // The first window's reset passes while the app is closed, and Claude Code's file comes to hold no plan usage, so that
+    // the read ahead of the scan has none for it and what shows is the saved copy (REQ-009/AC-03 keeps a side it read
+    // none for as shown)
     await expect.poll(() => Date.now() > t0 + 20_000, { timeout: 30_000 }).toBe(true)
+    write({})
     l = await start(home, { AGENTSHED_SCAN_DELAY_MS: '20000' }, { userData })
     app = l.app
     const cl = claude(l.win)
     await expect(cl.locator('.quota-pct')).toHaveText(['100%', '27%'])
     await expect(cl.locator('.quota-w .quota-reset')).toHaveText(['Not started', '6d 3h'])
     await expect(cl.locator('.stat-plan')).toHaveText('Ultra')
+    expect(await l.win.locator('.startup-display-hint').getAttribute('data-state'), 'the first scan is still held').not.toBe('ready')
+    expect(l.errors).toEqual([])
+  } finally {
+    if (app) await closeApp(app).catch(() => {})
+    rmSync(home, { recursive: true, force: true })
+    rmSync(userData, { recursive: true, force: true })
+  }
+})
+
+// plan-usage::REQ-009/AC-03: plan usage is read on its own ahead of the scan, so a relaunch shows what the agents record
+// now while the first scan is still held, on both sides that read it.
+test('a relaunch shows the plan usage the agents record now while its first scan is still held', async () => {
+  const now = Date.now()
+  const codexLimits = (primary: number): CodexLimits =>
+    ({ plan: 'prolite', primary: [primary, now + 2 * HOUR + 30 * MIN + 45_000], secondary: [73, now + 6 * DAY + 3 * HOUR + 30 * MIN] })
+  const claudeReading = (percent: number): Reading =>
+    ({ plan: 'Max', limits: [{ kind: 'weekly_all', percent, resets: now + 6 * DAY + 3 * HOUR + 30 * MIN }] })
+  const { home, write } = mkPlanHome(claudeReading(40))
+  mkCodexRollout(home, [[now - 3 * MIN, codexLimits(40)]])
+  const userData = makeUserData()
+  let app: ElectronApplication | undefined
+  try {
+    let l = await start(home, {}, { userData })
+    app = l.app
+    await expect(claude(l.win).locator('.quota-pct')).toHaveText(['60%'])
+    await expect(card(l.win, 'codex').locator('.quota-pct')).toHaveText(['60%', '27%'])
+    await closeApp(app)
+    app = undefined
+
+    // Both agents record again while the app is closed
+    write(claudeReading(85))
+    mkCodexRollout(home, [[now - 3 * MIN, codexLimits(40)], [now - MIN, codexLimits(90)]])
+    l = await start(home, { AGENTSHED_SCAN_DELAY_MS: '20000' }, { userData })
+    app = l.app
+    await expect(claude(l.win).locator('.quota-pct')).toHaveText(['15%'])
+    await expect(card(l.win, 'codex').locator('.quota-pct')).toHaveText(['10%', '27%'])
     expect(await l.win.locator('.startup-display-hint').getAttribute('data-state'), 'the first scan is still held').not.toBe('ready')
     expect(l.errors).toEqual([])
   } finally {

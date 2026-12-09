@@ -117,6 +117,10 @@ Applies to: a limit window whose reset time is at or before the present.
   and a scan's reading replaces the one shown.
 - plan-usage::REQ-009/AC-02: The labels, the not-started state and the tooltips' countdowns and ages follow the clock
   while the page shows, changing no more than a minute late.
+- plan-usage::REQ-009/AC-03: Each scan also reads plan usage on its own, ahead of the scan's other work, and the cards
+  show that reading as soon as it is read, without waiting for the scan. It replaces the plan usage shown only for a side
+  it found plan usage for; the scan's own reading (plan-usage::REQ-009/AC-01) then replaces it. When nothing is shown
+  yet (no saved snapshot and no scan finished), it is not shown.
 
 ### plan-usage::REQ-010 Plan usage before the first scan
 
@@ -159,6 +163,9 @@ only the agents' files (ADR-0059).
   or more (null included), whose `used_percent` is no number, or whose `resets_at` is neither null nor a number: that
   limit window is left out and logged; the other shows.
 - No Codex rollout holds a rate-limit record: no plan usage on the Codex card.
+- The reading ahead of the scan picks another Codex record than the scan's (a rollout whose modification time was set
+  back past its records, or the latest record in a cold rollout): its figure shows until the scan's reading replaces it.
+- The reading ahead of the scan fails: it shows nothing and is logged; the scan's reading still comes.
 - A reading older than its limit windows' resets, restored after the app was closed for a week: every limit window shows
   not started (plan-usage::REQ-005), until the agent records again.
 - The plan name and the model names are agent data drawn as text: no markup, no link, no control.
@@ -190,6 +197,12 @@ only the agents' files (ADR-0059).
   `04710249`, `codex-rs/tui/src/subscription.rs`).
 - **The Codex reading across scans**: the scan keeps, for each rollout, its latest rate-limit record with the results
   it keeps between scans, so an unchanged rollout is not read again for it.
+
+- **The Codex reading ahead of the scan** (plan-usage::REQ-009/AC-03): the rollouts under `sessions` and
+  `archived_sessions`, newest modification time first. Each plain rollout gives its last complete line that is an
+  `event_msg` of type `token_count` with Codex's own `rate_limits` (plan-usage::REQ-001/AC-02) and a readable event time;
+  the latest of these wins. A record is written no later than its rollout's modification time, so the read stops at the
+  first rollout whose modification time is not later than the best event time found. A cold rollout is passed over.
 
 ## Out of Scope
 

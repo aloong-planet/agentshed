@@ -56,3 +56,12 @@ pub fn walk_sessions<'env>(
     let walked = sides::walk(&js, roots.raw(), kept, &mut Held::new(ask), tmp_parent.as_deref())?;
     unsafe { Unknown::from_napi_value(env.raw(), walked) }
 }
+
+/// Codex's latest rate-limit record under the data roots `roots` (the TypeScript `ScanRoots`), read ahead of the scan
+/// (plan-usage::REQ-009/AC-03): `{ at, text }`, or null when no plain rollout holds one
+#[napi(catch_unwind)]
+pub fn codex_latest_reading<'env>(env: &'env Env, roots: Unknown<'env>) -> Result<Unknown<'env>> {
+    let js = Js::new(env);
+    let reading = sides::codex_latest_reading(&js, roots.raw())?;
+    unsafe { Unknown::from_napi_value(env.raw(), reading) }
+}

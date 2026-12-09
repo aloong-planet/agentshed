@@ -222,6 +222,7 @@ describe('a scan through the scan worker (token-stats, "Where a scan runs")', ()
     const { client } = clientOver({
       scan: (roots, holdMs) => (failing ? Promise.reject(new Error('the registry went away')) : real.scan(roots, holdMs)),
       sessionQuestions: (roots, file) => real.sessionQuestions(roots, file),
+      planUsage: (roots) => real.planUsage(roots),
       isFresh: (file) => real.isFresh(file)
     })
 
@@ -305,6 +306,7 @@ describe('a scan worker that fails (token-stats, Failure modes and boundaries: s
         standIn({
           scan: (roots, holdMs) => (answering ? onWorker.scan(roots, holdMs) : unanswered()),
           sessionQuestions: (roots, file) => (answering ? onWorker.sessionQuestions(roots, file) : unanswered()),
+          planUsage: (roots) => onWorker.planUsage(roots),
           isFresh: (file) => onWorker.isFresh(file)
         }),
       fallback: () => new Scanner(cacheDir, TEST_ENGINE),
@@ -406,6 +408,7 @@ describe('quitting (token-stats, Failure modes and boundaries: scans and the win
       // Answered within the turn the request arrives in: the stop, posted right behind it, is taken after
       scan: () => Promise.resolve(finished),
       sessionQuestions: () => Promise.reject(new Error('not asked in this case')),
+      planUsage: () => ({}),
       isFresh: () => false
     })
 
@@ -434,6 +437,7 @@ describe('quitting (token-stats, Failure modes and boundaries: scans and the win
       fallback: () => ({
         scan: (roots, holdMs) => onMain.scan(roots, holdMs),
         sessionQuestions: (roots, file) => onMain.sessionQuestions(roots, file),
+        planUsage: (roots) => onMain.planUsage(roots),
         isFresh: (file) => onMain.isFresh(file),
         close: () => {
           closed++

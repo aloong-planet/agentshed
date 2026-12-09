@@ -20,9 +20,10 @@ import {
   type ListSkillFilesResult,
   type ReadSkillFileArgs
 } from '@shared/ipc'
-import type { CappedText, GlobalSearchResult, ProjectDetail, ProjectFigures, SearchResult, SessionPage, SessionTurn, Snapshot } from '@shared/domain'
+import type { CappedText, EarlyPlanUsage, GlobalSearchResult, ProjectDetail, ProjectFigures, SearchResult, SessionPage, SessionTurn, Snapshot } from '@shared/domain'
 import {
   contractError,
+  assertEarlyPlanUsage,
   assertProjectFigures,
   validateSnapshot,
   validateProjectDetail,
@@ -273,6 +274,15 @@ const api = {
     }
     ipcRenderer.on(EVT.snapshot, listener)
     return () => ipcRenderer.removeListener(EVT.snapshot, listener)
+  },
+  /** The plan usage read ahead of a scan (plan-usage::REQ-009/AC-03), checked on arrival as on leaving the main process */
+  onPlanUsage: (cb: (usage: EarlyPlanUsage) => void): (() => void) => {
+    const listener = (_e: unknown, usage: unknown): void => {
+      assertEarlyPlanUsage(usage)
+      cb(usage)
+    }
+    ipcRenderer.on(EVT.planUsage, listener)
+    return () => ipcRenderer.removeListener(EVT.planUsage, listener)
   }
 }
 

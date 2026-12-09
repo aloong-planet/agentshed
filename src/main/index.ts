@@ -18,7 +18,7 @@ import {
   type ListSkillFilesResult
 } from '@shared/ipc'
 import type { CappedText, ProjectEntry, ProjectFigures, ProjectStats, SessionPage, SessionTurn, Snapshot } from '@shared/domain'
-import { assertSnapshot, assertProjectFigures, assertProjectDetail, assertSessionPage, assertSessionTurn, assertSearchResult, assertGlobalSearchResult } from '@shared/validate'
+import { assertEarlyPlanUsage, assertSnapshot, assertProjectFigures, assertProjectDetail, assertSessionPage, assertSessionTurn, assertSearchResult, assertGlobalSearchResult } from '@shared/validate'
 import { mergeKey } from '@shared/path-key'
 import { searchProjectSessions } from './providers/search-sessions'
 import { QuestionCorpus, corpusProjects } from './providers/question-corpus'
@@ -72,6 +72,7 @@ import { createPrefsHandlers } from './prefs-handlers'
 import { buildMenuTemplate } from './app-menu'
 import { ERR, appError } from '@shared/errors'
 import { effectiveLanguage, type Language } from '@shared/i18n'
+import { withEarlyPlanUsage } from '@shared/early-plan-usage'
 import { APP_VERSION_ARG, KEPT_TURNS_ARG, LANG_ARG, SYS_LANGS_ARG, TREND_SPAN_ARG, UPDATES_ARG } from '@shared/ipc'
 import { DEFAULT_PREFS } from '@shared/prefs'
 import { IDLE_UPDATE, parseSettingsCheck, parseUpdateNotice, parseUpdateState, type CheckOutcome, type SettingsCheck, type UpdateNotice, type UpdateState } from '@shared/update'
@@ -262,6 +263,19 @@ async function doScan(): Promise<Snapshot> {
       // The seam's hold goes with the first scan's request, so that scan is under way on the worker while held
       const holdMs = firstScanDelayed ? 0 : SCAN_DELAY_MS
       firstScanDelayed = true
+      // Plan usage is read on its own, ahead of the scan's other work, and goes to the window as soon as it is read
+      // (plan-usage::REQ-009/AC-03): asked first, the worker answers it while the scan runs. Once this scan's snapshot is
+      // out, its own reading stands and the early one is dropped.
+      let scanSettled = false
+      void worker.planUsage(realRoots()).then((early) => {
+        if (scanSettled) return
+        assertEarlyPlanUsage(early)
+        if (current) {
+          current = withEarlyPlanUsage(current, early)
+          persistDisplay()
+        }
+        mainWindow?.webContents.send(EVT.planUsage, early)
+      }).catch((e: unknown) => console.error('[plan-usage] reading plan usage ahead of the scan failed:', e))
       // The scan worker reads the agents' data (ADR-0043). The archive merge, the figures derived from its
       // effective rows and everything the window is told stay here
       const out = await worker.scan(realRoots(), holdMs)
@@ -286,6 +300,7 @@ async function doScan(): Promise<Snapshot> {
           ...snap.global.codexPlugins.flatMap(p => p.root ? [p.root] : []),
           ...snap.global.antigravityPlugins.map(p => p.root)], projects: [], skillFiles: [] })
       retireAfterScan(readRegistry, snap)
+      scanSettled = true
       current = snap
       firstScanComplete = true
       liveScanReady()

@@ -189,6 +189,12 @@ export interface EngineModule {
   /** A memory for `walkSessions`, holding nothing yet */
   SessionMemory: new () => SessionMemory
   /**
+   * Codex's latest rate-limit record under `roots.codexHome`, read ahead of the scan (plan-usage::REQ-009/AC-03): the
+   * plain rollouts newest modification first, each read backwards to its last record, stopping once no rollout left can
+   * hold a later one; its event time and its `rate_limits` text, or null when no plain rollout holds one
+   */
+  codexLatestReading(roots: ScanRoots): { at: number; text: string } | null
+  /**
    * One session's entry as the walk reads it, for the session page's single-file rebuild: a Codex rollout's or a Grok
    * update stream's, by its path; null when the walk would list no session for it
    */
