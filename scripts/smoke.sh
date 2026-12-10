@@ -40,6 +40,11 @@ LOG=/tmp/agentshed-smoke.log
 ELECTRON_BIN='Electron.app/Contents/MacOS/Electron'
 SMOKE_UD=$(mktemp -d /tmp/agentshed-smoke-ud.XXXXXX)
 STORE="$SMOKE_UD/token-store.sqlite"
+# The read of Codex's usage from OpenAI is off in the isolated preferences: on by default, it would send a request with
+# the sign-in in the real ~/.codex/auth.json and could renew and write it back (plan-usage::REQ-011, REQ-012), and a
+# smoke run touches no account. The other preferences take their defaults, a field missing from the file
+# degrading alone (PrefsStore)
+printf '{"codexUsageOnline": false}\n' > "$SMOKE_UD/prefs.json"
 # The real userData's token cache — its store and log, or the JSON cache an older build kept: used only as
 # a diagnostic control for "the redirect broke"; this script never writes it
 REAL_UD="$HOME/Library/Application Support/agentshed"

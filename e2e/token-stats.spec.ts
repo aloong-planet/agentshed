@@ -981,9 +981,10 @@ test('global span defaults an older or invalid preference without resetting vali
       await win.locator('.side .row', { hasText: 'alpha' }).click()
       await checkSpan(win, 30, '16')
       await choice(win, 60).click()
-      // The file never held the update switch: it is written back on, the specified fallback, beside the rest
+      // The file never held the update switch or the read of Codex usage from OpenAI: each is written back on, the
+      // specified fallback, beside the rest
       await expect.poll(() => readPrefs(f.userData)).toEqual({
-        theme: 'blue', language: 'en', mode: 'dark', trendSpan: 60, autoCheckUpdates: true
+        theme: 'blue', language: 'en', mode: 'dark', trendSpan: 60, autoCheckUpdates: true, codexUsageOnline: true
       })
     } finally { await closeApp(app); cleanup(f) }
   }

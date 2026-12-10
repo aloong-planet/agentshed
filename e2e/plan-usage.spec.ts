@@ -12,7 +12,9 @@
 //
 // Reset times sit half an hour past a whole hour from the fixture's writing, so a label reads the same however long the
 // launch takes.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
@@ -142,10 +144,10 @@ const cssAnimations = (el: Locator, subtree = false): Promise<Array<[string, str
     a instanceof CSSAnimation ? [[a.animationName, a.playState] as [string, string]] : []), subtree)
 
 async function start(home: string, env: Record<string, string> = {}, options: { colorScheme?: null; userData?: string } = {}):
-Promise<{ app: ElectronApplication; win: Page; errors: string[]; userData: string }> {
+Promise<{ app: ElectronApplication; win: Page; errors: string[]; stderr: string[]; userData: string }> {
   const userData = options.userData ?? makeUserData()
-  const { app, errors } = await startApp({ userData, home, env, ...(options.colorScheme === null ? { colorScheme: null } : {}) })
-  return { app, win: await app.firstWindow(), errors, userData }
+  const { app, errors, stderr } = await startApp({ userData, home, env, ...(options.colorScheme === null ? { colorScheme: null } : {}) })
+  return { app, win: await app.firstWindow(), errors, stderr, userData }
 }
 
 // plan-usage::REQ-001/AC-01, AC-03, REQ-002/AC-01, REQ-003/AC-01, AC-02 (an arc present), AC-04, REQ-004/AC-01 (wiring),
@@ -527,6 +529,205 @@ test('the skeleton holds two ring placeholders on Claude Code and one on Codex w
     expect(l.errors).toEqual([])
   } finally {
     await closeApp(l.app)
+    rmSync(home, { recursive: true, force: true })
+    rmSync(l.userData, { recursive: true, force: true })
+  }
+})
+
+// ── Codex's usage from OpenAI (plan-usage::REQ-011, REQ-012, REQ-013) ──
+// OpenAI is a local stand-in the seams AGENTSHED_CODEX_USAGE_URL and AGENTSHED_CODEX_TOKEN_URL point the app at. Its
+// reply has the key set of a live reply to Agentshed's own request (2026-12-10; reply.test.ts names them); auth.json has
+// Codex's own shape (`openai/codex` at `e03a0405`, AuthDotJson and TokenData), token values made up. The rules of the
+// read, the refresh and the write-back are unit-tested (codex-usage/*.test.ts); these cases prove the wiring through
+// Electron's network stack, the main process's pick and the window. Not covered: the system's proxy settings.
+
+interface Seen { method: string; path: string; headers: Record<string, string | string[] | undefined>; body: string }
+type Answer = { status: number; body: unknown }
+
+/** A stand-in for OpenAI's usage and token endpoints: what it was sent, in order, and what it answers each */
+async function standIn(answers: { usage: () => Answer; token?: () => Answer }): Promise<{ env: Record<string, string>; seen: Seen[]; close: () => Promise<void> }> {
+  const seen: Seen[] = []
+  const server = createServer((req, res) => {
+    let body = ''
+    req.setEncoding('utf8')
+    req.on('data', (c: string) => { body += c })
+    req.on('end', () => {
+      seen.push({ method: req.method ?? '', path: req.url ?? '', headers: req.headers, body })
+      const a = req.url === '/oauth/token' ? (answers.token ?? (() => ({ status: 500, body: '' })))() : answers.usage()
+      res.writeHead(a.status, { 'Content-Type': 'application/json' })
+      res.end(typeof a.body === 'string' ? a.body : JSON.stringify(a.body))
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  return {
+    env: { AGENTSHED_CODEX_USAGE_URL: `http://127.0.0.1:${port}/backend-api/wham/usage`, AGENTSHED_CODEX_TOKEN_URL: `http://127.0.0.1:${port}/oauth/token` },
+    seen,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}
+
+const jwt = (exp: number): string => `eyJhbGciOiJSUzI1NiJ9.${Buffer.from(JSON.stringify({ exp, sub: 'e2e' })).toString('base64url')}.c2ln`
+/** A token good for ten more days, and one expiring in a minute (plan-usage::REQ-012/AC-01) */
+const FRESH = jwt(Math.floor(Date.now() / 1000) + 240 * 3600)
+const RENEWED = jwt(Math.floor(Date.now() / 1000) + 240 * 3600 + 1)
+const EXPIRING = jwt(Math.floor(Date.now() / 1000) + 60)
+
+function writeAuth(home: string, access: string): string {
+  const text = JSON.stringify({
+    auth_mode: 'chatgpt', OPENAI_API_KEY: null,
+    tokens: { id_token: 'id-e2e', access_token: access, refresh_token: 'refresh-e2e', account_id: 'acct-e2e' },
+    last_refresh: '2026-12-01T08:00:00.123456Z'
+  }, null, 2)
+  writeFileSync(join(home, '.codex', 'auth.json'), text, { mode: 0o600 })
+  return text
+}
+
+/** OpenAI's reply: a 5-hour window a quarter used, under the Plus plan, with the account's e-mail beside it */
+const usageReply = (): Answer => ({
+  status: 200,
+  body: {
+    user_id: 'user-e2e', account_id: 'acct-e2e', email: EMAIL, plan_type: 'plus',
+    rate_limit: { allowed: true, limit_reached: false, primary_window: { used_percent: 25, limit_window_seconds: 18000, reset_at: Math.floor((Date.now() + 2 * HOUR + 30 * MIN) / 1000), reset_after_seconds: 9000 }, secondary_window: null },
+    code_review_rate_limit: null, additional_rate_limits: [], model_usage: {}, credits: { has_credits: false, balance: '0' },
+    spend_control: null, rate_limit_reached_type: null, promo: null, rate_limit_reset_credits: null
+  }
+})
+
+/** Codex's own record, older than OpenAI's reading: 60% and 27% left under Pro 100 */
+function codexRecord(home: string): void {
+  const now = Date.now()
+  mkCodexRollout(home, [[now - 10 * MIN, { plan: 'prolite', primary: [40, now + 2 * HOUR], secondary: [73, now + 6 * DAY] }]])
+}
+
+const lastTipLine = async (win: Page): Promise<string | undefined> =>
+  (await card(win, 'codex').locator('.quota-w').first().getAttribute('title'))?.split('\n').at(-1)
+
+// plan-usage::REQ-011/AC-01 (wiring), AC-02, AC-03, AC-05, REQ-001/AC-04 and AC-05 (wiring), REQ-007/AC-01 (the source)
+test('the Codex card shows OpenAI\'s reading over its older record, read with Codex\'s sign-in and Agentshed\'s own headers', async () => {
+  const { home } = mkPlanHome({})
+  codexRecord(home)
+  writeAuth(home, FRESH)
+  const openai = await standIn({ usage: usageReply })
+  const l = await start(home, openai.env)
+  const { win } = l
+  try {
+    const cx = card(win, 'codex')
+    await expect(cx.locator('.quota-pct')).toHaveText(['75%'])
+    await expect(cx.locator('.k .stat-plan')).toHaveText('Plus')
+    expect(await lastTipLine(win)).toMatch(/^Read from OpenAI (just now|1 min ago)$/)
+    expect(openai.seen).toHaveLength(1)
+    const [read] = openai.seen
+    expect([read.method, read.path]).toEqual(['GET', '/backend-api/wham/usage'])
+    expect(read.headers['authorization']).toBe(`Bearer ${FRESH}`)
+    expect(read.headers['chatgpt-account-id']).toBe('acct-e2e')
+    expect(read.headers['accept']).toBe('application/json')
+    expect(read.headers['user-agent']).toMatch(/^Agentshed\/\d+\.\d+\.\d+$/)
+    // Nothing of the account reaches the window or the log, and no token the log (plan-usage::REQ-011/AC-05)
+    expect(await win.locator('body').innerText()).not.toContain(EMAIL)
+    expect(l.stderr.join('')).not.toMatch(new RegExp(`${EMAIL}|user-e2e|refresh-e2e|${FRESH.split('.')[1]}`))
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeApp(l.app)
+    await openai.close()
+    rmSync(home, { recursive: true, force: true })
+    rmSync(l.userData, { recursive: true, force: true })
+  }
+})
+
+// plan-usage::REQ-013/AC-01, AC-03 (wiring)
+test('with the setting off no request is made while scans run; turned on in Settings, the next scan reads', async () => {
+  const { home } = mkPlanHome({})
+  codexRecord(home)
+  writeAuth(home, FRESH)
+  const openai = await standIn({ usage: usageReply })
+  const userData = makeUserData()
+  writeFileSync(join(userData, 'prefs.json'), JSON.stringify({ theme: 'purple', language: 'en', mode: 'light', trendSpan: 30, autoCheckUpdates: false, codexUsageOnline: false }))
+  const l = await start(home, { ...openai.env, AGENTSHED_RESCAN_MS: '300' }, { userData })
+  const { win } = l
+  try {
+    const cx = card(win, 'codex')
+    await expect(cx.locator('.quota-pct')).toHaveText(['60%', '27%'])
+    // Several rescans go by
+    await win.waitForTimeout(1500)
+    expect(openai.seen).toEqual([])
+
+    await win.locator('.ri.set').click()
+    const field = win.getByTestId('plan-usage-field')
+    await expect(field.locator('.flabel')).toHaveText('Read Codex usage from OpenAI')
+    await expect(win.getByTestId('plan-usage-foot')).toHaveText('Uses Codex’s sign-in on this computer, and renews it as Codex does when it expires.')
+    // The section stands after the appearance section and before the updates section
+    // As written in the dictionary: the headings are uppercase by style alone
+    const order = await win.locator('.settings-sec-t').allTextContents()
+    expect(order.slice(order.indexOf('Appearance'), order.indexOf('Appearance') + 3)).toEqual(['Appearance', 'Plan usage', 'Updates'])
+    const seg = win.getByTestId('codex-usage-seg')
+    await expect(seg.getByRole('radio')).toHaveText(['On', 'Off'])
+    await expect(seg.locator('[data-codex-usage-option="off"]')).toHaveAttribute('aria-checked', 'true')
+    await seg.locator('[data-codex-usage-option="on"]').click()
+    await expect(seg.locator('[data-codex-usage-option="on"]')).toHaveAttribute('aria-checked', 'true')
+    await expect.poll(() => openai.seen.length).toBe(1)
+    expect((JSON.parse(readFileSync(join(userData, 'prefs.json'), 'utf8')) as { codexUsageOnline: unknown }).codexUsageOnline).toBe(true)
+
+    await win.locator('.rail .ri').first().click()
+    await expect(card(win, 'codex').locator('.quota-pct')).toHaveText(['75%'])
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeApp(l.app)
+    await openai.close()
+    rmSync(home, { recursive: true, force: true })
+    rmSync(userData, { recursive: true, force: true })
+  }
+})
+
+// plan-usage::REQ-012/AC-01, AC-02, AC-04 (wiring through the engine module and Electron's network stack)
+test('an expiring sign-in is renewed first, written back to auth.json as Codex writes it, and the read made with the new token', async () => {
+  const { home } = mkPlanHome({})
+  codexRecord(home)
+  writeAuth(home, EXPIRING)
+  const openai = await standIn({ usage: usageReply, token: () => ({ status: 200, body: { id_token: 'id-renewed', access_token: RENEWED, refresh_token: 'refresh-renewed' } }) })
+  const l = await start(home, openai.env)
+  const { win } = l
+  try {
+    await expect(card(win, 'codex').locator('.quota-pct')).toHaveText(['75%'])
+    expect(openai.seen.map((s) => [s.method, s.path])).toEqual([['POST', '/oauth/token'], ['GET', '/backend-api/wham/usage']])
+    expect(JSON.parse(openai.seen[0].body)).toEqual({ grant_type: 'refresh_token', client_id: 'app_EMoamEEZ73f0CkXaXp7hrann', refresh_token: 'refresh-e2e', refresh_reason: 'proactive_expiry' })
+    expect(openai.seen[1].headers['authorization']).toBe(`Bearer ${RENEWED}`)
+    const file = join(home, '.codex', 'auth.json')
+    const doc = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+    expect(doc['tokens']).toEqual({ id_token: 'id-renewed', access_token: RENEWED, refresh_token: 'refresh-renewed', account_id: 'acct-e2e' })
+    expect([doc['auth_mode'], doc['OPENAI_API_KEY']]).toEqual(['chatgpt', null])
+    expect(Date.now() - Date.parse(String(doc['last_refresh']))).toBeLessThan(5 * MIN)
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+    expect(readdirSync(join(home, '.codex')).filter((n) => n.startsWith('auth')).sort()).toEqual(['auth.json', 'auth.lock'])
+    expect(l.stderr.join('')).not.toMatch(/refresh-e2e|refresh-renewed|id-renewed/)
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeApp(l.app)
+    await openai.close()
+    rmSync(home, { recursive: true, force: true })
+    rmSync(l.userData, { recursive: true, force: true })
+  }
+})
+
+// plan-usage::REQ-012/AC-03, REQ-007/AC-04 (wiring to the window)
+test('a sign-in OpenAI refuses for good is not read with, auth.json is left alone, and each Codex ring asks to sign in again', async () => {
+  const { home } = mkPlanHome({})
+  codexRecord(home)
+  const before = writeAuth(home, EXPIRING)
+  const openai = await standIn({ usage: usageReply, token: () => ({ status: 400, body: { error: 'invalid_grant', error_description: 'refresh token reused' } }) })
+  const l = await start(home, openai.env)
+  const { win } = l
+  try {
+    const cx = card(win, 'codex')
+    await expect(cx.locator('.quota-pct')).toHaveText(['60%', '27%'])
+    await expect.poll(() => lastTipLine(win)).toBe('Sign in to Codex again to read its usage from OpenAI')
+    expect(await cx.locator('.quota-w').nth(1).getAttribute('title')).toMatch(/\nSign in to Codex again to read its usage from OpenAI$/)
+    expect(openai.seen.map((s) => s.method)).toEqual(['POST'])
+    expect(readFileSync(join(home, '.codex', 'auth.json'), 'utf8')).toBe(before)
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeApp(l.app)
+    await openai.close()
     rmSync(home, { recursive: true, force: true })
     rmSync(l.userData, { recursive: true, force: true })
   }
