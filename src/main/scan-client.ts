@@ -7,6 +7,7 @@ import { Worker } from 'node:worker_threads'
 import { loadEngineModule } from './engine-module'
 import { ParsePool } from './parse-pool'
 import { Scanner, type ScanOutput } from './providers/scanner'
+import type { EarlyPlanUsage } from '@shared/domain'
 import type { ScanRoots } from './providers/types'
 import { answerScan, type ScanAsk, type ScanReply, type ScanRequest, type Scans, type ScanWorkerData, type SessionIndex } from './scan-protocol'
 
@@ -57,6 +58,11 @@ export class ScanClient {
   /** One scan (Scanner.scan) */
   scan(roots: ScanRoots, holdMs = 0): Promise<ScanOutput> {
     return this.ask({ op: 'scan', roots, holdMs }) as Promise<ScanOutput>
+  }
+
+  /** The plan usage read ahead of a scan (Scanner.planUsage) */
+  planUsage(roots: ScanRoots): Promise<EarlyPlanUsage> {
+    return this.ask({ op: 'planUsage', roots }) as Promise<EarlyPlanUsage>
   }
 
   /** A session's question index (TokenEngine.sessionQuestions), asked for once the engine module is confirmed here */

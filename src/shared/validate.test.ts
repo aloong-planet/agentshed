@@ -1,7 +1,7 @@
 // Seam 2 (the IPC contract): behavioural tests of snapshot schema validation — a good payload is admitted,
 // a bad one is refused with a path.
 import { describe, it, expect } from 'vitest'
-import { validateSnapshot, validateProjectStats, validateProjectFigures, assertProjectFigures, validateProjectDetail, validateSessionTurn, validateSearchResult, validateGlobalSearchResult } from './validate'
+import { validateEarlyPlanUsage, validateSnapshot, validateProjectStats, validateProjectFigures, assertProjectFigures, validateProjectDetail, validateSessionTurn, validateSearchResult, validateGlobalSearchResult } from './validate'
 import { emptySnapshot, emptyTokenStats } from './domain'
 import { decodeAppError, ERR } from './errors'
 
@@ -90,6 +90,20 @@ describe('validateSnapshot', () => {
       ['a reset time that is no number', window({ resetsAt: '2026-12-15' }), { kind: 'type', path: `${at}.windows[0].resetsAt`, expect: 'number|undefined' }]
     ])('refuses %s and names its path', (_what, usage, failure) => {
       expect(validateSnapshot(withUsage(usage))).toEqual({ ok: false, failure })
+    })
+  })
+
+  describe('plan usage read ahead of a scan (plan-usage::REQ-009/AC-03)', () => {
+    const usage = { plan: 'Pro 100', recordedAt: 5, windows: [{ kind: 'minutes', minutes: 300, usedPercent: 40 }] }
+    it('admits none, either side, and both', () => {
+      for (const early of [{}, { claude: usage }, { codex: usage }, { claude: usage, codex: usage }]) expect(validateEarlyPlanUsage(early)).toEqual({ ok: true })
+    })
+    it.each<[string, unknown, unknown]>([
+      ['no object', null, { kind: 'type', path: 'planUsage', expect: 'object' }],
+      ['a side that reads none', { grok: usage }, { kind: 'type', path: 'planUsage.grok', expect: 'absent' }],
+      ['a side\'s plan usage broken as the snapshot\'s would be', { codex: { ...usage, windows: {} } }, { kind: 'type', path: 'planUsage.codex.windows', expect: 'array' }]
+    ])('refuses %s and names its path', (_what, early, failure) => {
+      expect(validateEarlyPlanUsage(early)).toEqual({ ok: false, failure })
     })
   })
 

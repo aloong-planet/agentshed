@@ -2,7 +2,7 @@
 // renderer receives,
 // so contract drift surfaces at the boundary rather than rendering as undefined. Hand-written structural
 // validation, zero dependencies.
-import type { AgentSide, ProjectFigures, Snapshot } from './domain'
+import type { AgentSide, EarlyPlanUsage, ProjectFigures, Snapshot } from './domain'
 import { ERR, appError } from './errors'
 
 /**
@@ -453,6 +453,23 @@ export function validateProjectFigures(v: unknown): ValidateResult {
 export function assertProjectFigures(v: unknown): asserts v is ProjectFigures {
   const r = validateProjectFigures(v)
   if (!r.ok) throw contractError('projectFigures', r.failure)
+}
+
+/** EarlyPlanUsage (plan-usage::REQ-009/AC-03): only Claude Code's and Codex's, each a PlanUsage checked as the snapshot's */
+export function validateEarlyPlanUsage(v: unknown): ValidateResult {
+  if (!isRecord(v)) return failType('planUsage', 'object')
+  for (const [side, usage] of Object.entries(v)) {
+    if (side !== 'claude' && side !== 'codex') return failType(`planUsage.${side}`, 'absent')
+    const r = planUsageFailure(usage, `planUsage.${side}`)
+    if (r) return r
+  }
+  return { ok: true }
+}
+
+/** Both sides of the boundary, as the snapshot's plan usage is */
+export function assertEarlyPlanUsage(v: unknown): asserts v is EarlyPlanUsage {
+  const r = validateEarlyPlanUsage(v)
+  if (!r.ok) throw contractError('earlyPlanUsage', r.failure)
 }
 
 // ── Project detail (the getProjectDetail channel) ──

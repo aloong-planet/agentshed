@@ -80,6 +80,8 @@ export const EVT = {
   /** The main process pushes a new snapshot (a refresh completed), and with it every project's figures from that
    * scan (ProjectFigures; project-detail::REQ-005) */
   snapshot: 'agentshed:snapshot',
+  /** The main process pushes the plan usage it read ahead of a scan (EarlyPlanUsage; plan-usage::REQ-009/AC-03) */
+  planUsage: 'agentshed:plan-usage',
   startupStatus: 'agentshed:startup-status',
   /** The application menu triggered "Settings" (ticket 13): the same operation as the rail's settings entry, with
    * the renderer switching dimension */

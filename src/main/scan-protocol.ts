@@ -6,7 +6,7 @@ import type { Scanner } from './providers/scanner'
 import type { ScanRoots } from './providers/types'
 
 /** The scanner as either side asks it: on the scan worker, or on the main process once the worker has failed */
-export type Scans = Pick<Scanner, 'scan' | 'sessionQuestions' | 'isFresh'>
+export type Scans = Pick<Scanner, 'scan' | 'planUsage' | 'sessionQuestions' | 'isFresh'>
 
 /** A session's question index, as TokenEngine.sessionQuestions gives it */
 export type SessionIndex = Awaited<ReturnType<Scanner['sessionQuestions']>>
@@ -14,6 +14,7 @@ export type SessionIndex = Awaited<ReturnType<Scanner['sessionQuestions']>>
 /** One thing asked of the scanner */
 export type ScanAsk =
   | { op: 'scan'; roots: ScanRoots; holdMs: number }
+  | { op: 'planUsage'; roots: ScanRoots }
   | { op: 'questions'; roots: ScanRoots; file: string }
   | { op: 'fresh'; file: string }
 
@@ -57,6 +58,8 @@ export async function answerScan(scans: Scans, ask: ScanAsk): Promise<unknown> {
   switch (ask.op) {
     case 'scan':
       return scans.scan(ask.roots, ask.holdMs)
+    case 'planUsage':
+      return scans.planUsage(ask.roots)
     case 'questions':
       return scans.sessionQuestions(ask.roots, ask.file)
     case 'fresh':

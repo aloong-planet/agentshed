@@ -5870,3 +5870,138 @@ describe('Codex\'s rate-limit record (plan-usage::REQ-001/AC-02)', () => {
     expect(usedOf(after.result)).toBe(50)
   })
 })
+
+/**
+ * Codex's latest record read ahead of the scan (plan-usage::REQ-009/AC-03): newest modification first, each plain rollout
+ * read backwards to its last record, stopping once no rollout left can hold a later one. Modification times are set
+ * from the fixtures' event times, so a case can place a rollout before or after the stop.
+ */
+describe('Codex\'s latest record read ahead of the scan (plan-usage::REQ-009/AC-03)', () => {
+  const early = (): { at: number; text: string } | null => loadEngineModule(TEST_ENGINE).codexLatestReading(roots())
+  const usedEarly = (): unknown => {
+    const r = early()
+    return r === null ? null : (JSON.parse(r.text) as { primary?: { used_percent?: unknown } }).primary?.used_percent
+  }
+  const touch = (file: string, iso: string): void => {
+    const s = Date.parse(iso) / 1000
+    utimesSync(file, s, s)
+  }
+
+  it('takes the last record of the newest rollout, at its event time', () => {
+    touch(mkLimitsRollout('sessions', 'rollout-old', [{ at: '2026-12-07T10:00:00Z', used: 10 }]), '2026-12-07T10:05:00Z')
+    touch(mkLimitsRollout('sessions', 'rollout-new', [{ at: '2026-12-07T11:00:00Z', used: 40 }, { at: '2026-12-07T12:00:00Z', used: 50 }]), '2026-12-07T12:05:00Z')
+    expect(usedEarly()).toBe(50)
+    expect(early()?.at).toBe(Date.parse('2026-12-07T12:00:00Z'))
+  })
+
+  // The older rollout holds a later event time than its own modification time, which Codex never writes: read, it would
+  // win, so the figure says whether it was read
+  it.each([
+    ['is not read once the best event time is at or past its modification time', '2026-12-07T11:00:00Z', 50],
+    ['is read while its modification time is past the best event time', '2026-12-07T13:00:00Z', 99]
+  ])('an older rollout %s', (_what, olderMtime, used) => {
+    touch(mkLimitsRollout('sessions', 'rollout-new', [{ at: '2026-12-07T12:00:00Z', used: 50 }]), '2026-12-07T12:05:00Z')
+    touch(mkLimitsRollout('archived_sessions', 'rollout-older', [{ at: '2026-12-07T23:00:00Z', used: 99 }]), olderMtime)
+    expect(usedEarly()).toBe(used)
+  })
+
+  it('passes over one model\'s limit and events with no record for the rollout\'s last Codex record', () => {
+    mkLimitsRollout('sessions', 'rollout-ids', [
+      { at: '2026-12-07T10:00:00Z', used: 30 },
+      { at: '2026-12-07T11:00:00Z', used: 99, limits: { limit_id: 'codex_bengalfox', limit_name: 'GPT-5.3-Codex-Spark' } },
+      { at: '2026-12-07T12:00:00Z', limits: null }
+    ])
+    expect(usedEarly()).toBe(30)
+  })
+
+  it('passes over a cold rollout, and gives none when no plain rollout holds a record', () => {
+    touch(mkLimitsRollout('archived_sessions', 'rollout-cold', [{ at: '2026-12-07T12:00:00Z', used: 70 }], true), '2026-12-08T00:00:00Z')
+    expect(early()).toBeNull()
+    touch(mkLimitsRollout('sessions', 'rollout-plain', [{ at: '2026-12-07T09:00:00Z', used: 20 }]), '2026-12-07T09:05:00Z')
+    expect(usedEarly()).toBe(20)
+  })
+
+  it('does not read a last line still being written', () => {
+    const f = mkLimitsRollout('sessions', 'rollout-growing', [{ at: '2026-12-07T10:00:00Z', used: 30 }])
+    const cut = JSON.stringify({ timestamp: '2026-12-07T11:00:00Z', type: 'event_msg', payload: { type: 'token_count', info: null, rate_limits: { limit_id: 'codex', primary: { used_percent: 80, window_minutes: 300, resets_at: 1796906586 } } } })
+    writeFileSync(f, `${readFileSync(f, 'utf8')}${cut}`)
+    expect(usedEarly()).toBe(30)
+  })
+
+  it('finds a record far from the end, across the reads it makes backwards', () => {
+    const f = mkLimitsRollout('sessions', 'rollout-long', [{ at: '2026-12-07T10:00:00Z', used: 30 }])
+    // About 1.2 MB after the record, in lines of differing lengths, so that reads end in the middle of lines
+    const filler = Array.from({ length: 4000 }, (_, i) => JSON.stringify({ timestamp: '2026-12-07T10:30:00Z', type: 'response_item', payload: { type: 'message', text: 'x'.repeat(100 + (i % 400)) } }))
+    writeFileSync(f, `${readFileSync(f, 'utf8')}${filler.join('\n')}\n`)
+    expect(statSync(f).size).toBeGreaterThan(1_000_000)
+    expect(usedEarly()).toBe(30)
+  })
+
+  it('finds a record that is itself longer than several of the reads it makes backwards', () => {
+    const f = mkLimitsRollout('sessions', 'rollout-long-record', [{ at: '2026-12-07T10:00:00Z', used: 30 }])
+    // About 700 KB of padding ahead of the record's limits, so that its parts are only one line again in file order
+    const long = JSON.stringify({ timestamp: '2026-12-07T11:00:00Z', type: 'event_msg', payload: { type: 'token_count', info: { pad: 'x'.repeat(700_000) }, rate_limits: { limit_id: 'codex', primary: { used_percent: 60, window_minutes: 300, resets_at: 1796906586 } } } })
+    writeFileSync(f, `${readFileSync(f, 'utf8')}${long}\n`)
+    expect(usedEarly()).toBe(60)
+  })
+
+  // The read backwards holds no line, only what it has seen of the one it is in; a name a record must hold, cut by where
+  // one read ends and the next begins, is still found. Reads end every 256 KiB from the file's end, so the text after
+  // the record is sized to put that edge inside the name.
+  // The edge falls one byte into the name and one byte before its end: the two cuts that need the most of it kept across reads
+  it.each([
+    ['"token_count"', 1],
+    ['"token_count"', 12],
+    ['"rate_limits"', 1],
+    ['"rate_limits"', 12]
+  ])('finds a record whose %s is cut %i bytes in by the edge between two reads', (name, into) => {
+    const f = mkLimitsRollout('sessions', 'rollout-edge', [{ at: '2026-12-07T10:00:00Z', used: 30 }])
+    const rec = JSON.stringify({ timestamp: '2026-12-07T11:00:00Z', type: 'event_msg', payload: { type: 'token_count', info: null, rate_limits: { limit_id: 'codex', primary: { used_percent: 70, window_minutes: 300, resets_at: 1796906586 } } } })
+    const edge = Buffer.byteLength(rec.slice(0, rec.indexOf(name))) + into
+    const after = 256 * 1024 - (Buffer.byteLength(rec) + 1 - edge)
+    const fill = JSON.stringify({ timestamp: '2026-12-07T11:30:00Z', type: 'response_item', payload: { type: 'message', text: '' } })
+    const filler = fill.replace('"text":""', `"text":"${'x'.repeat(after - 1 - Buffer.byteLength(fill))}"`)
+    writeFileSync(f, `${readFileSync(f, 'utf8')}${rec}\n${filler}\n`)
+    expect(Buffer.byteLength(filler) + 1).toBe(after)
+    expect(usedEarly()).toBe(70)
+  })
+
+  it('gives none when Codex has no rollouts', () => {
+    expect(early()).toBeNull()
+  })
+
+  // A line over the line limit fails its file, as it fails the parse's read; the limit is lowered through the line-limit
+  // seam around a line of about 600 KB after the record, so that reads backwards meet it across several of them. Under the
+  // limit the record before it is found; one byte over, the file gives none.
+  describe('a rollout with a line longer than the line limit', () => {
+    const seam = (): LineLimitSeam => loadEngineModule(TEST_ENGINE) as LineLimitSeam
+    const named: string[] = []
+    afterEach(() => {
+      for (const file of named.splice(0)) seam().seamLimitLinesOf(file, null)
+    })
+
+    it.each([
+      ['is read through under the limit', 0, 30],
+      ['fails the file one byte over it', 1, null]
+    ])('%s', (_what, over, used) => {
+      const f = mkLimitsRollout('sessions', 'rollout-long-line', [{ at: '2026-12-07T10:00:00Z', used: 30 }])
+      const long = JSON.stringify({ timestamp: '2026-12-07T10:30:00Z', type: 'response_item', payload: { type: 'message', text: 'x'.repeat(600_000) } })
+      writeFileSync(f, `${readFileSync(f, 'utf8')}${long}\n`)
+      named.push(f)
+      seam().seamLimitLinesOf(f, Buffer.byteLength(long) - over)
+      expect(usedEarly()).toBe(used)
+    })
+
+    // No line feed comes ahead of it, so the read gives up while the line is still being gathered, not once it is whole
+    it('fails a rollout whose first line, a record, is one byte over it', () => {
+      const f = mkLimitsRollout('sessions', 'rollout-long-first', [])
+      const long = JSON.stringify({ timestamp: '2026-12-07T11:00:00Z', type: 'event_msg', payload: { type: 'token_count', info: { pad: 'x'.repeat(700_000) }, rate_limits: { limit_id: 'codex', primary: { used_percent: 60, window_minutes: 300, resets_at: 1796906586 } } } })
+      writeFileSync(f, `${long}\n`)
+      named.push(f)
+      seam().seamLimitLinesOf(f, Buffer.byteLength(long) - 1)
+      expect(early()).toBeNull()
+      seam().seamLimitLinesOf(f, null)
+      expect(usedEarly()).toBe(60)
+    })
+  })
+})

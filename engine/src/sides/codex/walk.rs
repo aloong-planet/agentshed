@@ -121,7 +121,7 @@ fn walk_dir(
 
 /// Whether a file of this name is a rollout: plain and cold alike (token-stats B12), a cold one being the same session
 /// under its compressed path
-fn is_rollout(name: &str) -> bool {
+pub(super) fn is_rollout(name: &str) -> bool {
     name.ends_with(".jsonl") || name.ends_with(".jsonl.zst")
 }
 

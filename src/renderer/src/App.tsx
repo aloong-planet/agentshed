@@ -6,6 +6,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState, useTransition, 
 import { useQueryClient } from '@tanstack/react-query'
 import { invalidateOnSnapshot } from './query-client'
 import type { AgentSide, Snapshot } from '@shared/domain'
+import { withEarlyPlanUsage } from '@shared/early-plan-usage'
 import type { TrendSpan } from '@shared/trend'
 import type { UsageWindow } from '@shared/usage'
 import { TrendSpanContext } from './TrendSpan'
@@ -260,6 +261,9 @@ export function App(): JSX.Element {
       invalidateOnSnapshot(queryClient, s.projects)
       tellArchiveFailure()
     })
+    // Plan usage read ahead of a scan lands on the snapshot shown (plan-usage::REQ-009/AC-03); none shown yet, the main
+    // process has laid it onto the copy the window is about to restore
+    const offPlanUsage = window.agentshed.onPlanUsage((early) => setSnap((shown) => (shown ? withEarlyPlanUsage(shown, early) : shown)))
     tellArchiveFailure()
     async function restore(): Promise<void> {
       const generation = liveSnapshot
@@ -304,6 +308,7 @@ export function App(): JSX.Element {
       window.removeEventListener('focus', tellArchiveFailure)
       off()
       offStatus()
+      offPlanUsage()
       offSettings()
       offSearch()
     }

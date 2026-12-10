@@ -1,11 +1,12 @@
 // One run's scanner (ADR-0043): the token engine with its store, and the session walk's memory.
 // It lives on the scan worker; after a worker failure the main process holds one of its own, so a scan is
 // this same code wherever it runs. Nothing here imports electron, which a worker thread cannot load.
-import type { ProjectStats, SessionMeta, Snapshot } from '@shared/domain'
+import type { EarlyPlanUsage, ProjectStats, SessionMeta, Snapshot } from '@shared/domain'
 import { mergeKey } from '@shared/path-key'
 import { deriveStats } from '@shared/usage'
 import { loadEngineModule, type EngineModule, type EngineSource, type SessionMemory } from '../engine-module'
 import type { UsageArchive, UsageRow } from './archive'
+import { readClaudeRegistry } from './claude'
 import { codexPlanUsage } from './codex-plan-usage'
 import { scan } from './scan'
 import { TokenEngine, projectStatsFromRows, type ParseRunner } from './token-stats'
@@ -105,6 +106,25 @@ export class Scanner {
     const sessions = new Map<string, SessionMeta[]>()
     for (const [key, stats] of built.perProject) sessions.set(key, stats.sessions)
     return { snapshot, rows: built.rows, sessions, sessionFiles: built.sessionFiles }
+  }
+
+  /**
+   * The plan usage read ahead of the scan (plan-usage::REQ-009/AC-03): Claude Code's from its registry file, as scan()
+   * reads it, and Codex's from the latest record the engine finds by modification time. Problems are left to the scan,
+   * which reads the same places and logs them once.
+   */
+  planUsage(roots: ScanRoots): EarlyPlanUsage {
+    const module = this.confirmModule()
+    const out: EarlyPlanUsage = {}
+    const claude = readClaudeRegistry(roots.claudeConfigFile).planUsage
+    if (claude) out.claude = claude
+    const reading = module.codexLatestReading(roots)
+    // The text is an object's own, as the rollout line holds it
+    if (reading) {
+      const codex = codexPlanUsage({ at: reading.at, raw: JSON.parse(reading.text) as unknown }).usage
+      if (codex) out.codex = codex
+    }
+    return out
   }
 
   /** A session's question index (TokenEngine.sessionQuestions) */

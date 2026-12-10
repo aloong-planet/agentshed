@@ -8,6 +8,7 @@ mod cold;
 mod combine;
 mod entry;
 mod head;
+mod latest;
 mod line;
 mod parse;
 mod question;
@@ -29,6 +30,17 @@ use crate::turn::Block;
 use crate::walk::Held;
 
 pub(crate) struct Codex;
+
+/// Codex's latest rate-limit record under its data root `roots.codexHome`, read ahead of the scan
+/// (plan-usage::REQ-009/AC-03): `{ at, text }`, the event time and the record's text, or null when no plain rollout holds one
+pub(crate) fn latest_reading(js: &Js, roots: napi_value) -> Result<napi_value> {
+    let home = js.string(js.get(roots, "codexHome")?)?.ok_or_else(|| Error::from_reason("the scan roots name no codexHome"))?;
+    let trees = walk::TREES.iter().map(|t| Ok(String::from_utf16_lossy(&js.path_join(&[&home, &text::units(t)])?))).collect::<Result<Vec<_>>>()?;
+    match latest::latest(&trees, &mut |t| js.date_parse(t)) {
+        Some((at, text)) => js.object(&[("at", js.num(at)?), ("text", js.text_utf8(&text)?)]),
+        None => js.null(),
+    }
+}
 
 impl Side for Codex {
     fn parse(&self, js: &Js, job: napi_value) -> Result<napi_value> {

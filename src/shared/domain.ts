@@ -97,6 +97,12 @@ export type PlanWindowNaming =
   | { kind: 'minutes'; minutes: number }
 export type PlanWindowKind = PlanWindowNaming['kind']
 
+/**
+ * The plan usage read ahead of a scan (plan-usage::REQ-009/AC-03), for the sides it read one for: the window shows it
+ * at once, and the scan's own reading replaces it. A side it read none for is absent, and keeps what the window shows.
+ */
+export type EarlyPlanUsage = Partial<Record<'claude' | 'codex', PlanUsage>>
+
 /** Project: a working directory recorded in either agent side's registry (union of both sides, one directory to one project) */
 export interface ProjectEntry {
   /** Normalised absolute path (the unique key) */
