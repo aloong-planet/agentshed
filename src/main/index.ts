@@ -295,8 +295,10 @@ async function doScan(): Promise<Snapshot> {
       // effective rows and everything the window is told stay here
       const out = await worker.scan(realRoots(), holdMs)
       if (scanFailures > 0) { scanFailures--; throw new Error('Injected scan failure') }
-      const snap = withCodexPlanUsage(out.snapshot, codexReadings.recorded(out.snapshot.sides.codex.planUsage))
       const settled = settleScan(out, usage, { forceAccept: ARCHIVE_FORCE_ACCEPT })
+      // After the merge, which writes the token figures into the scan's snapshot: the copy the Codex reading is laid onto
+      // must carry them (plan-usage::REQ-001/AC-05)
+      const snap = withCodexPlanUsage(out.snapshot, codexReadings.recorded(out.snapshot.sides.codex.planUsage))
       if (archiveNotice !== 'taken') archiveNotice = settled.fileFailed ? 'due' : 'none'
       assertSnapshot(snap)
       // Every project's figures go to the window beside the snapshot, so a page drawn from its copy shows this scan's
