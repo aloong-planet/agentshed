@@ -159,14 +159,16 @@ Applies to: a limit window whose reset time is at or before the present.
   `cli_auth_credentials_store` or has it as `file`, and `auth.json` holds `tokens` with an `access_token` and an
   `account_id`. Otherwise Codex counts as not signed in, and no request is made.
 - plan-usage::REQ-011/AC-04: A reply with status 401 is followed by one refresh (plan-usage::REQ-012) and one more
-  read with the new token.
+  read with the new token, unless plan-usage::REQ-012/AC-01 says the sign-in is never refreshed.
 - plan-usage::REQ-011/AC-05: Nothing from the reply but plan-usage::REQ-001/AC-04's fields is kept, shown or logged;
   no token is logged.
 
 ### plan-usage::REQ-012 Keeping Codex's sign-in current
 
 - plan-usage::REQ-012/AC-01: Before a read, an access token whose `exp` (in the JWT's payload) is within five minutes
-  of the present is refreshed first. A token whose `exp` cannot be read is used as it is.
+  of the present is refreshed first. A token whose `exp` cannot be read is used as it is. A sign-in whose `tokens` hold
+  no `refresh_token` is never refreshed: its token is used until OpenAI answers 401, which ends the read, logged, with
+  nothing new shown.
 - plan-usage::REQ-012/AC-02: A refresh is POST JSON `{"grant_type": "refresh_token", "client_id": …,
   "refresh_token": <tokens.refresh_token>, "refresh_reason": …}` to `https://auth.openai.com/oauth/token`, with
   client id `app_EMoamEEZ73f0CkXaXp7hrann`; when `tokens.oauth_provenance` holds an `issuer` and a `client_id`, the
@@ -230,23 +232,24 @@ Antigravity (ADR-0059).
 - `auth.json` or `config.toml` exists and cannot be read, or does not parse: no request and a line in the app's log;
   nothing is written.
 - Offline, OpenAI unreachable, the 20 s timeout, a 429 or a 5xx reply: nothing new is shown, a line in the app's log
-  names the status, and the next scan at least a minute later tries again.
-- A reply that is not JSON or has no `rate_limit` object: no provider reading, logged. A `primary_window` or
+  names the status, and the next read tries again (plan-usage::REQ-011/AC-01).
+- A reply that is not JSON or has no `rate_limit` object: no provider reading, logged. A reply from which neither a
+  plan name nor a limit window comes: no provider reading. A `primary_window` or
   `secondary_window` that is neither null nor an object, or whose `used_percent` is no number, whose
   `limit_window_seconds` is not a whole number of minutes of 0 or more, or whose `reset_at` is neither null nor a
   number: that limit window is left out and logged; the other shows. A `plan_type` is read as the record's is.
 - A second 401 after the refresh (plan-usage::REQ-011/AC-04): logged, nothing new shown, the next scan tries again.
 - The write-back fails (the lock or the write): logged; `auth.json` is left as it was, this read uses the new tokens,
   and each later read tries the write-back again by plan-usage::REQ-012/AC-04 before anything else, until it is written
-  or `auth.json` no longer holds the tokens the refresh started from. Until then Codex's own next refresh would meet a
-  used refresh token.
+  or `auth.json` no longer holds the tokens the refresh started from.
 - Codex used under several accounts on this machine: the account that made a record is not looked at.
 - A Codex `plan_type` that is null or empty: the limit windows show without a plan name. One not in the table: the code
   shows as given. One that is no string: no plan name, and a line in the app's log.
 - A Codex `primary` or `secondary` that is neither null nor an object, or whose `window_minutes` is not a number of 0
   or more (null included), whose `used_percent` is no number, or whose `resets_at` is neither null nor a number: that
   limit window is left out and logged; the other shows.
-- No Codex rollout holds a rate-limit record: no plan usage on the Codex card.
+- No Codex rollout holds a rate-limit record: the Codex card shows the provider's reading (plan-usage::REQ-001/AC-05),
+  else no plan usage.
 - The reading ahead of the scan picks another Codex record than the scan's (a rollout whose modification time was set
   back past its records, the latest record in a cold rollout, or in a rollout with a line longer than the line limit
   before that record): its figure shows until the scan's reading replaces it.

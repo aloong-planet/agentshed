@@ -13,7 +13,7 @@
 ### 所有 agent 一屏看清
 
 - 打开就是 Agents 页：每个 agent 侧的全局情况都在一屏上，token 用量分全部历史、今天、近 7 天和近 30 / 60 / 90 天。
-- agent 在本机记下了订阅用量的（如 Claude Code、Codex），它的卡片上显示套餐名、每个限额窗口还剩多少、多久后重置；这些数取自 agent 自己的记录，Agentshed 不联网去查。
+- agent 在本机记下了订阅用量的（如 Claude Code、Codex），它的卡片上显示套餐名、每个限额窗口还剩多少、多久后重置；Claude Code 的这些数取自它自己的记录；Codex 的取 OpenAI 的读数与它自己记录里较新的一个，从 OpenAI 读取可在设置里关掉。
 - 各个分页汇总 agent 的全局内容：skills、subagents、plugins、MCP 服务、记忆与指令。
 
 ### 所有项目一张列表

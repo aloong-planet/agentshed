@@ -45,9 +45,9 @@ ready, so that I stay current without visiting GitHub and without being interrup
 - app-update::US-001/AC-06: At no point does anything block the app. No dialog or modal appears, no
   page changes, and while no update is in flight the button takes no space in the rail.
 
-### app-update::US-002 Keep the app from reaching the network on its own
+### app-update::US-002 Keep the app from checking for updates on its own
 
-As a user who does not want the app to go online by itself, I want to turn automatic checks off, so
+As a user who does not want the app to go online for updates by itself, I want to turn automatic checks off, so
 that it makes no update request unless I ask for one.
 
 - app-update::US-002/AC-01: With the switch off, the app makes no automatic check, neither at launch

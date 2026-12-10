@@ -5,7 +5,7 @@
 ## Context
 
 The agents page shows each side's plan usage: the plan name, how much of each limit window is left and when it resets.
-The vendors hold the live figures behind their own sign-ins; Claude Code and Codex also write their latest readings to
+The providers hold the live figures behind their own sign-ins; Claude Code and Codex also write their latest readings to
 their own files on this machine, but Codex's only at its turns, so its record can be days behind. Agentshed's own code
 otherwise makes no outbound request but the update check (ADR-0032).
 
