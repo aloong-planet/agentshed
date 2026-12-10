@@ -711,7 +711,7 @@ test('an expiring sign-in is renewed first, written back to auth.json as Codex w
 })
 
 // plan-usage::REQ-012/AC-03, REQ-007/AC-04 (wiring to the window)
-test('a sign-in OpenAI refuses for good is not read with, auth.json is left alone, and each Codex ring asks to sign in again', async () => {
+test('a sign-in OpenAI refuses for good is not read with, auth.json is left alone, and each Codex ring asks to sign in again, until Agentshed is launched again', async () => {
   const { home } = mkPlanHome({})
   codexRecord(home)
   const before = writeAuth(home, EXPIRING)
@@ -726,6 +726,12 @@ test('a sign-in OpenAI refuses for good is not read with, auth.json is left alon
     expect(openai.seen.map((s) => s.method)).toEqual(['POST'])
     expect(readFileSync(join(home, '.codex', 'auth.json'), 'utf8')).toBe(before)
     expect(l.errors).toEqual([])
+    // The hold lasts while Agentshed runs: launched again with the same auth.json, it tries the refresh once more
+    await closeApp(l.app)
+    const again = await start(home, openai.env, { userData: l.userData })
+    l.app = again.app
+    await expect.poll(() => openai.seen.map((s) => s.method)).toEqual(['POST', 'POST'])
+    await expect.poll(() => lastTipLine(again.win)).toBe('Sign in to Codex again to read its usage from OpenAI')
   } finally {
     await closeApp(l.app)
     await openai.close()

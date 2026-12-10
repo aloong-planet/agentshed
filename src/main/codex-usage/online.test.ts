@@ -1,6 +1,8 @@
 // The controller of the Codex usage read (plan-usage::REQ-011, REQ-012, REQ-013/AC-03, Failure modes), over an
 // in-memory Codex directory, a stand-in for the network and a clock of the test's. The system's proxy settings are
-// Electron's net.fetch, which this seam stands in for: not covered here (a gap; the e2e cases run through it).
+// Electron's net.fetch, which this seam stands in for: not covered here (a gap; the e2e cases run through it). The time
+// limits are run out through the injected signal; the app's own, AbortSignal.timeout, is not run out by any test (a gap:
+// it takes the limit's full 20 s or 45 s).
 import { describe, expect, it, vi } from 'vitest'
 import type { PlanUsage } from '@shared/domain'
 import { CodexOnline, type CodexOnlineDeps } from './online'
