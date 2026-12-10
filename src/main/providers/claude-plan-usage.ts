@@ -1,5 +1,5 @@
 // Claude Code's plan usage: the plan it is signed in to and the limit windows it last recorded, read from what it
-// wrote into ~/.claude.json (plan-usage::REQ-001/AC-01, ADR-0059). Nothing is fetched (plan-usage::CON-001).
+// wrote into ~/.claude.json (plan-usage::REQ-001/AC-01, ADR-0059). Nothing is fetched for Claude Code (plan-usage::CON-001).
 //
 // The file also holds the account's e-mail, organisation and identifiers. Only the keys REQ-001/AC-01 names leave this
 // module, and a problem names what could not be read, never a value from the file (plan-usage, Failure modes).

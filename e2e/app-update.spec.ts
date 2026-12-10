@@ -714,14 +714,14 @@ async function wakeAfterADay(app: ElectronApplication, hours = 25): Promise<void
   }, hours)
 }
 
-test('settings gains "Updates" third, one card with the switch and the version row, and its footnote (REQ-003/AC-01, AC-02, US-002/AC-02)', async () => {
+test('settings gains "Updates" last, after plan usage, one card with the switch and the version row, and its footnote (REQ-003/AC-01, AC-02, US-002/AC-02)', async () => {
   const f = fixture()
   script(f, { check: 'upToDate' })
   const app = await launch(f)
   try {
     const win = await app.firstWindow()
     await openSettings(win)
-    await expect(win.locator('.settings-sec-t')).toHaveText(['Language', 'Appearance', 'Updates'])
+    await expect(win.locator('.settings-sec-t')).toHaveText(['Language', 'Appearance', 'Plan usage', 'Updates'])
     const rows = win.getByTestId('updates-field').locator('.frow')
     await expect(rows).toHaveCount(2)
     await expect(rows.nth(0).locator('.flabel')).toHaveText('Check for updates automatically')
@@ -908,7 +908,7 @@ test('the line survives leaving settings mid-check and follows a language switch
     await expect(line(win)).toHaveText('You’re up to date')
     await win.getByTestId('language-trigger').click()
     await win.getByTestId('language-pop').locator('[data-lang="zh"]').click()
-    await expect(win.locator('.settings-sec-t').nth(2)).toHaveText('更新')
+    await expect(win.locator('.settings-sec-t').nth(3)).toHaveText('更新')
     await expect(line(win)).toHaveText('已是最新版本')
     await expect(action(win)).toHaveText('立即检查')
     await closeApp(app)

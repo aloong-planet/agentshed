@@ -43,6 +43,10 @@ export const zh = {
     themePurple: '紫',
     themeBlue: '雾蓝',
     themeAmber: '琥珀褐',
+    // Reading Codex's usage from OpenAI (plan-usage::REQ-013/AC-01)
+    sectionPlanUsage: '订阅用量',
+    codexUsageOnline: '从 OpenAI 读取 Codex 用量',
+    planUsageFoot: '使用这台电脑上 Codex 的登录信息；登录过期时，像 Codex 一样续期。',
     sectionUpdates: '更新',
     autoCheckUpdates: '自动检查更新',
     switchOn: '开',
@@ -95,6 +99,7 @@ export const zh = {
     saveModeFailed: '保存外观模式失败。当前选择在重启前有效，重启后恢复。',
     saveLanguageFailed: '保存语言失败。当前选择在重启前有效，重启后恢复。',
     saveAutoCheckUpdatesFailed: '保存自动检查更新设置失败。当前选择在重启前有效，重启后恢复。',
+    saveCodexUsageOnlineFailed: '保存「从 OpenAI 读取 Codex 用量」设置失败。当前选择在重启前有效，重启后恢复。',
     archiveFileFailed: '用量历史暂时无法保存，因为设置目录中的历史文件无法读取或写入。'
   },
 
@@ -147,10 +152,17 @@ export const zh = {
     tipShare: (name: string, left: number, used: number) => `${name}剩余 ${left}%(已用 ${used}%)`,
     tipReset: (at: string, countdown: string) => `${at} 重置(还有 ${countdown})`,
     tipRecorded: (side: string, age: string) => `${side} ${age}记下这个数`,
+    // The provider's Codex reading (plan-usage::REQ-007/AC-01)
+    tipRead: (age: string) => `${age}从 OpenAI 读取`,
     // A window not started (plan-usage::REQ-005/AC-02)
     tipResetSince: (name: string, at: string, side: string) => `${name}已于 ${at} 重置,之后 ${side} 没有记下用量:剩余 100%`,
     tipNextPeriod: '新一轮从下次使用时开始计时',
-    tipLastRecord: (age: string) => `上一条记录是${age}`
+    tipLastRecord: (age: string) => `上一条记录是${age}`,
+    // The same, for the provider's Codex reading (plan-usage::REQ-005/AC-02)
+    tipResetSinceRead: (name: string, at: string) => `${name}已于 ${at} 重置,之后没有读到用量:剩余 100%`,
+    tipLastRead: (age: string) => `上一次从 OpenAI 读取是${age}`,
+    // While OpenAI refuses Codex's sign-in for good (plan-usage::REQ-007/AC-04)
+    tipSignInAgain: '重新登录 Codex 后，才能从 OpenAI 读取它的用量'
   },
 
   /** The global Agents page and the application shell (ticket 11) */

@@ -6,7 +6,8 @@ import { readTurnRanges, TURN_LIMIT_SEAM, turnLimitBytes } from './turn-limit'
 import { KEPT_TURNS_SEAM, keptTurnsUnits, TURN_KEEP_SEAM, turnKeepBytes, turnKept } from './turn-keep'
 import { keptTurnUnits, turnsToRelease } from '@shared/kept-turns'
 import { emptyDisplayData, savedReadKey, savedTurnKey, type SavedRead, type StartupStatus } from '@shared/display-data'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, session, shell } from 'electron'
+import { readFile } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -28,7 +29,7 @@ import { CACHE_VERSION, sessionReadSource } from './providers/token-stats'
 import { settleScan } from './providers/scanner'
 import { startScans, type ScanClient } from './scan-client'
 import { scanCombination } from './scan-protocol'
-import { ENGINE_BUILD, engineModulePath, threadEngineModule } from './engine-module'
+import { ENGINE_BUILD, engineModulePath, loadEngineModule, threadEngineModule } from './engine-module'
 import { settleForQuit } from './quit'
 import { availableParallelism } from 'node:os'
 import { UsageArchive } from './providers/archive'
@@ -74,6 +75,10 @@ import { ERR, appError } from '@shared/errors'
 import { effectiveLanguage, type Language } from '@shared/i18n'
 import { changesPlanUsage, withEarlyPlanUsage } from '@shared/early-plan-usage'
 import { readPlanUsageAhead } from './plan-usage-ahead'
+import { CodexOnline, USAGE_URL } from './codex-usage/online'
+import { CodexReadings, withCodexPlanUsage } from './codex-usage/pick'
+import { TOKEN_URL } from './codex-usage/sign-in'
+import { signInFile } from './codex-usage/write-back'
 import { APP_VERSION_ARG, KEPT_TURNS_ARG, LANG_ARG, SYS_LANGS_ARG, TREND_SPAN_ARG, UPDATES_ARG } from '@shared/ipc'
 import { DEFAULT_PREFS } from '@shared/prefs'
 import { IDLE_UPDATE, parseSettingsCheck, parseUpdateNotice, parseUpdateState, type CheckOutcome, type SettingsCheck, type UpdateNotice, type UpdateState } from '@shared/update'
@@ -168,6 +173,11 @@ let firstScanComplete = false
 let liveScanReady: () => void = () => {}
 const firstLiveScan = new Promise<void>((resolve) => { liveScanReady = resolve })
 let current: Snapshot | null = null
+// Codex's plan usage from OpenAI (plan-usage::REQ-011): the controller, the two readings the card picks from
+// (plan-usage::REQ-001/AC-05), and whether OpenAI has refused Codex's sign-in for good (plan-usage::REQ-007/AC-04)
+let codexOnline: CodexOnline | null = null
+const codexReadings = new CodexReadings()
+let codexRefused = false
 let readRegistry = new ReadRegistry()
 /** A change to the display copy, recorded without copying the data; the store writes it when the window has no focus
  * (agents-overview::REQ-008) */
@@ -269,7 +279,12 @@ async function doScan(): Promise<Snapshot> {
       // out, its own reading stands and the early one is dropped.
       // A reading that changes nothing shown, as a rescan's mostly is, goes nowhere. One that does is not written to the
       // display copy on its own: the scan's snapshot follows and is, and the next launch reads ahead again.
-      const ahead = readPlanUsageAhead(() => worker.planUsage(realRoots()), (early) => {
+      // Codex's usage from OpenAI is read beside the scan, at most once a minute (plan-usage::REQ-011/AC-01)
+      codexOnline?.start()
+      const ahead = readPlanUsageAhead(() => worker.planUsage(realRoots()), (read) => {
+        // Codex's record goes through the pick, so that a newer provider reading is not replaced (plan-usage::REQ-001/AC-05)
+        const codex = read.codex === undefined ? undefined : codexReadings.recorded(read.codex)
+        const early = { ...read, ...(codex === undefined ? {} : { codex }) }
         if (current) {
           if (!changesPlanUsage(current, early)) return
           current = withEarlyPlanUsage(current, early)
@@ -280,8 +295,10 @@ async function doScan(): Promise<Snapshot> {
       // effective rows and everything the window is told stay here
       const out = await worker.scan(realRoots(), holdMs)
       if (scanFailures > 0) { scanFailures--; throw new Error('Injected scan failure') }
-      const snap = out.snapshot
       const settled = settleScan(out, usage, { forceAccept: ARCHIVE_FORCE_ACCEPT })
+      // After the merge, which writes the token figures into the scan's snapshot: the copy the Codex reading is laid onto
+      // must carry them (plan-usage::REQ-001/AC-05)
+      const snap = withCodexPlanUsage(out.snapshot, codexReadings.recorded(out.snapshot.sides.codex.planUsage))
       if (archiveNotice !== 'taken') archiveNotice = settled.fileFailed ? 'due' : 'none'
       assertSnapshot(snap)
       // Every project's figures go to the window beside the snapshot, so a page drawn from its copy shows this scan's
@@ -593,6 +610,10 @@ handle(CMD.installUpdate, noArgs, () => {
 handle(CMD.checkForUpdates, noArgs, (): Promise<CheckOutcome> => settingsChecks?.check() ?? Promise.resolve({ kind: 'unavailable' }))
 handle(CMD.getSettingsCheck, noArgs, (): SettingsCheck => settingsChecks?.state() ?? { checking: false, outcome: null })
 handle(CMD.setAutoCheckUpdates, checkedByPrefsHandlers, (on) => prefsHandlers.setAutoCheckUpdates(on))
+// Codex's plan usage from OpenAI (plan-usage::REQ-013, REQ-007/AC-04): turned off, the next scan starts no read; a read
+// under way finishes (CodexOnline)
+handle(CMD.setCodexUsageOnline, checkedByPrefsHandlers, (on) => prefsHandlers.setCodexUsageOnline(on))
+handle(CMD.getCodexSignInRefused, noArgs, (): boolean => codexRefused)
 const PRELOAD = join(__dirname, '../preload/index.cjs')
 
 /** Rebuild the application menu in the currently effective language; must be called again after a
@@ -751,6 +772,39 @@ void app.whenReady().then(() => {
   savedReads = new Map()
   for (const r of restored.reads) if (r.kind === 'turnContent') keepTurn(r); else savedReads.set(savedReadKey(r), r)
   readRegistry = new ReadRegistry(restored.registrations)
+  // A restored Codex reading keeps its source, so a provider reading stays one beside the records (plan-usage::REQ-001/AC-05)
+  codexReadings.restore(current?.sides.codex.planUsage)
+  const codexHome = realRoots().codexHome
+  codexOnline = new CodexOnline({
+    enabled: () => prefsStore?.get().codexUsageOnline ?? false,
+    home: codexHome,
+    readText: async (file) => {
+      try { return await readFile(file, 'utf8') } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null
+        throw e
+      }
+    },
+    signInFile: signInFile({ replaceCodexSignIn: (home, expected, next) => loadEngineModule(engine).replaceCodexSignIn(home, expected, next) }, codexHome),
+    // Electron's network stack, which follows the system's proxy settings (plan-usage::REQ-011/AC-02)
+    fetch: (url, init) => net.fetch(url, init),
+    now: Date.now,
+    log: (line) => console.error(`[plan-usage] ${line}`),
+    userAgent: `Agentshed/${app.getVersion()}`,
+    // Test seams: e2e points the read and the refresh at a local stand-in; a packaged build refuses a launch carrying them
+    usageUrl: process.env['AGENTSHED_CODEX_USAGE_URL'] ?? USAGE_URL,
+    tokenUrl: process.env['AGENTSHED_CODEX_TOKEN_URL'] ?? TOKEN_URL,
+    onReading: (usage) => {
+      const codex = codexReadings.provided(usage)
+      if (!current || codex === undefined || !changesPlanUsage(current, { codex })) return
+      current = withEarlyPlanUsage(current, { codex })
+      mainWindow?.webContents.send(EVT.planUsage, { codex })
+      persistDisplay()
+    },
+    onRefused: (refused) => {
+      codexRefused = refused
+      mainWindow?.webContents.send(EVT.codexSignInRefused, refused)
+    }
+  })
   createWindow()
   applyMenu()
   void doScan().catch((error: unknown) => console.error('[startup] scan failed:', error))
@@ -857,7 +911,7 @@ app.on('before-quit', (event) => {
   if (quitFlushed || !store) return
   event.preventDefault()
   const flush = (): Promise<void> => store.flush().catch((error: unknown) => console.error('[display-cache] quit flush failed:', error))
-  void settleForQuit(flush, () => scans?.close() ?? Promise.resolve()).finally(() => {
+  void settleForQuit(flush, () => scans?.close() ?? Promise.resolve(), () => codexOnline?.settle() ?? Promise.resolve()).finally(() => {
     quitFlushed = true
     app.quit()
   })

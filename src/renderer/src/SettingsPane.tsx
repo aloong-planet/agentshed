@@ -69,7 +69,9 @@ export function SettingsPane({
   language,
   onLanguage,
   autoCheckUpdates,
-  onAutoCheckUpdates
+  onAutoCheckUpdates,
+  codexUsageOnline,
+  onCodexUsageOnline
 }: {
   theme: AppearanceTheme
   onTheme: (s: AppearanceTheme) => void
@@ -79,6 +81,8 @@ export function SettingsPane({
   onLanguage: (l: LanguagePreference) => void
   autoCheckUpdates: boolean
   onAutoCheckUpdates: (on: boolean) => void
+  codexUsageOnline: boolean
+  onCodexUsageOnline: (on: boolean) => void
 }): JSX.Element {
   // The language comes from context rather than being threaded down as a prop (the convergence after
   // ticket 05 introduced context; ticket 11 AC)
@@ -156,6 +160,33 @@ export function SettingsPane({
       {/* After compacting, the palette cards carry no description, and information such as "purple is
           the default" lands in this explanation */}
       <p className="settings-foot" data-testid="appearance-foot">{t.appearanceFoot}</p>
+
+      {/* Reading Codex's usage from OpenAI (plan-usage::REQ-013/AC-01): one row with the On/Off choice of the automatic
+          update checks row, after the appearance section */}
+      <div className="settings-sec-t settings-sec-gap">{t.sectionPlanUsage}</div>
+      <div className="field" data-testid="plan-usage-field">
+        <div className="frow">
+          <span className="flabel">{t.codexUsageOnline}</span>
+          <span className="seg seg-field" role="radiogroup" aria-label={t.codexUsageOnline} data-testid="codex-usage-seg">
+            {[true, false].map((on) => (
+              <button
+                type="button"
+                key={String(on)}
+                role="radio"
+                aria-checked={codexUsageOnline === on}
+                data-codex-usage-option={on ? 'on' : 'off'}
+                className={codexUsageOnline === on ? 'on' : ''}
+                onClick={() => {
+                  if (codexUsageOnline !== on) onCodexUsageOnline(on)
+                }}
+              >
+                {on ? t.switchOn : t.switchOff}
+              </button>
+            ))}
+          </span>
+        </div>
+      </div>
+      <p className="settings-foot" data-testid="plan-usage-foot">{t.planUsageFoot}</p>
 
       <UpdatesSection autoCheck={autoCheckUpdates} onAutoCheck={onAutoCheckUpdates} />
     </div>

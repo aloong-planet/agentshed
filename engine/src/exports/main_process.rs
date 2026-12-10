@@ -415,3 +415,36 @@ impl Task for WriteDisplayCopy {
         Ok(())
     }
 }
+
+/// The write-back of Codex's sign-in (plan-usage::REQ-012/AC-04, crate::sides::codex::sign_in): under the lock on
+/// `auth.lock` in Codex's directory `home`, replaces its `auth.json` by `replacement` when it still holds `expected`
+/// byte for byte. On the thread pool, since the lock waits for Codex's own; the promise settles true when written,
+/// false when the file holds anything else or is gone, and rejects with why the lock or the write failed.
+#[napi(catch_unwind)]
+pub fn replace_codex_sign_in(home: String, expected: Buffer, replacement: Buffer) -> AsyncTask<ReplaceCodexSignIn> {
+    AsyncTask::new(ReplaceCodexSignIn { home: PathBuf::from(home), expected: expected.to_vec(), replacement: replacement.to_vec() })
+}
+
+pub struct ReplaceCodexSignIn {
+    home: PathBuf,
+    expected: Vec<u8>,
+    replacement: Vec<u8>,
+}
+
+impl Task for ReplaceCodexSignIn {
+    type Output = bool;
+    type JsValue = bool;
+
+    fn compute(&mut self) -> Result<bool> {
+        // A panic on the thread pool would end the application: it fails the write instead
+        match catch_unwind(AssertUnwindSafe(|| crate::sides::codex::sign_in::replace_sign_in(&self.home, &self.expected, &self.replacement))) {
+            // The error names no content: the file holds tokens
+            Ok(written) => written.map_err(|e| Error::new(Status::GenericFailure, format!("writing back Codex's sign-in in {} failed: {e}", self.home.display()))),
+            Err(_) => Err(Error::new(Status::GenericFailure, format!("writing back Codex's sign-in in {} panicked", self.home.display()))),
+        }
+    }
+
+    fn resolve(&mut self, _env: Env, written: bool) -> Result<bool> {
+        Ok(written)
+    }
+}

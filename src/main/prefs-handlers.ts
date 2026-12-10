@@ -37,6 +37,7 @@ export interface PrefsHandlers {
   setMode: (mode: unknown) => Prefs
   setTrendSpan: (span: unknown) => Prefs
   setAutoCheckUpdates: (on: unknown) => Prefs
+  setCodexUsageOnline: (on: unknown) => Prefs
 }
 
 export function createPrefsHandlers(deps: PrefsHandlerDeps): PrefsHandlers {
@@ -71,6 +72,11 @@ export function createPrefsHandlers(deps: PrefsHandlerDeps): PrefsHandlers {
     setAutoCheckUpdates: (on) => {
       if (typeof on !== 'boolean') throw appError(ERR.invalidPref, { field: 'autoCheckUpdates' })
       return required().setAutoCheckUpdates(on)
+    },
+
+    setCodexUsageOnline: (on) => {
+      if (typeof on !== 'boolean') throw appError(ERR.invalidPref, { field: 'codexUsageOnline' })
+      return required().setCodexUsageOnline(on)
     },
 
     setMode: (mode) => {

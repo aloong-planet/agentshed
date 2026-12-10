@@ -18,8 +18,9 @@ Website: [agentshed.aloongplanet.com](https://agentshed.aloongplanet.com)
 - The Agents page opens first: every agent side's global picture on one screen, with its token totals for
   all history, today, the last 7 days and the last 30, 60 or 90 days.
 - An agent that records its subscription usage on this machine, such as Claude Code or Codex, shows on its card
-  the plan's name, how much of each limit window is left and when it resets — read from the agent's own records,
-  with nothing fetched.
+  the plan's name, how much of each limit window is left and when it resets. Claude Code's come from its own
+  record; Codex's are the newer of OpenAI's reading and Codex's own record, and the reading from OpenAI can be turned
+  off in Settings.
 - Its sections gather what the agents have globally: skills, subagents, plugins, MCP servers, memory and
   instructions.
 
@@ -73,10 +74,11 @@ Website: [agentshed.aloongplanet.com](https://agentshed.aloongplanet.com)
 
 - It reads the files your coding agents leave on your Mac: their configuration, installed components,
   memories and session records.
-- It writes to them only when you install or uninstall a skill in a project. It never changes an agent's
-  configuration.
-- Its one use of the network is checking GitHub Releases for a new version of the app and downloading it.
-  Nothing about your projects or sessions leaves your Mac.
+- It writes to them only when you install or uninstall a skill in a project, and when it renews Codex's
+  sign-in the way Codex itself does. It never changes an agent's configuration.
+- It uses the network to check GitHub Releases for a new version of the app and download it, and to ask
+  OpenAI for Codex's plan usage with Codex's sign-in; each can be turned off in Settings. Nothing about your
+  projects or sessions leaves your Mac.
 
 ## Download and install
 

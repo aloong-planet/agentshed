@@ -55,3 +55,15 @@ it('a quit waits for the scan worker to stop, and a display save that landed whi
   expect(stops).toBe(1)
   expect(onDisk()).toBe(2)
 })
+
+it('a quit waits for a refresh of Codex\'s sign-in under way, beside the scan worker, before it goes on (plan-usage::REQ-012/AC-05)', async () => {
+  let renewed = (): void => {}
+  let settled = false
+  const quitting = settleForQuit(() => Promise.resolve(), () => Promise.resolve(), () => new Promise<void>((resolve) => (renewed = resolve)))
+    .then(() => { settled = true })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(settled, 'the write-back is still under way').toBe(false)
+  renewed()
+  await quitting
+  expect(settled).toBe(true)
+})

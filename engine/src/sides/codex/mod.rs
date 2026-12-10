@@ -12,6 +12,7 @@ mod latest;
 mod line;
 mod parse;
 mod question;
+pub(crate) mod sign_in;
 mod title;
 mod turn;
 mod walk;

@@ -68,8 +68,8 @@ export interface SideInfo {
 }
 
 /**
- * A side's plan usage, as the agent last recorded it (plan-usage, "The snapshot's plan usage"). Only these fields cross
- * into the snapshot: the names and every sentence are made in the interface.
+ * A side's plan usage, as the agent last recorded it or the provider gave it (plan-usage, "The snapshot's plan usage"). Only
+ * these fields cross into the snapshot: the names and every sentence are made in the interface.
  */
 export interface PlanUsage {
   /** The plan's display name, as the agent gives it */
@@ -78,7 +78,11 @@ export interface PlanUsage {
   recordedAt?: number
   /** The limit windows, in the order the agent gives them */
   windows: PlanWindow[]
+  /** Whether the reading came from the provider (plan-usage::REQ-001/AC-04) or from an agent's record; absent reads as
+   * the record */
+  source?: PlanUsageSource
 }
+export type PlanUsageSource = 'provider' | 'record'
 
 /** One limit window. Its kind decides how the interface names it (plan-usage::REQ-004). */
 export type PlanWindow = PlanWindowNaming & {

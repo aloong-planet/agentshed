@@ -7,10 +7,10 @@ import { useDisplayClock } from './DisplayClock'
 import { useLanguage } from './language'
 import { planUsageView } from './plan-usage-view'
 
-export function PlanUsageRings({ usage, side }: { usage: PlanUsage; side: AgentSide }): JSX.Element | null {
+export function PlanUsageRings({ usage, side, signInRefused = false }: { usage: PlanUsage; side: AgentSide; signInRefused?: boolean }): JSX.Element | null {
   const now = useDisplayClock()
   const lang = useLanguage()
-  const view = planUsageView(usage, side, now, lang)
+  const view = planUsageView(usage, side, now, lang, signInRefused)
   if (view.rings.length === 0) return null
   // A window with no reset time has no label (REQ-006/AC-04); beside windows that carry one it keeps an empty line in its
   // place, since the row aligns on the labels' line and would otherwise set that window's ring a line lower (REQ-003/AC-01)

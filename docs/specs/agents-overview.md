@@ -21,7 +21,8 @@ instance, exist only on the Claude side).
 As the default landing page, gather every agent side's global picture onto one screen: per-side
 summary cards at the top and, below them, sections by component type
 (Token/Instructions/Skills/Subagents/Plugins/MCP/Memory). Everything is read-only; the one write
-operation is installing a skill into a project (see the skill-install spec). **This app's colour
+operation is installing a skill into a project (see the skill-install spec), besides the renewal of Codex's
+sign-in that reading its plan usage may need ([plan-usage](plan-usage.md), plan-usage::REQ-012). **This app's colour
 theme (purple / mist blue / amber brown) is not configured on this page** —
 see [appearance](appearance.md) (the rail's settings dimension).
 

@@ -73,7 +73,11 @@ export const CMD = {
   /** Settings' check record as it stands, read on mount (app-update::REQ-004/AC-03) */
   getSettingsCheck: 'agentshed:get-settings-check',
   /** Set the automatic update checks switch (app-update::REQ-003/AC-03) */
-  setAutoCheckUpdates: 'agentshed:set-auto-check-updates'
+  setAutoCheckUpdates: 'agentshed:set-auto-check-updates',
+  /** Set whether Codex's usage is read from OpenAI (plan-usage::REQ-013) */
+  setCodexUsageOnline: 'agentshed:set-codex-usage-online',
+  /** Whether OpenAI has refused Codex's sign-in for good, read on mount (plan-usage::REQ-007/AC-04) */
+  getCodexSignInRefused: 'agentshed:get-codex-sign-in-refused'
 } as const
 
 export const EVT = {
@@ -94,6 +98,8 @@ export const EVT = {
   updateNotice: 'agentshed:update-notice',
   /** The main process pushes each change of settings' check record (app-update::REQ-004/AC-02) */
   settingsCheck: 'agentshed:settings-check',
+  /** The main process pushes each change of whether OpenAI has refused Codex's sign-in for good (plan-usage::REQ-007/AC-04) */
+  codexSignInRefused: 'agentshed:codex-sign-in-refused',
 } as const
 
 export interface SessionTurnArgs {

@@ -1,7 +1,7 @@
 // Codex's plan usage: the plan and the limit windows of the rate-limit record Codex last wrote into its rollouts on this
 // machine (plan-usage::REQ-001/AC-02, ADR-0059). The token build keeps each rollout's latest record and takes the latest
-// among them (token-stats.ts); this module turns that record into the snapshot's fields. Nothing is fetched
-// (plan-usage::CON-001).
+// among them (token-stats.ts); this module turns that record into the snapshot's fields. The card shows it unless OpenAI's
+// own reading is newer (codex-usage/, plan-usage::REQ-001/AC-05).
 import type { PlanUsage, PlanWindow } from '@shared/domain'
 import type { PlanUsageRead } from './claude-plan-usage'
 import type { CodexReading } from './token-stats'
@@ -35,10 +35,10 @@ const PLAN_NAMES: Readonly<Record<string, string>> = {
 }
 
 /** The plan's display name: the table's, a code not in it as given, none for null (plan-usage, Failure modes) */
-function planName(code: unknown, problems: string[]): string | undefined {
+export function planName(code: unknown, problems: string[], holder = 'the rate-limit record'): string | undefined {
   if (code === null || code === undefined || code === '') return undefined
   if (typeof code !== 'string') {
-    problems.push('the rate-limit record\'s plan_type is no string')
+    problems.push(`${holder}'s plan_type is no string`)
     return undefined
   }
   return Object.hasOwn(PLAN_NAMES, code) ? PLAN_NAMES[code] : code
@@ -76,6 +76,6 @@ export function codexPlanUsage(reading: CodexReading | null): PlanUsageRead {
     else if (w !== null) windows.push(w)
   }
   if (windows.length === 0 && plan === undefined) return { problems }
-  const usage: PlanUsage = { ...(plan === undefined ? {} : { plan }), ...(windows.length > 0 ? { recordedAt: reading.at, windows } : { windows: [] }) }
+  const usage: PlanUsage = { ...(plan === undefined ? {} : { plan }), recordedAt: reading.at, windows }
   return { usage, problems }
 }

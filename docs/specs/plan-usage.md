@@ -1,6 +1,7 @@
 # Plan usage
 
-> Related: ADR-0059 (plan usage from the agents' own records) · [agents-overview](agents-overview.md) (the side cards)
+> Related: ADR-0059 (Claude Code's plan usage from its record, Codex's from OpenAI) ·
+> [agents-overview](agents-overview.md) (the side cards)
 
 ## Problem Statement
 
@@ -9,8 +10,10 @@ model. How much of each is left, and when each resets, is shown only inside each
 
 ## Solution
 
-The agents page's side cards show, for each side whose agent records it on this machine, the plan's name and one
-ring per limit window, its arc in the side's colour as long as the share left, with the time to its reset under it. The figures are what the agent itself last recorded; Agentshed fetches nothing.
+The agents page's side cards show, for each side with plan usage, the plan's name and one
+ring per limit window, its arc in the side's colour as long as the share left, with the time to its reset under it.
+Claude Code's figures are what it last recorded on this machine; Codex's are read from OpenAI with Codex's own sign-in,
+or taken from Codex's records when those are newer. A setting turns the reading from OpenAI off.
 
 ## Functional Requirements
 
@@ -24,13 +27,22 @@ ring per limit window, its arc in the side's colour as long as the share left, w
   objects (`utilization`, `resets_at`) gives those, as kind `session` and `weekly_all`, and no limit window for one that
   is null. The limit windows show only when `cachedUsageUtilization.accountUuid` and `oauthAccount.accountUuid` are both
   present and equal.
-- plan-usage::REQ-001/AC-02: Codex. The reading is the `payload.rate_limits` of the `event_msg` of type `token_count`
+- plan-usage::REQ-001/AC-02: Codex's record. The reading is the `payload.rate_limits` of the `event_msg` of type `token_count`
   with the latest event time among all of Codex's rollouts — under `sessions` and `archived_sessions`, plain and cold
   — whose `limit_id` is `codex`, null or absent. Its limit windows are `primary` then `secondary`, each with
   `used_percent` (share used, can exceed 100), `window_minutes` and `resets_at` (epoch seconds, or null); one that is
   null or whose `window_minutes` is 0 is no limit window. The plan name is `plan_type` by the table under
   Implementation Decisions; the reading's time is the event's `timestamp`.
 - plan-usage::REQ-001/AC-03: Grok and Antigravity show no plan usage, and nothing stands in its place.
+- plan-usage::REQ-001/AC-04: The provider's Codex reading is the reply to plan-usage::REQ-011's request. Its limit
+  windows are `rate_limit.primary_window` then `rate_limit.secondary_window`, each with `used_percent` (share used),
+  `limit_window_seconds` (the length; divided by 60 it is the window's minutes, as `window_minutes` in
+  plan-usage::REQ-001/AC-02) and `reset_at` (epoch seconds); one that is null or absent, or whose
+  `limit_window_seconds` is 0, is no limit window, and a `reset_at` of 0, null or absent is no reset time. The plan
+  name is `plan_type` by the same table as the record's; the reading's time is when the reply arrived.
+- plan-usage::REQ-001/AC-05: The Codex card shows whichever of two readings has the later reading time: the latest
+  provider reading — this run's, or the one the restored snapshot holds (plan-usage::REQ-010/AC-01) — and the latest
+  record (plan-usage::REQ-001/AC-02), the provider's on equal times. The one shown is taken whole, plan name included.
 
 ### plan-usage::REQ-002 The plan name in the badge row
 
@@ -69,8 +81,9 @@ Applies to: a limit window whose reset time is at or before the present.
 
 - plan-usage::REQ-005/AC-01: It counts as not started: its ring is full at 100 % and its label is "Not started". It
   does not get a new reset time.
-- plan-usage::REQ-005/AC-02: Its tooltip says when it reset, that the agent has recorded no use since and so 100 % is
-  left, that the next period starts with the next use, and how long ago the agent's last record was.
+- plan-usage::REQ-005/AC-02: Its tooltip says when it reset, that no use has been read since and so 100 % is left,
+  that the next period starts with the next use, and how long ago the reading shown was taken, naming its source as
+  plan-usage::REQ-007/AC-01 does.
 
 ### plan-usage::REQ-006 When the limit windows reset
 
@@ -89,14 +102,17 @@ Applies to: a limit window whose reset time is at or before the present.
 - plan-usage::REQ-007/AC-01: A ring's tooltip gives, one per line: the limit window's full name with the share left and
   the share used ("Weekly limit (all models): 60% left (40% used)") — the agent's share used rounded up to a whole
   percent, below 0 taken as 0 as in plan-usage::REQ-003/AC-02, and above 100 not held at 100 ("0% left (101% used)");
-  its reset as weekday, date and time with the countdown ("Resets Tuesday, Dec 15, 2:00 AM (in 6d 3h)"); and which agent
-  recorded the reading and how long ago ("Claude Code recorded this 3 min ago").
+  its reset as weekday, date and time with the countdown ("Resets Tuesday, Dec 15, 2:00 AM (in 6d 3h)"); and where the
+  reading came from and how long ago: "Claude Code recorded this 3 min ago" for an agent's record, "Read from OpenAI
+  3 min ago" for the provider's Codex reading.
 - plan-usage::REQ-007/AC-02: The full names are "5-hour limit", "Weekly limit (all models)" and "<model> weekly limit";
   a limit window named by its group or surface (plan-usage::REQ-004/AC-01) keeps that name. Codex's 300 minutes is
   "5-hour limit" and its 10080 minutes "Weekly limit (all models)"; another length is its name
   (plan-usage::REQ-004/AC-02) followed by "limit" ("3-day limit"). Ages read "just now" under a minute, else in whole
   minutes, hours or days ("3 min ago", "2 h ago", "1 day ago").
 - plan-usage::REQ-007/AC-03: A limit window with no reset time leaves out the reset line.
+- plan-usage::REQ-007/AC-04: While OpenAI has refused Codex's sign-in for good (plan-usage::REQ-012/AC-03), each Codex
+  ring's tooltip ends with "Sign in to Codex again to read its usage from OpenAI".
 
 ### plan-usage::REQ-008 The ring moves
 
@@ -114,12 +130,12 @@ Applies to: a limit window whose reset time is at or before the present.
 ### plan-usage::REQ-009 Readings and the clock
 
 - plan-usage::REQ-009/AC-01: Plan usage is read with every scan of the agents' data (the automatic rescans included),
-  and a scan's reading replaces the one shown.
+  and a scan's reading replaces the one shown; on the Codex card it does so under plan-usage::REQ-001/AC-05.
 - plan-usage::REQ-009/AC-02: The labels, the not-started state and the tooltips' countdowns and ages follow the clock
   while the page shows, changing no more than a minute late.
 - plan-usage::REQ-009/AC-03: Each scan also reads plan usage on its own, ahead of the scan's other work, and the cards
   show that reading as soon as it is read, without waiting for the scan. It replaces the plan usage shown only for a side
-  it found plan usage for; the scan's own reading (plan-usage::REQ-009/AC-01) then replaces it. When nothing is shown
+  it found plan usage for, on the Codex card under plan-usage::REQ-001/AC-05; the scan's own reading (plan-usage::REQ-009/AC-01) then replaces it. When nothing is shown
   yet (no saved snapshot and no scan finished), it is not shown.
 
 ### plan-usage::REQ-010 Plan usage before the first scan
@@ -129,12 +145,67 @@ Applies to: a limit window whose reset time is at or before the present.
 - plan-usage::REQ-010/AC-02: The startup skeleton holds ring placeholders — two on the Claude Code card, one on the Codex
   card — and a placeholder for the line under them; their number is nominal, and the fill keeps the cards' height.
 
+### plan-usage::REQ-011 Reading Codex's usage from OpenAI
+
+- plan-usage::REQ-011/AC-01: With the setting on (plan-usage::REQ-013), each scan starts a read of Codex's usage from
+  OpenAI beside its other work, unless one is under way or the last one started less than a minute before. The
+  reading it gets is shown under plan-usage::REQ-001/AC-05 as soon as it arrives, without waiting for the scan.
+- plan-usage::REQ-011/AC-02: The read is GET `https://chatgpt.com/backend-api/wham/usage` with the headers
+  `Authorization: Bearer <tokens.access_token>`, `chatgpt-account-id: <tokens.account_id>`,
+  `Accept: application/json` and Agentshed's own `User-Agent` naming Agentshed and its version; it goes through the
+  system's proxy settings and gives up after 20 s.
+- plan-usage::REQ-011/AC-03: The tokens are those of Codex's sign-in in `auth.json` in Codex's directory (the directory
+  Agentshed reads Codex's sessions from), used only when that directory's `config.toml` has no
+  `cli_auth_credentials_store` or has it as `file`, and `auth.json` holds `tokens` with an `access_token` and an
+  `account_id`. Otherwise Codex counts as not signed in, and no request is made.
+- plan-usage::REQ-011/AC-04: A reply with status 401 is followed by one refresh (plan-usage::REQ-012) and one more
+  read with the new token, unless plan-usage::REQ-012/AC-01 says the sign-in is never refreshed.
+- plan-usage::REQ-011/AC-05: Nothing from the reply but plan-usage::REQ-001/AC-04's fields is kept, shown or logged;
+  no token is logged.
+
+### plan-usage::REQ-012 Keeping Codex's sign-in current
+
+- plan-usage::REQ-012/AC-01: Before a read, an access token whose `exp` (in the JWT's payload) is within five minutes
+  of the present is refreshed first. A token whose `exp` cannot be read is used as it is. A sign-in whose `tokens` hold
+  no `refresh_token` is never refreshed: its token is used until OpenAI answers 401, which ends the read, logged, with
+  nothing new shown.
+- plan-usage::REQ-012/AC-02: A refresh is POST JSON `{"grant_type": "refresh_token", "client_id": …,
+  "refresh_token": <tokens.refresh_token>, "refresh_reason": …}` to `https://auth.openai.com/oauth/token`, with
+  client id `app_EMoamEEZ73f0CkXaXp7hrann`; when `tokens.oauth_provenance` holds an `issuer` and a `client_id`, the
+  endpoint is that issuer's `/oauth/token` and the client id is its. The reason is `proactive_expiry` before a read and
+  `unauthorized_recovery` after a 401 (plan-usage::REQ-011/AC-04). It gives up after 45 s.
+- plan-usage::REQ-012/AC-03: A refresh answered 401, 400 with the code `invalid_grant`, or with the code
+  `refresh_token_expired`, `refresh_token_reused` or `refresh_token_invalidated` is refused for good: no further
+  refresh or read is made until `auth.json` holds another refresh token or Agentshed is launched again. The code is the reply's `error` when a
+  string, else `error.code`, else `code`. Any other failure is logged, and the next read tries again.
+- plan-usage::REQ-012/AC-04: The tokens a refresh returns are written back to `auth.json` as Codex writes them: under an
+  exclusive lock on `auth.lock` in Codex's directory (created if absent), `auth.json` is read again; unless it still
+  holds the access and refresh tokens the refresh started from, nothing is written and the new tokens are used only
+  for this read. Otherwise each returned `id_token`, `access_token` and `refresh_token` replaces its own, `last_refresh`
+  is set to the present (RFC 3339, UTC), every other field is kept as it was, and the document is written to a new file
+  readable by its owner only, beside `auth.json`, then renamed over it.
+- plan-usage::REQ-012/AC-05: Quitting while a refresh is under way waits for its write-back, at most the refresh's
+  timeout.
+
+### plan-usage::REQ-013 The setting
+
+- plan-usage::REQ-013/AC-01: Settings has a section "Plan usage" after the appearance section, with one row "Read Codex
+  usage from OpenAI" and the On/Off choice of the automatic update checks row, and under it the line "Uses Codex's
+  sign-in on this computer, and renews it as Codex does when it expires." The section follows the UI language.
+- plan-usage::REQ-013/AC-02: The setting is on in a fresh installation and survives a restart; an invalid stored value,
+  or a file that does not parse, reads as on without disturbing any other preference. A preference file that exists and
+  cannot be read makes it read as off.
+- plan-usage::REQ-013/AC-03: With it off, no request is made and `auth.json` is not read. A read already under way
+  finishes and is used, and a reading already shown stays. Turning it on reads at the next scan.
+
 ## Constraints
 
-### plan-usage::CON-001 Nothing is fetched (direct acceptance)
+### plan-usage::CON-001 What may be fetched (direct acceptance)
 
-Applies to: every reading of plan usage. Agentshed sends no request and starts no agent process to obtain it; it reads
-only the agents' files (ADR-0059).
+Applies to: every reading of plan usage. The only requests Agentshed makes for it are plan-usage::REQ-011's read and
+plan-usage::REQ-012's refresh, and the only file of an agent it writes is Codex's `auth.json` (with its `auth.lock`)
+by plan-usage::REQ-012/AC-04. It starts no agent process for it, and asks nothing for Claude Code, Grok or
+Antigravity (ADR-0059).
 
 ## Failure modes and boundaries
 
@@ -156,19 +227,35 @@ only the agents' files (ADR-0059).
 - `~/.claude.json` also holds the account's e-mail and organisation: nothing but the keys plan-usage::REQ-001/AC-01
   names reaches the snapshot, and a log line names the problem, not the file's content.
 - A Codex rollout that cannot be read or decompressed is passed over for the reading.
+- Codex not signed in (plan-usage::REQ-011/AC-03), an API key among them: the card shows the record
+  (plan-usage::REQ-001/AC-02), or nothing.
+- `auth.json` or `config.toml` exists and cannot be read, or does not parse: no request and a line in the app's log;
+  nothing is written.
+- Offline, OpenAI unreachable, the 20 s timeout, a 429 or a 5xx reply: nothing new is shown, a line in the app's log
+  names the status, and the next read tries again (plan-usage::REQ-011/AC-01).
+- A reply that is not JSON or has no `rate_limit` object: no provider reading, logged. A reply from which neither a
+  plan name nor a limit window comes: no provider reading. A `primary_window` or
+  `secondary_window` that is neither null nor an object, or whose `used_percent` is no number, whose
+  `limit_window_seconds` is not a whole number of minutes of 0 or more, or whose `reset_at` is neither null nor a
+  number: that limit window is left out and logged; the other shows. A `plan_type` is read as the record's is.
+- A second 401 after the refresh (plan-usage::REQ-011/AC-04): logged, nothing new shown, the next scan tries again.
+- The write-back fails (the lock or the write): logged; `auth.json` is left as it was, this read uses the new tokens,
+  and each later read tries the write-back again by plan-usage::REQ-012/AC-04 before anything else, until it is written
+  or `auth.json` no longer holds the tokens the refresh started from.
 - Codex used under several accounts on this machine: the account that made a record is not looked at.
 - A Codex `plan_type` that is null or empty: the limit windows show without a plan name. One not in the table: the code
   shows as given. One that is no string: no plan name, and a line in the app's log.
 - A Codex `primary` or `secondary` that is neither null nor an object, or whose `window_minutes` is not a number of 0
   or more (null included), whose `used_percent` is no number, or whose `resets_at` is neither null nor a number: that
   limit window is left out and logged; the other shows.
-- No Codex rollout holds a rate-limit record: no plan usage on the Codex card.
+- No Codex rollout holds a rate-limit record: the Codex card shows the provider's reading (plan-usage::REQ-001/AC-05),
+  else no plan usage.
 - The reading ahead of the scan picks another Codex record than the scan's (a rollout whose modification time was set
   back past its records, the latest record in a cold rollout, or in a rollout with a line longer than the line limit
   before that record): its figure shows until the scan's reading replaces it.
 - The reading ahead of the scan fails: it shows nothing and is logged; the scan's reading still comes.
 - A reading older than its limit windows' resets, restored after the app was closed for a week: every limit window shows
-  not started (plan-usage::REQ-005), until the agent records again.
+  not started (plan-usage::REQ-005), until a newer reading comes.
 - The plan name and the model names are agent data drawn as text: no markup, no link, no control.
 - A side this build does not know carries plan usage in a saved copy: agents-overview::REQ-005 removes it with the
   side.
@@ -180,13 +267,14 @@ only the agents' files (ADR-0059).
   | Field | Type | Meaning |
   |---|---|---|
   | `plan` | string, optional | The plan's display name |
-  | `recordedAt` | epoch milliseconds, optional | When the agent recorded the reading; present exactly when `windows` is not empty; a saved display copy breaking this is not restored |
+  | `recordedAt` | epoch milliseconds, optional | The reading's time (plan-usage::REQ-001/AC-02, AC-04); present whenever `windows` is not empty, and on every Codex reading, a Codex reading saved without one being the earlier under plan-usage::REQ-001/AC-05; a saved display copy with windows and no time, or a time that is no number, is not restored |
   | `windows` | list | The limit windows, in order |
   | `windows[].kind` | `session` / `weekly_all` / `weekly_scoped` / `other` / `minutes` | How the limit window is named |
   | `windows[].name` | string, optional | The agent's model, surface or group name, for `weekly_scoped` and `other` |
   | `windows[].minutes` | number, optional | The limit window's length, for `minutes` (Codex) |
   | `windows[].usedPercent` | number | The share used as the agent gives it |
   | `windows[].resetsAt` | epoch milliseconds, optional | When the limit window resets |
+  | `source` | `provider` / `record`, optional | Whether the reading came from the provider (plan-usage::REQ-001/AC-04) or an agent's record; absent reads as `record` |
 
   A display copy saved before the record existed restores with no plan usage on any side. The names and copy are made
   in the interface from these fields; no sentence crosses into the snapshot.
@@ -207,12 +295,14 @@ only the agents' files (ADR-0059).
 
 ## Out of Scope
 
-- Plan usage for Grok and Antigravity: Grok records none; Antigravity's comes only from agy's own usage query, which
-  reaches the network.
-- Codex limits for a single model (`limit_id` other than `codex`): each is recorded only when that model is used, and
-  no form for them was confirmed.
-- A refresh button, or any fetch from the vendors (ADR-0059).
+- Plan usage for Grok and Antigravity: Grok records none, and no source for its usage was confirmed; Antigravity's,
+  through agy's own usage query, is deferred (ADR-0059).
+- Codex limits for a single model (`limit_id` other than `codex`, and the reply's `additional_rate_limits` and
+  `code_review_rate_limit`): no form for them was confirmed.
+- A refresh button, and fetching Claude Code's usage: Claude Code is read from its record alone (ADR-0059).
 - Notifications or alerts as a limit window runs low, and a history of readings.
 - Plan usage anywhere but the agents page's side cards.
-- Codex credits and spend controls: the record's `credits` is a balance, not a limit window with a share used and a
-  reset, and the record holds no spend control.
+- Codex credits and spend controls: `credits` in the record and in the reply is a balance, not a limit window with a
+  share used and a reset; a used-up limit window shows 0 % left even when credits remain.
+- A Codex sign-in kept in the keychain (`cli_auth_credentials_store` `keyring` or `auto`): reading another
+  application's keychain item, and refreshing a sign-in Codex keeps there, are not done.

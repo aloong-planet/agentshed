@@ -1,11 +1,11 @@
-# ADR-0032: App updates from GitHub Releases, offered rather than pushed — the app's one outbound request
+# ADR-0032: App updates from GitHub Releases, offered rather than pushed
 
 - Status: Accepted (2026-10-12)
 
 ## Context
 
-An installed copy has no way to learn of a newer release (ADR-0031), and the rest of Agentshed's own code makes no
-outbound request, so an update check is the app's one (`AGENTS.md`, Product boundaries). On macOS electron-updater
+An installed copy has no way to learn of a newer release (ADR-0031), and Agentshed's own code makes an outbound
+request only where a decision allows it (`AGENTS.md`, Product boundaries). On macOS electron-updater
 6.8.9 installs from a ZIP of the app and fails without one. It offers pre-releases to a pre-release install
 (`allowPrerelease` is true by default only when the running version has a pre-release component) with the GitHub
 provider only.
