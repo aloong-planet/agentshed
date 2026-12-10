@@ -5970,5 +5970,17 @@ describe('Codex\'s latest record read ahead of the scan (plan-usage::REQ-009/AC-
       seam().seamLimitLinesOf(f, Buffer.byteLength(long) - over)
       expect(usedEarly()).toBe(used)
     })
+
+    // No line feed comes ahead of it, so the read gives up while the line is still being gathered, not once it is whole
+    it('fails a rollout whose first line, a record, is one byte over it', () => {
+      const f = mkLimitsRollout('sessions', 'rollout-long-first', [])
+      const long = JSON.stringify({ timestamp: '2026-12-07T11:00:00Z', type: 'event_msg', payload: { type: 'token_count', info: { pad: 'x'.repeat(700_000) }, rate_limits: { limit_id: 'codex', primary: { used_percent: 60, window_minutes: 300, resets_at: 1796906586 } } } })
+      writeFileSync(f, `${long}\n`)
+      named.push(f)
+      seam().seamLimitLinesOf(f, Buffer.byteLength(long) - 1)
+      expect(early()).toBeNull()
+      seam().seamLimitLinesOf(f, null)
+      expect(usedEarly()).toBe(60)
+    })
   })
 })
