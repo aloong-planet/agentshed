@@ -31,6 +31,9 @@ export const en: Locale = {
     themePurple: 'Purple',
     themeBlue: 'Mist Blue',
     themeAmber: 'Amber Brown',
+    sectionPlanUsage: 'Plan usage',
+    codexUsageOnline: 'Read Codex usage from OpenAI',
+    planUsageFoot: 'Uses Codex’s sign-in on this computer, and renews it as Codex does when it expires.',
     sectionUpdates: 'Updates',
     autoCheckUpdates: 'Check for updates automatically',
     switchOn: 'On',
@@ -69,6 +72,7 @@ export const en: Locale = {
     saveModeFailed: 'Couldn’t save the appearance mode. It stays in effect until the app restarts, then goes back.',
     saveLanguageFailed: 'Couldn’t save the language. It stays in effect until the app restarts, then goes back.',
     saveAutoCheckUpdatesFailed: 'Couldn’t save the automatic update check setting. It stays in effect until the app restarts, then goes back.',
+    saveCodexUsageOnlineFailed: 'Couldn’t save the setting for reading Codex usage from OpenAI. It stays in effect until the app restarts, then goes back.',
     archiveFileFailed: 'Usage history can’t be saved right now because its file in the settings directory can’t be read or written.'
   },
 
@@ -104,9 +108,13 @@ export const en: Locale = {
     tipShare: (name, left, used) => `${name}: ${left}% left (${used}% used)`,
     tipReset: (at, countdown) => `Resets ${at} (in ${countdown})`,
     tipRecorded: (side, age) => `${side} recorded this ${age}`,
+    tipRead: (age) => `Read from OpenAI ${age}`,
     tipResetSince: (name, at, side) => `${name} reset ${at}, and ${side} has recorded no use since: 100% left`,
     tipNextPeriod: 'The next period starts with your next use',
-    tipLastRecord: (age) => `The last record was ${age}`
+    tipLastRecord: (age) => `The last record was ${age}`,
+    tipResetSinceRead: (name, at) => `${name} reset ${at}, and no use has been read since: 100% left`,
+    tipLastRead: (age) => `The last reading from OpenAI was ${age}`,
+    tipSignInAgain: 'Sign in to Codex again to read its usage from OpenAI'
   },
 
   agents: {

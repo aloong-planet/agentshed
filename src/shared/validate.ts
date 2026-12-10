@@ -91,6 +91,8 @@ function planUsageFailure(v: unknown, at: string): ValidateResult | null {
     if (!finite(w['usedPercent'])) return failType(`${wat}.usedPercent`, 'number')
     if (w['resetsAt'] !== undefined && !finite(w['resetsAt'])) return failType(`${wat}.resetsAt`, 'number|undefined')
   }
+  const source = v['source']
+  if (source !== undefined && source !== 'provider' && source !== 'record') return failEnum(`${at}.source`, source)
   return null
 }
 

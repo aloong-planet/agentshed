@@ -106,11 +106,16 @@ export interface PlanUsageView {
   shared?: string
 }
 
-export function planUsageView(usage: PlanUsage, side: AgentSide, now: number, lang: Language): PlanUsageView {
+/** `signInRefused`: OpenAI has refused Codex's sign-in for good, which each Codex ring's tooltip ends by saying
+ * (plan-usage::REQ-007/AC-04) */
+export function planUsageView(usage: PlanUsage, side: AgentSide, now: number, lang: Language, signInRefused = false): PlanUsageView {
   const t = dictOf(lang).planUsage
   const sideName = SIDE_FULL_NAME[side]
   // Present whenever there are windows (the snapshot's contract)
   const ago = age(lang, now - (usage.recordedAt ?? now))
+  // Where the reading came from: OpenAI for the provider's Codex reading, else the agent's record (plan-usage::REQ-007/AC-01)
+  const read = usage.source === 'provider'
+  const tail = side === 'codex' && signInRefused ? [t.tipSignInAgain] : []
   const repeats = new Map<string, number>()
   const rings = usage.windows.map((w): RingView => {
     const id = identity(w)
@@ -122,7 +127,8 @@ export function planUsageView(usage: PlanUsage, side: AgentSide, now: number, la
     if (w.resetsAt !== undefined && notStarted(w, now)) {
       const at = weekdayDateTime(lang, w.resetsAt)
       return { key, left: 100, notStarted: true, name, label: t.notStarted,
-        tip: [t.tipResetSince(full, at, sideName), t.tipNextPeriod, t.tipLastRecord(ago)].join('\n') }
+        tip: [read ? t.tipResetSinceRead(full, at) : t.tipResetSince(full, at, sideName), t.tipNextPeriod,
+          read ? t.tipLastRead(ago) : t.tipLastRecord(ago), ...tail].join('\n') }
     }
     const left = shareLeft(w.usedPercent)
     // The share used beside it is the agent's own rounded up to a whole percent, below 0 taken as 0 as the ring takes it:
@@ -134,7 +140,7 @@ export function planUsageView(usage: PlanUsage, side: AgentSide, now: number, la
       label = countdown(lang, w.resetsAt - now)
       lines.push(t.tipReset(weekdayDateTime(lang, w.resetsAt), label))
     }
-    lines.push(t.tipRecorded(sideName, ago))
+    lines.push(read ? t.tipRead(ago) : t.tipRecorded(sideName, ago), ...tail)
     return { key, left, notStarted: false, name, ...(label === undefined ? {} : { label }), tip: lines.join('\n') }
   })
   const first = rings[0]?.label

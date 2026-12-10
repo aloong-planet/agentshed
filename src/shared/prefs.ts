@@ -29,6 +29,8 @@ export interface Prefs {
   trendSpan: TrendSpan
   /** Whether automatic update checks run (app-update::US-002); on in a fresh installation */
   autoCheckUpdates: boolean
+  /** Whether Codex's usage is read from OpenAI (plan-usage::REQ-013); on in a fresh installation */
+  codexUsageOnline: boolean
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -36,7 +38,8 @@ export const DEFAULT_PREFS: Prefs = {
   language: DEFAULT_LANGUAGE_PREFERENCE,
   mode: DEFAULT_MODE,
   trendSpan: TREND_WINDOW_DAYS,
-  autoCheckUpdates: true
+  autoCheckUpdates: true,
+  codexUsageOnline: true
 }
 
 /**
@@ -57,10 +60,12 @@ export function parsePrefs(raw: unknown): Prefs | null {
   const mode = r['mode']
   const trendSpan = r['trendSpan']
   const autoCheckUpdates = r['autoCheckUpdates']
+  const codexUsageOnline = r['codexUsageOnline']
   if (!isAppearanceTheme(theme)) return null
   if (!isLanguagePreference(language)) return null
   if (!isAppearanceMode(mode)) return null
   if (!isTrendSpan(trendSpan)) return null
   if (typeof autoCheckUpdates !== 'boolean') return null
-  return { theme, language, mode, trendSpan, autoCheckUpdates }
+  if (typeof codexUsageOnline !== 'boolean') return null
+  return { theme, language, mode, trendSpan, autoCheckUpdates, codexUsageOnline }
 }

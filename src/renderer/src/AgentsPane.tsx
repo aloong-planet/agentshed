@@ -4,6 +4,7 @@ import { useDisplayClock } from './DisplayClock'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SIDE_BADGE, SIDE_CHIP_LABEL, SIDE_FULL_NAME, SIDE_ORDER } from './side-badge'
 import { PlanUsageRings } from './PlanUsage'
+import { useCodexSignInRefused } from './useCodexSignInRefused'
 import { InstructionsSection } from './InstructionsSection'
 import type { AgentSide, GlobalSkill, PlanUsage, ProjectEntry, Snapshot } from '@shared/domain'
 import type { SkillHoldings, SkillLibraryDirs } from '@shared/ipc'
@@ -52,6 +53,7 @@ export function AgentsPane({ snap, onOpenSide }: { snap: Snapshot; onOpenSide: (
   const [win, setWin] = useState<UsageWindow>('all')
   const { span: trendSpan, onSpan: setTrendSpan } = useTrendSpan()
   const winLabel = useWindowLabel()
+  const codexSignInRefused = useCodexSignInRefused()
   const slice = useMemo(() => sliceUsage(snap.tokens.rows, win, now, trendSpan), [snap.tokens.rows, win, now, trendSpan])
   // The card row maps over SIDE_ORDER, so a new side gets its card (and its project count) by construction
   const sideProjects = (side: AgentSide): number => snap.projects.filter((p) => p.sides.includes(side)).length
@@ -76,6 +78,7 @@ export function AgentsPane({ snap, onOpenSide }: { snap: Snapshot; onOpenSide: (
               error={snap.sides[side].error}
               unreadable={snap.sides[side].unreadable ?? 0}
               planUsage={snap.sides[side].planUsage}
+              signInRefused={side === 'codex' && codexSignInRefused}
               total={slice.bySide[side]}
               projects={sideProjects(side)}
               onOpenProjects={() => onOpenSide(side)}
@@ -146,6 +149,7 @@ function SideCard({
   error,
   unreadable,
   planUsage,
+  signInRefused,
   total,
   projects,
   onOpenProjects
@@ -156,6 +160,8 @@ function SideCard({
   /** Sessions the scan could not read in the supported format (only the Antigravity CLI side counts any) */
   unreadable: number
   planUsage?: PlanUsage
+  /** OpenAI has refused the side's sign-in for good (plan-usage::REQ-007/AC-04): Codex only */
+  signInRefused: boolean
   total: number
   /** The side's project count; one or more is a control that opens them (agents-overview::REQ-007) */
   projects: number
@@ -193,7 +199,7 @@ function SideCard({
             </div>
           )}
         </div>
-        {planUsage !== undefined && <PlanUsageRings usage={planUsage} side={side} />}
+        {planUsage !== undefined && <PlanUsageRings usage={planUsage} side={side} signInRefused={signInRefused} />}
       </div>
     </div>
   )

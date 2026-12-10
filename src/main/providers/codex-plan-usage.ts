@@ -1,7 +1,7 @@
 // Codex's plan usage: the plan and the limit windows of the rate-limit record Codex last wrote into its rollouts on this
 // machine (plan-usage::REQ-001/AC-02, ADR-0059). The token build keeps each rollout's latest record and takes the latest
-// among them (token-stats.ts); this module turns that record into the snapshot's fields. Nothing is fetched
-// (plan-usage::CON-001).
+// among them (token-stats.ts); this module turns that record into the snapshot's fields. The card shows it unless OpenAI's
+// own reading is newer (codex-usage/, plan-usage::REQ-001/AC-05).
 import type { PlanUsage, PlanWindow } from '@shared/domain'
 import type { PlanUsageRead } from './claude-plan-usage'
 import type { CodexReading } from './token-stats'

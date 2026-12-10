@@ -85,6 +85,11 @@ function checkedSettingsCheck(raw: unknown): SettingsCheck {
   return c
 }
 
+function checkedBoolean(raw: unknown, path: string): boolean {
+  if (typeof raw !== 'boolean') throw appError(ERR.contractType, { path, expect: 'boolean' })
+  return raw
+}
+
 function checkedOutcome(raw: unknown): CheckOutcome {
   const o = parseCheckOutcome(raw)
   if (!o) throw appError(ERR.contractType, { path: 'checkOutcome', expect: 'CheckOutcome' })
@@ -229,6 +234,8 @@ const api = {
     checkedPrefs(await ipcRenderer.invoke(CMD.setMode, mode)),
   setAutoCheckUpdates: async (on: boolean): Promise<Prefs> =>
     checkedPrefs(await ipcRenderer.invoke(CMD.setAutoCheckUpdates, on)),
+  setCodexUsageOnline: async (on: boolean): Promise<Prefs> =>
+    checkedPrefs(await ipcRenderer.invoke(CMD.setCodexUsageOnline, on)),
   /** The application menu's entry points into the app (ticket 13; global-search US-004): they behave
    * identically to the same-named operations in the UI */
   onMenuOpenSettings: (cb: () => void): (() => void) => {
@@ -283,6 +290,13 @@ const api = {
     }
     ipcRenderer.on(EVT.planUsage, listener)
     return () => ipcRenderer.removeListener(EVT.planUsage, listener)
+  },
+  /** Whether OpenAI has refused Codex's sign-in for good (plan-usage::REQ-007/AC-04): read on mount, then each change */
+  getCodexSignInRefused: async (): Promise<boolean> => checkedBoolean(await ipcRenderer.invoke(CMD.getCodexSignInRefused), 'codexSignInRefused'),
+  onCodexSignInRefused: (cb: (refused: boolean) => void): (() => void) => {
+    const listener = (_e: unknown, refused: unknown): void => cb(checkedBoolean(refused, 'codexSignInRefused'))
+    ipcRenderer.on(EVT.codexSignInRefused, listener)
+    return () => ipcRenderer.removeListener(EVT.codexSignInRefused, listener)
   }
 }
 

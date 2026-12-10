@@ -152,6 +152,47 @@ describe('the tooltip of a ring (plan-usage::REQ-007, REQ-005/AC-02)', () => {
     expect(planUsageView(usage(w, NOW), 'claude', later, 'zh').rings[0].tip).toBe(
       '每周限额(全部模型)已于 12月15日星期二 2:00 重置,之后 Claude Code 没有记下用量:剩余 100%\n新一轮从下次使用时开始计时\n上一条记录是6 天前')
   })
+
+  // The provider's Codex reading names OpenAI where a record names its agent (plan-usage::REQ-007/AC-01, REQ-005/AC-02)
+  const read = (w: PlanWindow, recordedAt = NOW - 3 * MIN): PlanUsage => ({ ...usage(w, recordedAt), source: 'provider' })
+
+  it('for the provider\'s reading, says it was read from OpenAI and how long ago', () => {
+    const w: PlanWindow = { kind: 'minutes', minutes: 10080, usedPercent: 40, resetsAt: TUE_2AM }
+    expect(planUsageView(read(w), 'codex', NOW, 'en').rings[0].tip).toBe(
+      'Weekly limit (all models): 60% left (40% used)\nResets Tuesday, Dec 15, 2:00 AM (in 6d 3h)\nRead from OpenAI 3 min ago')
+    expect(planUsageView(read(w), 'codex', NOW, 'zh').rings[0].tip.split('\n')[2]).toBe('3 分钟前从 OpenAI 读取')
+  })
+
+  it('for the provider\'s reading of a window not started, says no use was read since and the last reading\'s age', () => {
+    const w: PlanWindow = { kind: 'minutes', minutes: 10080, usedPercent: 40, resetsAt: TUE_2AM }
+    const later = TUE_2AM + 60 * MIN
+    expect(planUsageView(read(w, NOW), 'codex', later, 'en').rings[0].tip).toBe(
+      'Weekly limit (all models) reset Tuesday, Dec 15, 2:00 AM, and no use has been read since: 100% left\n' +
+      'The next period starts with your next use\nThe last reading from OpenAI was 6 days ago')
+    expect(planUsageView(read(w, NOW), 'codex', later, 'zh').rings[0].tip).toBe(
+      '每周限额(全部模型)已于 12月15日星期二 2:00 重置,之后没有读到用量:剩余 100%\n新一轮从下次使用时开始计时\n上一次从 OpenAI 读取是6 天前')
+  })
+
+  it('a record marked as one reads as a record', () => {
+    const w: PlanWindow = { kind: 'minutes', minutes: 300, usedPercent: 40 }
+    expect(planUsageView({ ...usage(w), source: 'record' }, 'codex', NOW, 'en').rings[0].tip).toBe('5-hour limit: 60% left (40% used)\nCodex recorded this 3 min ago')
+  })
+
+  it.each([['a reading of its own', 'record'], ['the provider\'s reading', 'provider']] as const)(
+    'while OpenAI refuses Codex\'s sign-in for good, each Codex ring\'s tooltip, on %s, ends by asking to sign in again (plan-usage::REQ-007/AC-04)', (_on, source) => {
+      const going: PlanWindow = { kind: 'minutes', minutes: 300, usedPercent: 40, resetsAt: TUE_2AM }
+      const done: PlanWindow = { kind: 'minutes', minutes: 10080, usedPercent: 40, resetsAt: NOW - MIN }
+      const view = planUsageView({ recordedAt: NOW - 3 * MIN, windows: [going, done], source }, 'codex', NOW, 'en', true)
+      expect(view.rings.map((r) => r.tip.split('\n').at(-1))).toEqual(['Sign in to Codex again to read its usage from OpenAI', 'Sign in to Codex again to read its usage from OpenAI'])
+      expect(planUsageView({ recordedAt: NOW - 3 * MIN, windows: [going], source }, 'codex', NOW, 'zh', true).rings[0].tip.split('\n').at(-1))
+        .toBe('重新登录 Codex 后，才能从 OpenAI 读取它的用量')
+    })
+
+  it('the refusal touches no other side\'s rings, and none while OpenAI has not refused', () => {
+    const w: PlanWindow = { kind: 'session', usedPercent: 40 }
+    expect(planUsageView(usage(w), 'claude', NOW, 'en', true).rings[0].tip).not.toMatch(/Sign in/)
+    expect(planUsageView(usage(w), 'codex', NOW, 'en', false).rings[0].tip).not.toMatch(/Sign in/)
+  })
 })
 
 describe('a ring\'s key (plan-usage::REQ-008/AC-02)', () => {

@@ -62,8 +62,9 @@ describe('validateSnapshot', () => {
       ]
     }
 
-    it('admits every window kind with its optional fields present and absent, a plan name alone, and windows alone', () => {
-      for (const usage of [every, { plan: 'Pro', windows: [] }, { recordedAt: 5, windows: [{ kind: 'session', usedPercent: 1 }] }])
+    it('admits every window kind with its optional fields present and absent, a plan name alone, windows alone, and either source', () => {
+      for (const usage of [every, { plan: 'Pro', windows: [] }, { recordedAt: 5, windows: [{ kind: 'session', usedPercent: 1 }] },
+        { ...every, source: 'provider' }, { ...every, source: 'record' }])
         expect(validateSnapshot(withUsage(usage))).toEqual({ ok: true })
     })
 
@@ -87,7 +88,8 @@ describe('validateSnapshot', () => {
       ['a window by length of zero minutes', window({ kind: 'minutes', minutes: 0 }), { kind: 'type', path: `${at}.windows[0].minutes`, expect: 'number(>0)' }],
       ['a share used that is no number', window({ usedPercent: '40' }), { kind: 'type', path: `${at}.windows[0].usedPercent`, expect: 'number' }],
       ['a share used that is not finite', window({ usedPercent: Infinity }), { kind: 'type', path: `${at}.windows[0].usedPercent`, expect: 'number' }],
-      ['a reset time that is no number', window({ resetsAt: '2026-12-15' }), { kind: 'type', path: `${at}.windows[0].resetsAt`, expect: 'number|undefined' }]
+      ['a reset time that is no number', window({ resetsAt: '2026-12-15' }), { kind: 'type', path: `${at}.windows[0].resetsAt`, expect: 'number|undefined' }],
+      ['a source this build does not know', { ...every, source: 'cache' }, { kind: 'enum', path: `${at}.source`, value: 'cache' }]
     ])('refuses %s and names its path', (_what, usage, failure) => {
       expect(validateSnapshot(withUsage(usage))).toEqual({ ok: false, failure })
     })

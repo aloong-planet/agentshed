@@ -75,6 +75,12 @@ export class PrefsStore {
     return this.get()
   }
 
+  setCodexUsageOnline(codexUsageOnline: boolean): Prefs {
+    this.prefs = { ...this.prefs, codexUsageOnline }
+    this.persist()
+    return this.get()
+  }
+
   private load(): Prefs {
     let text: string
     try {
@@ -84,8 +90,9 @@ export class PrefsStore {
       console.error('[prefs] read failed, so no save will replace the file this run:', error)
       this.unreadable = true
       // Off, unlike the other defaults: the default is on, and the app cannot know the user allowed them (AGENTS.md, on
-      // automatic update checks). Turning them on from here is the user asking, so that holds
-      return { ...DEFAULT_PREFS, autoCheckUpdates: false }
+      // automatic update checks). Turning them on from here is the user asking, so that holds. The read of Codex's usage
+      // from OpenAI is off for the same reason (plan-usage::REQ-013/AC-02)
+      return { ...DEFAULT_PREFS, autoCheckUpdates: false, codexUsageOnline: false }
     }
     return this.parse(text)
   }
@@ -107,12 +114,14 @@ export class PrefsStore {
       const mode = r['mode']
       const trendSpan = r['trendSpan']
       const autoCheckUpdates = r['autoCheckUpdates']
+      const codexUsageOnline = r['codexUsageOnline']
       return {
         theme: isAppearanceTheme(theme) ? theme : DEFAULT_THEME,
         language: isLanguagePreference(language) ? language : DEFAULT_LANGUAGE_PREFERENCE,
         mode: isAppearanceMode(mode) ? mode : DEFAULT_MODE,
         trendSpan: isTrendSpan(trendSpan) ? trendSpan : TREND_WINDOW_DAYS,
-        autoCheckUpdates: typeof autoCheckUpdates === 'boolean' ? autoCheckUpdates : DEFAULT_PREFS.autoCheckUpdates
+        autoCheckUpdates: typeof autoCheckUpdates === 'boolean' ? autoCheckUpdates : DEFAULT_PREFS.autoCheckUpdates,
+        codexUsageOnline: typeof codexUsageOnline === 'boolean' ? codexUsageOnline : DEFAULT_PREFS.codexUsageOnline
       }
     } catch {
       return { ...DEFAULT_PREFS }

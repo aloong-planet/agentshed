@@ -125,6 +125,8 @@ export function App(): JSX.Element {
   const [trendSpan, setTrendSpan] = useState<TrendSpan>(window.agentshed.initialTrendSpan)
   // The automatic update checks switch (app-update::US-002); the main process reads the stored value itself
   const [autoCheckUpdates, setAutoCheckUpdates] = useState<boolean>(DEFAULT_PREFS.autoCheckUpdates)
+  // Reading Codex's usage from OpenAI (plan-usage::REQ-013); the main process reads the stored value at each scan
+  const [codexUsageOnline, setCodexUsageOnline] = useState<boolean>(DEFAULT_PREFS.codexUsageOnline)
   const t = dictOf(lang)
   // Preferences the user has already changed by hand: the echo of the getPrefs call made at mount must
   // not overwrite them (#61).
@@ -133,15 +135,15 @@ export function App(): JSX.Element {
   // A live mirror of the preference states: the backfill happens inside an effect callback, and
   // that effect has an empty dependency list, so
   // its closure captured the values as of mount. The same use as cursorRef in LanguageSelect.
-  const prefsRef = useRef<Prefs>({ theme, language: langPref, mode, trendSpan, autoCheckUpdates })
+  const prefsRef = useRef<Prefs>({ theme, language: langPref, mode, trendSpan, autoCheckUpdates, codexUsageOnline })
   const langRef = useRef<Language>(lang)
   useLayoutEffect(() => {
-    prefsRef.current = { theme, language: langPref, mode, trendSpan, autoCheckUpdates }
+    prefsRef.current = { theme, language: langPref, mode, trendSpan, autoCheckUpdates, codexUsageOnline }
     langRef.current = lang
   })
   /** A preference that did not save: the sentence in the language on screen when the failure arrives, which may not be
    * the one the click's render closed over (a language switch, or one made while the write was in flight) */
-  const saveFailed = (key: 'saveTrendSpanFailed' | 'saveThemeFailed' | 'saveModeFailed' | 'saveLanguageFailed' | 'saveAutoCheckUpdatesFailed'): void => {
+  const saveFailed = (key: 'saveTrendSpanFailed' | 'saveThemeFailed' | 'saveModeFailed' | 'saveLanguageFailed' | 'saveAutoCheckUpdatesFailed' | 'saveCodexUsageOnlineFailed'): void => {
     toast('err', dictOf(langRef.current).toast[key])
   }
   /** A rail entry (or the application menu's equivalent): drops a pending jump from a search hit */
@@ -239,6 +241,7 @@ export function App(): JSX.Element {
       setMode(next.mode)
       setTrendSpan(next.trendSpan)
       setAutoCheckUpdates(next.autoCheckUpdates)
+      setCodexUsageOnline(next.codexUsageOnline)
     })
     // The usage archive's file failed (token-stats C4). The main process answers true once in a run, so asking is safe from
     // anywhere: at mount for a failure before this window subscribed, with each snapshot for one after, and on focus for
@@ -372,6 +375,18 @@ export function App(): JSX.Element {
     }
   }
 
+  async function onCodexUsageOnline(on: boolean): Promise<void> {
+    // As the automatic update checks: optimistic, and the stored result then wins (plan-usage::REQ-013/AC-03)
+    touchedPrefs.current.add('codexUsageOnline')
+    setCodexUsageOnline(on)
+    try {
+      const p = await window.agentshed.setCodexUsageOnline(on)
+      setCodexUsageOnline(p.codexUsageOnline)
+    } catch {
+      saveFailed('saveCodexUsageOnlineFailed')
+    }
+  }
+
   async function onLanguage(next: LanguagePreference): Promise<void> {
     // The effective language can be computed locally (the system language list arrives with the window),
     // so it is applied immediately and then persisted,
@@ -448,6 +463,8 @@ export function App(): JSX.Element {
               onLanguage={(l) => void onLanguage(l)}
               autoCheckUpdates={autoCheckUpdates}
               onAutoCheckUpdates={(on) => void onAutoCheckUpdates(on)}
+              codexUsageOnline={codexUsageOnline}
+              onCodexUsageOnline={(on) => void onCodexUsageOnline(on)}
             />
         ) : dim === 'search' ? (
           <GlobalSearchPane snap={snap} onOpen={openFromSearch} focusRequest={searchFocus} />
