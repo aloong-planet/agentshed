@@ -9,7 +9,7 @@
 
 Once Agentshed is released, an installed copy has no way to learn that a newer version exists: users
 stay on whatever they first downloaded. Agentshed is local-first, and its own code makes
-no outbound request at all, so whatever reaches the network has to be the one deliberate exception, be
+no outbound request unless a decision allows it, so a check for updates has to be such an exception, be
 possible to turn off, and must not stand between the user and their work.
 
 ## Solution
@@ -48,11 +48,11 @@ ready, so that I stay current without visiting GitHub and without being interrup
 ### app-update::US-002 Keep the app from reaching the network on its own
 
 As a user who does not want the app to go online by itself, I want to turn automatic checks off, so
-that it makes no request unless I ask for one.
+that it makes no update request unless I ask for one.
 
 - app-update::US-002/AC-01: With the switch off, the app makes no automatic check, neither at launch
   nor on the 24-hour timer. Together with app-update::CON-001 this means the app starts no outbound
-  request unless the user asks for a manual check. The one exception is the download already under way
+  request for updates unless the user asks for a manual check. The one exception is the download already under way
   that app-update::US-002/AC-03 lets finish.
 - app-update::US-002/AC-02: The switch is on in a fresh installation. Its value survives a restart. An
   invalid stored value, or a file that does not parse, falls back to on without disturbing any other
@@ -212,11 +212,12 @@ both footnotes, every result line and every toast.
 
 ## Constraints
 
-### app-update::CON-001 The app's one outbound request (direct acceptance)
+### app-update::CON-001 The update's outbound requests (direct acceptance)
 
 Applies to: the app's own code, in the main process and the renderer. The update check, and the
-download of an update it found, are the only outbound requests the app makes, and both go to GitHub
-Releases (ADR-0032, the AGENTS.md outbound-request invariant). The renderer's content security policy
+download of an update it found, are the only outbound requests the app makes for updates, and both go to
+GitHub Releases (ADR-0032, the AGENTS.md outbound-request invariant); the app's other outbound requests
+are [plan-usage](plan-usage.md)'s, plan-usage::CON-001. The renderer's content security policy
 keeps allowing no remote origin. The app shows no statement about this request (ADR-0032 option 10,
 declined).
 

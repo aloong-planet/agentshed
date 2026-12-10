@@ -49,7 +49,7 @@ verified**.
 
 | # | Item | Status here | Location / verification |
 |---|---|---|---|
-| 1 | Only load secure content | **Not applicable** | The renderer loads no remote content. The app's one outbound request is the main process's update check and the download it finds, over HTTPS to GitHub Releases (ADR-0032); the package is applied only after the system updater checks its signature |
+| 1 | Only load secure content | **Not applicable** | The renderer loads no remote content. The main process's outbound requests are the update check and the download it finds, over HTTPS to GitHub Releases (ADR-0032), the package applied only after the system updater checks its signature; and Codex's plan usage read and sign-in refresh, over HTTPS to OpenAI (ADR-0059) |
 | 2 | No nodeIntegration for remote content | ✅ Default + no remote content | `createWindow` webPreferences |
 | 3 | contextIsolation | ✅ Explicitly on | As above |
 | 4 | sandbox | ✅ Explicitly on | As above |

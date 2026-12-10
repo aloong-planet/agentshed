@@ -232,8 +232,8 @@ current display day; it is also the N of the time window.
 ### Plan usage
 
 **Plan usage**:
-The share left of each of a side's subscription limits, and when each resets, as that side's agent last recorded
-it on this machine (ADR-0059). It is a share of an allowance the vendor counts, never computed from token usage.
+The share left of each of a side's subscription limits, and when each resets, as the vendor counts it: read from the
+vendor or from what the side's agent last recorded on this machine (ADR-0059), never computed from token usage.
 _Avoid_: usage (bare — that is token usage), quota (agy's word for one of its buckets), subscription balance
 
 **Limit window**:

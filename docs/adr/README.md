@@ -39,7 +39,7 @@ ADR conventions for this repository:
 | [0038](0038-test-layers.md) | Test layers: the data layer, the contract, e2e for what only the assembled app can show, and component tests for the rendering branches nothing else checks | Accepted |
 | [0041](0041-e2e-case-placement.md) | An e2e case goes in its feature's file, placed by the spec that holds the rule, and a shared helper in `e2e/support/`; no limit on file size | Accepted |
 | [0042](0042-packaged-build-refuses-launch-inputs.md) | A packaged build refuses every launch input outside an allow-list, and the packaging proves it | Accepted |
-| [0059](0059-plan-usage-from-the-agents-own-records.md) | Plan usage is read from what the agents themselves recorded on this machine, never fetched | Accepted |
+| [0059](0059-plan-usage-from-the-agents-own-records.md) | Plan usage: Claude Code's from its own record, Codex's from OpenAI with Codex's sign-in, refreshed and written back as Codex does | Accepted |
 
 ## Projects and sides
 
@@ -109,7 +109,7 @@ ADR conventions for this repository:
 | # | Decision | Status |
 |---|---|---|
 | [0031](0031-macos-release-line.md) | A notarized macOS release line, built in CI and mirrored to R2 | Accepted |
-| [0032](0032-app-updates.md) | App updates from GitHub Releases, offered rather than pushed — the app's one outbound request | Accepted |
+| [0032](0032-app-updates.md) | App updates from GitHub Releases, offered rather than pushed | Accepted |
 | [0050](0050-landing-page-in-this-repository.md) | The landing page is in Chinese and English | Accepted |
 | [0055](0055-download-count.md) | The download count is the disk image's downloads from GitHub and the download host, added up hour by hour in a statistics file that starts over only when absent | Accepted |
 | [0056](0056-download-count-collected-by-a-cloudflare-worker.md) | A Cloudflare Worker on a Cron Trigger collects the download count every hour, deployed from infra, and a workflow that holds no secret watches it | Accepted |

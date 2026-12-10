@@ -73,10 +73,11 @@ Website: [agentshed.aloongplanet.com](https://agentshed.aloongplanet.com)
 
 - It reads the files your coding agents leave on your Mac: their configuration, installed components,
   memories and session records.
-- It writes to them only when you install or uninstall a skill in a project. It never changes an agent's
-  configuration.
-- Its one use of the network is checking GitHub Releases for a new version of the app and downloading it.
-  Nothing about your projects or sessions leaves your Mac.
+- It writes to them only when you install or uninstall a skill in a project, and when it renews Codex's
+  sign-in the way Codex itself does. It never changes an agent's configuration.
+- It uses the network to check GitHub Releases for a new version of the app and download it, and to ask
+  OpenAI for Codex's plan usage with Codex's sign-in; each can be turned off in Settings. Nothing about your
+  projects or sessions leaves your Mac.
 
 ## Download and install
 
