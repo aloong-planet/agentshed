@@ -935,7 +935,8 @@ test('agents-overview::REQ-008/AC-04: killed while the window has focus, the app
 // e2e case reaches, as no seam fails the scan worker.
 //
 // Every scan of the run fails and its caller logs it: the startup scan once, and a scan that a focus starts before any
-// scan has succeeded (E1) once more. CI's window is shown and gets that focus; the window hidden here does not.
+// scan has succeeded (E1) once more. CI's window is shown and gets that focus; the window hidden here does not. Each scan's
+// plan usage read ahead of it fails as well and is logged once (plan-usage, Failure modes and boundaries).
 //
 // The display copy (restart sequence item 14): it is read at launch without the module, so the copy the working run
 // wrote restores; every write of it fails, so a change the run makes — a global skill's files listed, which needs no
@@ -966,8 +967,13 @@ test('an engine module that will not load fails the scan and every write of the 
     await expect(win.locator('.startup-display-hint')).toContainText('Showing previous data')
     await win.locator('.rail .ri').nth(1).click()
     await expect(win.locator('.side .row')).toHaveCount(1)
-    // Read again once the page has been used: only failed scans logged the module's failure
-    expect(logged().filter((line) => !/^\[(startup|auto-rescan)\] scan failed/.test(line))).toEqual([])
+    // Read again once the page has been used: only failed scans, and the plan usage read ahead of each, logged the
+    // module's failure
+    const aheadFailed = /^\[plan-usage\] reading plan usage ahead of the scan failed/
+    const scanFailed = /^\[(startup|auto-rescan)\] scan failed/
+    const counts = (): [number, number] => [logged().filter((line) => aheadFailed.test(line)).length, logged().filter((line) => scanFailed.test(line)).length]
+    await expect.poll(() => counts()[0] === counts()[1]).toBe(true)
+    expect(logged().filter((line) => !scanFailed.test(line) && !aheadFailed.test(line))).toEqual([])
 
     // A change to the copy made with focus, written at the blur and at the quit: both writes fail, and the copy on disk
     // stays the one the working run wrote
