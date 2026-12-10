@@ -89,8 +89,8 @@ export class PrefsStore {
       if (isAbsent(this.file)) return { ...DEFAULT_PREFS }
       console.error('[prefs] read failed, so no save will replace the file this run:', error)
       this.unreadable = true
-      // Off, unlike the other defaults: the default is on, and the app cannot know the user allowed them (AGENTS.md, on
-      // automatic update checks). Turning them on from here is the user asking, so that holds. The read of Codex's usage
+      // Off, unlike the other defaults: the default is on, and the app cannot know the user allowed them (AGENTS.md,
+      // Product boundaries). Turning them on from here is the user asking, so that holds. The read of Codex's usage
       // from OpenAI is off for the same reason (plan-usage::REQ-013/AC-02)
       return { ...DEFAULT_PREFS, autoCheckUpdates: false, codexUsageOnline: false }
     }
