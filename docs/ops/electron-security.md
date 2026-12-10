@@ -43,6 +43,13 @@ verified**.
   `searchSessionsArgs` and `uninstallSkillArgs` no longer pass the page's object on, and `installSkillArgs` checks and
   passes on its own copy of the sides list, refusing one with a hole or longer than the number of sides; the preference
   setters' pass-through is the one exception; every request the app makes is admitted as before
+- Partial re-pass: **2026-12-10**, for Codex's plan usage from OpenAI (ADR-0059) — the main process's second kind of
+  outbound request, two new IPC channels and one event; items 1, 7, 17 and 20 re-checked. 1: both requests go over
+  HTTPS from the main process through Electron's `net.fetch`; the token endpoint follows `oauth_provenance.issuer` in
+  Codex's own `auth.json` as Codex does, a file only its owner can write; the two `AGENTSHED_` URL seams are refused by
+  a packaged build (item 21). 7: the CSP is unchanged, the renderer makes neither request. 17: `setCodexUsageOnline`
+  goes through `checkedByPrefsHandlers` like the other preference setters and `getCodexSignInRefused` through `noArgs`.
+  20: the preload's listener for the refusal event discards `IpcRendererEvent` and checks the value is a boolean
 - When to redo: changing the main process's window / session / protocol / IPC configuration, the main process
   reading a new environment variable or switch, upgrading Electron's major version, introducing a new
   "render someone else's content" capability, or adding a packaging platform
