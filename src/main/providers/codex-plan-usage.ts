@@ -76,6 +76,6 @@ export function codexPlanUsage(reading: CodexReading | null): PlanUsageRead {
     else if (w !== null) windows.push(w)
   }
   if (windows.length === 0 && plan === undefined) return { problems }
-  const usage: PlanUsage = { ...(plan === undefined ? {} : { plan }), ...(windows.length > 0 ? { recordedAt: reading.at, windows } : { windows: [] }) }
+  const usage: PlanUsage = { ...(plan === undefined ? {} : { plan }), recordedAt: reading.at, windows }
   return { usage, problems }
 }

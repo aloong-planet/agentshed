@@ -36,11 +36,16 @@ export interface CodexOnlineDeps {
   onReading(usage: PlanUsage): void
   /** Whether OpenAI has refused Codex's sign-in for good (plan-usage::REQ-007/AC-04), when that changes */
   onRefused(refused: boolean): void
+  /** A signal that aborts a request after `ms`; AbortSignal.timeout when absent */
+  abortAfter?(ms: number): AbortSignal
 }
+
+/** The access and refresh tokens in effect */
+interface Tokens { access: string; refresh: string }
 
 /** A refresh whose tokens are not yet written back: the tokens it started from and those it returned */
 interface Unwritten {
-  from: { access: string; refresh: string }
+  from: Tokens
   renewed: Renewed
 }
 
@@ -84,15 +89,15 @@ export class CodexOnline {
 
   private async read(): Promise<void> {
     if (this.unwritten !== null) await this.writeUnwritten()
-    const signIn = await this.signIn()
+    let signIn = await this.signIn()
     if (signIn === null) return
-    let access = signIn.access
-    if (signIn.refresh !== undefined && refreshDue(access, this.deps.now())) {
+    if (signIn.refresh !== undefined && refreshDue(signIn.access, this.deps.now())) {
       const renewed = await this.refresh({ ...signIn, refresh: signIn.refresh }, 'proactive_expiry')
       if (renewed === 'refused') return
-      if (renewed !== null) access = renewed.access
+      // A recovery after a 401 starts from the tokens now in effect: the refresh token just used is spent
+      if (renewed !== null) signIn = { ...signIn, ...renewed }
     }
-    let reply = await this.get(access, signIn.account)
+    let reply = await this.get(signIn.access, signIn.account)
     if (reply === null) return
     if (reply.status === 401) {
       if (signIn.refresh === undefined) {
@@ -158,7 +163,7 @@ export class CodexOnline {
       return await this.deps.fetch(this.deps.usageUrl ?? USAGE_URL, {
         method: 'GET',
         headers: { Authorization: `Bearer ${access}`, 'chatgpt-account-id': account, Accept: 'application/json', 'User-Agent': this.deps.userAgent },
-        signal: AbortSignal.timeout(READ_TIMEOUT_MS)
+        signal: this.abortAfter(READ_TIMEOUT_MS)
       })
     } catch (e) {
       this.deps.log(`codex usage: OpenAI could not be reached: ${describe(e)}`)
@@ -166,15 +171,19 @@ export class CodexOnline {
     }
   }
 
-  /** Refreshes the sign-in and writes the tokens back: the access token to use; 'refused' when refused for good; null on
-   * any other failure */
-  private refresh(signIn: SignIn & { refresh: string }, reason: RefreshReason): Promise<{ access: string } | 'refused' | null> {
+  private abortAfter(ms: number): AbortSignal {
+    return this.deps.abortAfter?.(ms) ?? AbortSignal.timeout(ms)
+  }
+
+  /** Refreshes the sign-in and writes the tokens back: the tokens now in effect; 'refused' when refused for good; null
+   * on any other failure */
+  private refresh(signIn: SignIn & { refresh: string }, reason: RefreshReason): Promise<Tokens | 'refused' | null> {
     const renewing = this.renew(signIn, reason)
     this.renewing = renewing
     return renewing.finally(() => { if (this.renewing === renewing) this.renewing = null })
   }
 
-  private async renew(signIn: SignIn & { refresh: string }, reason: RefreshReason): Promise<{ access: string } | 'refused' | null> {
+  private async renew(signIn: SignIn & { refresh: string }, reason: RefreshReason): Promise<Tokens | 'refused' | null> {
     const request = refreshRequest(signIn, reason, this.deps.tokenUrl ?? TOKEN_URL)
     let reply: Response, body: string
     try {
@@ -182,7 +191,7 @@ export class CodexOnline {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': this.deps.userAgent },
         body: request.body,
-        signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS)
+        signal: this.abortAfter(REFRESH_TIMEOUT_MS)
       })
       body = await reply.text()
     } catch (e) {
@@ -208,7 +217,7 @@ export class CodexOnline {
     const from = this.unwritten?.from ?? { access: signIn.access, refresh: signIn.refresh }
     this.unwritten = { from, renewed: mergeRenewed(this.unwritten?.renewed, renewed) }
     await this.writeUnwritten()
-    return { access: renewed.accessToken ?? signIn.access }
+    return { access: renewed.accessToken ?? signIn.access, refresh: renewed.refreshToken ?? signIn.refresh }
   }
 
   /** Tries the write-back of the refresh not yet written; kept for the next read when it fails */

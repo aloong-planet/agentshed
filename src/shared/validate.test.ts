@@ -62,8 +62,8 @@ describe('validateSnapshot', () => {
       ]
     }
 
-    it('admits every window kind with its optional fields present and absent, a plan name alone, windows alone, and either source', () => {
-      for (const usage of [every, { plan: 'Pro', windows: [] }, { recordedAt: 5, windows: [{ kind: 'session', usedPercent: 1 }] },
+    it('admits every window kind with its optional fields present and absent, a plan name alone with or without a reading time, windows alone, and either source', () => {
+      for (const usage of [every, { plan: 'Pro', windows: [] }, { plan: 'Pro', recordedAt: 5, windows: [] }, { recordedAt: 5, windows: [{ kind: 'session', usedPercent: 1 }] },
         { ...every, source: 'provider' }, { ...every, source: 'record' }])
         expect(validateSnapshot(withUsage(usage))).toEqual({ ok: true })
     })
@@ -78,7 +78,7 @@ describe('validateSnapshot', () => {
       ['windows with no reading time', { windows: [{ kind: 'session', usedPercent: 1 }] }, { kind: 'type', path: `${at}.recordedAt`, expect: 'number' }],
       ['a reading time that is no number', { recordedAt: '5', windows: [{ kind: 'session', usedPercent: 1 }] },
         { kind: 'type', path: `${at}.recordedAt`, expect: 'number' }],
-      ['a reading time with no windows', { plan: 'Pro', recordedAt: 5, windows: [] }, { kind: 'type', path: `${at}.recordedAt`, expect: 'undefined' }],
+      ['a reading time with no windows that is no number', { plan: 'Pro', recordedAt: '5', windows: [] }, { kind: 'type', path: `${at}.recordedAt`, expect: 'number|undefined' }],
       ['a window that is no object', { recordedAt: 5, windows: ['session'] }, { kind: 'type', path: `${at}.windows[0]`, expect: 'object' }],
       ['a kind this build does not know', window({ kind: 'hourly' }), { kind: 'enum', path: `${at}.windows[0].kind`, value: 'hourly' }],
       ['a weekly window for one model with no name', window({ kind: 'weekly_scoped' }),

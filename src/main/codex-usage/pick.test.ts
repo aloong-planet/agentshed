@@ -13,9 +13,10 @@ describe('the Codex card shows the later reading, taken whole (plan-usage::REQ-0
     ['the provider\'s is later', provider(T + 1), record(T), 'provider'],
     ['the record is later', provider(T), record(T + 1), 'record'],
     ['the times are equal', provider(T), record(T), 'provider'],
-    ['only the provider\'s has a time', provider(T), record(), 'provider'],
-    ['only the record has a time', provider(), record(T), 'record'],
-    ['neither has a time', provider(), record(), 'provider']
+    ['only the provider\'s has a time (a copy saved before every Codex reading had one)', provider(T), record(), 'provider'],
+    ['only the record has a time (a copy saved before every Codex reading had one)', provider(), record(T), 'record'],
+    ['neither has a time (a copy saved before every Codex reading had one)', provider(), record(), 'provider'],
+    ['the provider\'s later one has a plan and no window', { plan: 'Pro 100', recordedAt: T + 1, windows: [], source: 'provider' } satisfies PlanUsage, record(T), 'provider']
   ])('when %s, that one shows', (_when, p, r, shown) => {
     expect(shownCodexPlanUsage(p, r)).toBe(shown === 'provider' ? p : r)
   })

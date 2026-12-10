@@ -117,6 +117,6 @@ describe('the Codex plan name (plan-usage, Implementation Decisions "Codex plan 
   })
 
   it('a plan with no window shows the name alone', () => {
-    expect(codexPlanUsage({ at: AT, raw: record({ primary: null }) }).usage).toEqual({ plan: 'Pro 100', windows: [] })
+    expect(codexPlanUsage({ at: AT, raw: record({ primary: null }) }).usage).toEqual({ plan: 'Pro 100', recordedAt: AT, windows: [] })
   })
 })

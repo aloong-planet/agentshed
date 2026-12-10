@@ -174,7 +174,7 @@ Applies to: a limit window whose reset time is at or before the present.
   `unauthorized_recovery` after a 401 (plan-usage::REQ-011/AC-04). It gives up after 45 s.
 - plan-usage::REQ-012/AC-03: A refresh answered 401, 400 with the code `invalid_grant`, or with the code
   `refresh_token_expired`, `refresh_token_reused` or `refresh_token_invalidated` is refused for good: no further
-  refresh or read is made until `auth.json` holds another refresh token. The code is the reply's `error` when a
+  refresh or read is made until `auth.json` holds another refresh token or Agentshed is launched again. The code is the reply's `error` when a
   string, else `error.code`, else `code`. Any other failure is logged, and the next read tries again.
 - plan-usage::REQ-012/AC-04: The tokens a refresh returns are written back to `auth.json` as Codex writes them: under an
   exclusive lock on `auth.lock` in Codex's directory (created if absent), `auth.json` is read again; unless it still
@@ -264,7 +264,7 @@ Antigravity (ADR-0059).
   | Field | Type | Meaning |
   |---|---|---|
   | `plan` | string, optional | The plan's display name |
-  | `recordedAt` | epoch milliseconds, optional | When the agent recorded the reading; present exactly when `windows` is not empty; a saved display copy breaking this is not restored |
+  | `recordedAt` | epoch milliseconds, optional | The reading's time (plan-usage::REQ-001/AC-02, AC-04); present whenever `windows` is not empty, and on every Codex reading, a Codex reading saved without one being the earlier under plan-usage::REQ-001/AC-05; a saved display copy with windows and no time, or a time that is no number, is not restored |
   | `windows` | list | The limit windows, in order |
   | `windows[].kind` | `session` / `weekly_all` / `weekly_scoped` / `other` / `minutes` | How the limit window is named |
   | `windows[].name` | string, optional | The agent's model, surface or group name, for `weekly_scoped` and `other` |

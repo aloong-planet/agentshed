@@ -143,8 +143,8 @@ never replaces my working build. The updater cannot work in an unpackaged app an
 
 ### app-update::REQ-003 The settings "Updates" section
 
-- app-update::REQ-003/AC-01: The settings page gains a third section, "Updates", after Language and
-  Appearance, in the same card-and-rows form. One card holds two rows. The first, "Check for updates
+- app-update::REQ-003/AC-01: The settings page's last section is "Updates", after the section of
+  [plan-usage](plan-usage.md)'s plan-usage::REQ-013/AC-01, in the same card-and-rows form. One card holds two rows. The first, "Check for updates
   automatically", has an On / Off segmented control. The second,
   "Current version" followed by the running version, has the result line and one button: "Check now",
   or "Install now" while an update is ready or installing (app-update::REQ-003/AC-04).

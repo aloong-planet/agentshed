@@ -40,6 +40,6 @@ export function providerPlanUsage(reply: unknown, at: number): PlanUsageRead {
     else if (w !== null) windows.push(w)
   }
   if (windows.length === 0 && plan === undefined) return { problems }
-  const usage: PlanUsage = { ...(plan === undefined ? {} : { plan }), ...(windows.length > 0 ? { recordedAt: at, windows } : { windows: [] }), source: 'provider' }
+  const usage: PlanUsage = { ...(plan === undefined ? {} : { plan }), recordedAt: at, windows, source: 'provider' }
   return { usage, problems }
 }

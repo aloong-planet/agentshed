@@ -1,7 +1,7 @@
 // The controller of the Codex usage read (plan-usage::REQ-011, REQ-012, REQ-013/AC-03, Failure modes), over an
 // in-memory Codex directory, a stand-in for the network and a clock of the test's. The system's proxy settings are
 // Electron's net.fetch, which this seam stands in for: not covered here (a gap; the e2e cases run through it).
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { PlanUsage } from '@shared/domain'
 import { CodexOnline, type CodexOnlineDeps } from './online'
 import type { SignInFile } from './write-back'
@@ -34,7 +34,9 @@ function setup(opts: { auth?: string | null; config?: string | null; enabled?: b
   let failWrites = opts.failWrites ?? 0
   let now = T0
   let enabled = opts.enabled ?? true
-  let around: ((url: string, next: () => Promise<Response>) => Promise<Response>) | null = null
+  let around: ((url: string, next: () => Promise<Response>, init: RequestInit) => Promise<Response>) | null = null
+  /** Each request's time limit and the stand-in for its timer, which the test runs out */
+  const timeouts: { ms: number; run: () => void }[] = []
   const answer = (a: Answer | undefined): Response => {
     if (a === undefined) throw new Error('no answer left')
     if (a instanceof Error) throw a
@@ -62,17 +64,22 @@ function setup(opts: { auth?: string | null; config?: string | null; enabled?: b
       const headers = Object.fromEntries(new Headers(init.headers).entries())
       calls.push({ url, method: init.method ?? 'GET', headers, ...(init.body === undefined ? {} : { body: JSON.parse(init.body as string) as unknown }) })
       const next = (): Promise<Response> => Promise.resolve().then(() => answer(url.includes('oauth') ? token.shift() : usage.shift()))
-      return around === null ? next() : around(url, next)
+      return around === null ? next() : around(url, next, init)
     },
     now: () => now,
     log: (line) => log.push(line),
     userAgent: 'Agentshed/9.9.9',
     onReading: (u) => readings.push(u),
-    onRefused: (r) => refused.push(r)
+    onRefused: (r) => refused.push(r),
+    abortAfter: (ms) => {
+      const c = new AbortController()
+      timeouts.push({ ms, run: () => { c.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError')) } })
+      return c.signal
+    }
   }
   const online = new CodexOnline(deps)
   return {
-    online, files, calls, reads, log, readings, refused,
+    online, files, calls, reads, log, readings, refused, timeouts,
     advance: (ms: number) => { now += ms },
     setEnabled: (on: boolean) => { enabled = on },
     /** Wraps each answer from the network, as the network would delay or the world would change around it */
@@ -183,6 +190,21 @@ describe('keeping the sign-in current (plan-usage::REQ-012)', () => {
     expect(s.readings).toHaveLength(1)
   })
 
+  it('a 401 after the refresh before the read recovers from the renewed tokens, not the rotated ones, and writes its own back', async () => {
+    const A2 = FRESH.replace('.s', '.s2'), A3 = FRESH.replace('.s', '.s3')
+    const s = setup({
+      auth: authJson(EXPIRING),
+      token: [{ status: 200, body: { access_token: A2, refresh_token: 'refresh-2' } }, { status: 200, body: { access_token: A3, refresh_token: 'refresh-3' } }],
+      usage: [{ status: 401, body: '' }, { status: 200, body: usageReply }]
+    })
+    await s.read()
+    expect(s.calls.map((c) => [c.method, (c.body as { refresh_token?: string } | undefined)?.refresh_token])).toEqual([['POST', 'refresh-1'], ['GET', undefined], ['POST', 'refresh-2'], ['GET', undefined]])
+    expect(s.calls[3]?.headers['authorization']).toBe(`Bearer ${A3}`)
+    expect(auth(s)).toMatchObject({ access_token: A3, refresh_token: 'refresh-3' })
+    expect(s.log).toEqual([])
+    expect(s.readings).toHaveLength(1)
+  })
+
   it('a second 401 after the refresh is logged, nothing new shown, and no further refresh is made', async () => {
     const s = setup({ usage: [{ status: 401, body: '' }, { status: 401, body: '' }] })
     await s.read()
@@ -288,6 +310,48 @@ describe('keeping the sign-in current (plan-usage::REQ-012)', () => {
     const started = Date.now()
     await stuck.online.settle(50)
     expect(Date.now() - started).toBeLessThan(1000)
+  })
+})
+
+describe('giving up (plan-usage::REQ-011/AC-02, REQ-012/AC-02, REQ-012/AC-05)', () => {
+  it('a read gives up after 20 s and a refresh after 45 s; either is logged and nothing new is shown', async () => {
+    const s = setup({ auth: authJson(EXPIRING) })
+    // A network that never answers: each request ends only when its signal aborts, as fetch does
+    s.around((_url, _next, init) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => { const why: unknown = init.signal?.reason; reject(why instanceof Error ? why : new Error(String(why))) })
+    }))
+    s.online.start()
+    await vi.waitFor(() => { expect(s.timeouts).toHaveLength(1) })
+    s.timeouts[0]?.run()
+    await vi.waitFor(() => { expect(s.timeouts).toHaveLength(2) })
+    s.timeouts[1]?.run()
+    await s.online.idle()
+    expect(s.timeouts.map((t) => t.ms)).toEqual([45_000, 20_000])
+    expect(s.calls.map((c) => c.method)).toEqual(['POST', 'GET'])
+    expect(s.readings).toEqual([])
+    expect(s.log).toEqual([
+      'codex usage: the refresh of Codex\'s sign-in could not reach OpenAI: The operation was aborted due to timeout',
+      'codex usage: OpenAI could not be reached: The operation was aborted due to timeout'
+    ])
+  })
+
+  it('quitting waits at most the refresh\'s 45 s when no time is given', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const s = setup({ auth: authJson(EXPIRING) })
+      s.around(() => new Promise(() => undefined))
+      s.online.start()
+      await vi.waitFor(() => { expect(s.calls).toHaveLength(1) })
+      let settled = false
+      const quitting = s.online.settle().then(() => { settled = true })
+      await vi.advanceTimersByTimeAsync(44_999)
+      expect(settled).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      await quitting
+      expect(settled).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

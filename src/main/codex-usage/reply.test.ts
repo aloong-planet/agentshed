@@ -102,7 +102,7 @@ describe('a malformed usage reply (plan-usage, Failure modes)', () => {
     expect(providerPlanUsage(reply({ plan_type: null }, { primary_window: null }), AT)).toEqual({ problems: [] })
   })
 
-  it('a reply with a plan and no window gives the plan alone, with no reading time', () => {
-    expect(providerPlanUsage(reply({}, { primary_window: null }), AT).usage).toEqual({ plan: 'Pro 100', windows: [], source: 'provider' })
+  it('a reply with a plan and no window gives the plan alone, at the time the reply arrived', () => {
+    expect(providerPlanUsage(reply({}, { primary_window: null }), AT).usage).toEqual({ plan: 'Pro 100', recordedAt: AT, windows: [], source: 'provider' })
   })
 })
