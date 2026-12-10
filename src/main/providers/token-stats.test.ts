@@ -5945,6 +5945,21 @@ describe('Codex\'s latest record read ahead of the scan (plan-usage::REQ-009/AC-
     expect(usedEarly()).toBe(60)
   })
 
+  // The read backwards holds no line, only what it has seen of the one it is in; a name a record must hold, cut by where
+  // one read ends and the next begins, is still found. Reads end every 256 KiB from the file's end, so the text after
+  // the record is sized to put that edge inside the name.
+  it.each(['"token_count"', '"rate_limits"'])('finds a record whose %s is cut by the edge between two reads', (name) => {
+    const f = mkLimitsRollout('sessions', 'rollout-edge', [{ at: '2026-12-07T10:00:00Z', used: 30 }])
+    const rec = JSON.stringify({ timestamp: '2026-12-07T11:00:00Z', type: 'event_msg', payload: { type: 'token_count', info: null, rate_limits: { limit_id: 'codex', primary: { used_percent: 70, window_minutes: 300, resets_at: 1796906586 } } } })
+    const edge = Buffer.byteLength(rec.slice(0, rec.indexOf(name))) + 5
+    const after = 256 * 1024 - (Buffer.byteLength(rec) + 1 - edge)
+    const fill = JSON.stringify({ timestamp: '2026-12-07T11:30:00Z', type: 'response_item', payload: { type: 'message', text: '' } })
+    const filler = fill.replace('"text":""', `"text":"${'x'.repeat(after - 1 - Buffer.byteLength(fill))}"`)
+    writeFileSync(f, `${readFileSync(f, 'utf8')}${rec}\n${filler}\n`)
+    expect(Buffer.byteLength(filler) + 1).toBe(after)
+    expect(usedEarly()).toBe(70)
+  })
+
   it('gives none when Codex has no rollouts', () => {
     expect(early()).toBeNull()
   })

@@ -72,7 +72,7 @@ import { createPrefsHandlers } from './prefs-handlers'
 import { buildMenuTemplate } from './app-menu'
 import { ERR, appError } from '@shared/errors'
 import { effectiveLanguage, type Language } from '@shared/i18n'
-import { withEarlyPlanUsage } from '@shared/early-plan-usage'
+import { changesPlanUsage, withEarlyPlanUsage } from '@shared/early-plan-usage'
 import { readPlanUsageAhead } from './plan-usage-ahead'
 import { APP_VERSION_ARG, KEPT_TURNS_ARG, LANG_ARG, SYS_LANGS_ARG, TREND_SPAN_ARG, UPDATES_ARG } from '@shared/ipc'
 import { DEFAULT_PREFS } from '@shared/prefs'
@@ -267,10 +267,12 @@ async function doScan(): Promise<Snapshot> {
       // Plan usage is read on its own, ahead of the scan's other work, and goes to the window as soon as it is read
       // (plan-usage::REQ-009/AC-03): asked first, the worker answers it while the scan runs. Once this scan's snapshot is
       // out, its own reading stands and the early one is dropped.
+      // A reading that changes nothing shown, as a rescan's mostly is, goes nowhere. One that does is not written to the
+      // display copy on its own: the scan's snapshot follows and is, and the next launch reads ahead again.
       const ahead = readPlanUsageAhead(() => worker.planUsage(realRoots()), (early) => {
         if (current) {
+          if (!changesPlanUsage(current, early)) return
           current = withEarlyPlanUsage(current, early)
-          persistDisplay()
         }
         mainWindow?.webContents.send(EVT.planUsage, early)
       })
