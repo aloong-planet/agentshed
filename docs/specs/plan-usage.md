@@ -198,7 +198,6 @@ only the agents' files (ADR-0059).
   `04710249`, `codex-rs/tui/src/subscription.rs`).
 - **The Codex reading across scans**: the scan keeps, for each rollout, its latest rate-limit record with the results
   it keeps between scans, so an unchanged rollout is not read again for it.
-
 - **The Codex reading ahead of the scan** (plan-usage::REQ-009/AC-03): the rollouts under `sessions` and
   `archived_sessions`, newest modification time first. Each plain rollout gives its last complete line that is an
   `event_msg` of type `token_count` with Codex's own `rate_limits` (plan-usage::REQ-001/AC-02) and a readable event time;

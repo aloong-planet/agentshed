@@ -302,8 +302,8 @@ them ([token-stats](token-stats.md), An archive a newer build wrote, says how a 
 
 ### agents-overview::REQ-008 Write the display copy while the window has no focus
 
-Applies to: every change to the display copy — a scan's snapshot and project statistics, a saved page,
-a registration the main process produced.
+Applies to: every change to the display copy — a scan's snapshot and project statistics, the plan usage read
+ahead of a scan, a saved page, a registration the main process produced.
 
 - agents-overview::REQ-008/AC-01: A change made while the window has focus is not written while it keeps
   focus. It is written when the window loses focus — to another application or window, or by being
