@@ -7,7 +7,7 @@
 
 mod antigravity;
 mod claude;
-mod codex;
+pub(crate) mod codex;
 mod grok;
 
 use std::any::Any;

@@ -35,10 +35,10 @@ const PLAN_NAMES: Readonly<Record<string, string>> = {
 }
 
 /** The plan's display name: the table's, a code not in it as given, none for null (plan-usage, Failure modes) */
-function planName(code: unknown, problems: string[]): string | undefined {
+export function planName(code: unknown, problems: string[], holder = 'the rate-limit record'): string | undefined {
   if (code === null || code === undefined || code === '') return undefined
   if (typeof code !== 'string') {
-    problems.push('the rate-limit record\'s plan_type is no string')
+    problems.push(`${holder}'s plan_type is no string`)
     return undefined
   }
   return Object.hasOwn(PLAN_NAMES, code) ? PLAN_NAMES[code] : code

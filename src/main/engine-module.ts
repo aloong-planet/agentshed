@@ -206,6 +206,14 @@ export interface EngineModule {
    * cycle); the promise settles once the file is replaced, and rejects with why it was not.
    */
   writeDisplayCopy(file: string, copy: unknown): Promise<void>
+  /**
+   * The write-back of Codex's sign-in (plan-usage::REQ-012/AC-04, engine/src/sides/codex/sign_in.rs): under the
+   * exclusive lock on `auth.lock` in Codex's directory `home` (created if absent), replaces its `auth.json` by
+   * `replacement`, written to a new file readable by its owner alone, synced and renamed over it, when the file still
+   * holds `expected` byte for byte. Settles true when written, false when it holds anything else or is gone (nothing
+   * written); rejects when the lock or the write fails.
+   */
+  replaceCodexSignIn(home: string, expected: Buffer, replacement: Buffer): Promise<boolean>
   /** Opens the token store in a settings directory for a cache structure version, making an empty one when there is
    * none to use */
   TokenStore: new (dir: string, version: number) => TokenStore
