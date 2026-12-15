@@ -989,15 +989,16 @@ read with macOS `footprint`.
 
 ## Implementation Decisions
 
-- **The saved trend choice**: four fields of the preference file. Builds that know only days write and read
-  `trendSpan` alone; they read 180 as 30, and a preference they save drops the other three.
+- **The saved trend choice**: four fields of the preference file, the counts token-stats::REQ-002/AC-01 offers and
+  `all` as the string `"all"`. Builds that know only days write and read `trendSpan` alone; they read 180 as 30,
+  and a preference they save drops the other three.
 
-  | Field | Values | Default | Meaning |
-  |---|---|---|---|
-  | `trendUnit` | `"day"`, `"week"`, `"month"` | `"day"` | the unit shown |
-  | `trendSpan` | `30`, `60`, `90`, `180` | `30` | the count of days |
-  | `trendWeeks` | `13`, `26`, `52`, `"all"` | `13` | the count of weeks |
-  | `trendMonths` | `12`, `24`, `48`, `"all"` | `12` | the count of months |
+  | Field | Values | Meaning |
+  |---|---|---|
+  | `trendUnit` | `"day"`, `"week"`, `"month"` | the unit shown |
+  | `trendSpan` | a count | the count of days |
+  | `trendWeeks` | a count or `"all"` | the count of weeks |
+  | `trendMonths` | a count or `"all"` | the count of months |
 
 - **Accounting**: see ADR-0005, ADR-0006 and ADR-0023 (the sides' total formulas differ and must not
   be copied from one another) and ADR-0019 for the third side's onboarding rules. ccusage reads the Claude Code,

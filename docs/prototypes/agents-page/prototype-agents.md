@@ -31,9 +31,8 @@ instruction files are named by file, not by side. The page answers the form of:
   month of the first recorded use, and never draws fewer bars than the smallest count) and its 「合计」 / per-side switch. A week runs Monday to
   Sunday and a month is a calendar month, the last bar being the current one so far; each unit keeps its own count. A
   bar is dimmed when none of its days is in the selected window, and the part of it that comes from archived days is
-  hatched; the
-  line counting the archived days; the per-model rows of the selected window; every
-  figure the window governs moving with it together; a window with no usage (today empty while history is not, or
+  hatched. Below the chart are the line counting the archived days and the per-model rows of the selected window.
+  Every figure the window governs moves with it together; a window with no usage (today empty while history is not, or
   no records at all);
 - Subagents: one merged list whose rows open the definition in a drawer, the drawer switching between the sides
   that define the name;
