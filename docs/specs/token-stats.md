@@ -21,7 +21,7 @@ all of them.
 
 ## User Stories
 
-1. As a user, I want the project overview to show the cumulative total, a selectable daily trend, the model
+1. As a user, I want the project overview to show the cumulative total, a trend by day, week or month, the model
    breakdown and the session list by default, so that entering a project tells me at a glance how much
    it burned and on what.
 2. As a user, I want the trend bars segmented by provider and switchable to a single side, so that I
@@ -33,8 +33,8 @@ all of them.
 5. As a user, I want the historical trend to survive the agent cleaning up source sessions, with a
    label, so that a long-term trend does not break.
 6. As a user, I want the numbers to reconcile against ccusage, so that I can trust them.
-7. As a user, I want to pick a time window — all history, today, the last 7 days, and the last N
-   days matching the chosen trend span — from the totals themselves rather than from a separate control, so that "what have I burned lately"
+7. As a user, I want to pick a time window — all history, today, the last 7 days, and the span
+   the trend draws — from the totals themselves rather than from a separate control, so that "what have I burned lately"
    is one click away and the answer to "how much" and the choice of "over what period" are the same
    object.
 8. As a user, I want everything the window governs to move together — each side's figure, the
@@ -365,29 +365,26 @@ all of them.
 
 **Sequence D: trend and axis rendering**
 - D1 The plotted calendar span follows token-stats::REQ-002/AC-02.
-- D1a A side newly in use has volume only on recent days. Combined mode shows it as a thin segment
-  (single-digit pixels at typical bar heights), and single-side mode leaves most of the window empty
-  with the axis labelling only its few data days under D6 — both are correct, and the thin-segment
-  case is what a new side's colour has to survive.
+- D1a A side newly in use has volume only on recent days. Combined mode shows it as a thin segment, and
+  single-side mode leaves most of the span empty, with labels under its few bars only (D6).
 - D2 Combined mode segments by provider in a fixed order (Anthropic → OpenAI → …), and the segments
   sum to the total; a zero value produces no empty segment.
 - D3 When one agent used several providers, split by provider rather than by agent side.
 - D4 Single-side mode counts only that side, and segmentation degenerates to one segment.
-- D5 A day with no data: total 0, no segments.
-- D6 The x axis labels data days only (days with usage under the current view): M/D for the first one
-  and at month changes, the day number alone otherwise; switching views changes the data day set (the
-  same day called twice with 0 and a positive value makes the label disappear and reappear).
+- D5 A day, week or month with no data: total 0, no segments.
+- D6 The x axis labels only bars with usage under the current view, so switching views changes which are
+  labelled. A day's label is M/D for the first one and at month changes, the day number alone otherwise;
+  a week's and a month's follow token-stats::REQ-008/AC-06.
 - D7 When space runs out, adjacent clusters drop every other one (dropping the right-hand member of a
   conflicting pair), and surviving labels stay pinned to bar centres; the first and last labels are
-  clamped inside the container; if a month-boundary label is dropped, the next surviving label in the
-  new month is promoted back to M/D.
-- D8 Extremely narrow windows: keep thinning but leave at least 1, without overlapping or spilling,
-  and the algorithm terminates.
+  clamped inside the container; if a label carrying a new month or year is dropped, the next surviving
+  label in it carries it instead.
+- D8 Extremely narrow windows: keep thinning but leave at least 1, without overlapping or spilling.
 - D9 No data at all → no labels.
 - D10 Chart span and totals-card highlighting compose as token-stats::REQ-002/AC-04 specifies.
 - D11 In combined mode, hovering a bar shows each provider's number and percentage; the legend lists
   only the providers that appear.
-- D12 Days outside the selected totals window are dimmed rather than removed, and the legend says so.
+- D12 While bars can be dimmed (D10), the legend says what dimming means.
 
 **Sequence E: automatic snapshot refresh**
 - E1 Triggers: window focus (only if at least a throttle window has passed since the last successful
@@ -406,66 +403,51 @@ all of them.
   of "crossing midnight" is needed.
 
 **Sequence G: the time window and the composition**
-- G1 Four windows — all history / today / the last 7 days / the last N days under
-  token-stats::REQ-002/AC-08 — presented as four cards
-  that are **themselves the selector**: the card shows that window's total and clicking it selects the
-  window. There is no separate control for the totals window; "how much" and "over what period" are one object. All
-  history is the default selection.
+- G1 Four windows — all history / today / the last 7 days / the trend's span under
+  token-stats::REQ-002/AC-08 — presented as four cards that are **themselves the selector**: the card
+  shows that window's total and clicking it selects the window. There is no separate control for the
+  totals window. All history is the default selection.
 - G2 The cards, trend and window highlighting share the current display-time anchor in
   token-stats::REQ-001. The snapshot timestamp records when the data was observed, not what day
   the user is viewing it on. All dependent regions move together.
 - G3 Everything the selection governs moves with it: each side's figure, the composition, the model
-  breakdown, and the trend's dimming (D10). Nothing that the selection governs may stay on a different
-  window.
-- G4 **All history and the trend chart deliberately disagree in span**, and the card says so in its
-  own label. The chart shows the selected 30, 60 or 90 calendar days; the cumulative total is every
-  day on record.
-- G5 A window with no usage: total 0, **no composition bar drawn** (a zero-width bar would be a
-  drawing of nothing), the model breakdown shows its empty state, and each side reads 0 while still
-  reporting itself as detected — detection is about whether the side is installed, which is
-  independent of whether it has burned anything.
+  breakdown, and the trend's dimming (D10).
+- G4 The all-history card is every day on record, whatever span the chart draws, and says so in its
+  own label.
+- G5 A window with no usage: total 0, **no composition bar drawn**, the model breakdown shows its empty
+  state, and each side reads 0 while still reporting itself as detected.
 - G6 Archived-only and retained (day, side) pairs take part in windows exactly like live ones, **in
   the cross-project view and in a project's own view alike** (ADR-0026): every figure derives from
   the effective row set — live rows for accepted (day, side) pairs, archive rows for archived-only
-  and retained ones — filtered by project where a project page asks. The archive stores the same
-  per-model, four-field rows with their project key, so a window covering only archived days still
-  yields a composition and a model breakdown on either page, and the two pages agree about the same
-  day by construction. A project page shows such a day's value, hatched under the same per-day rule
-  as the cross-project view.
+  and retained ones — filtered by project where a project page asks. A window covering only archived
+  days still yields a composition and a model breakdown on either page, and the two pages agree about
+  the same day. Both hatch archived-only usage by the same rule (token-stats::REQ-008/AC-03).
 - G15 **Retention has no marking**. A retained day is drawn exactly like any other day: no pattern,
   no note, no tooltip annotation, and the observed value appears nowhere in the interface. The
-  existing archived-only marking is unchanged — a day is hatched and counted in the note when the
-  archive holds it and no side has live rows on it.
-- G7 An entry carrying no timestamp cannot be attributed to any day, and therefore to any window. To
-  keep this from silently detaching a total from its own breakdown, **every figure on the page
-  derives from the same row set** — including all history and each side's total. The windowed
-  figures and the side totals are then equal by construction rather than by coincidence.
+  note counts only the days C9 lists.
+- G7 An entry carrying no timestamp cannot be attributed to any day, and so counts in all history and in
+  no other window. **Every figure on the page derives from the same row set**, all history and each
+  side's total included.
 - G8 The composition cuts the selected window's total into the three cross-side comparable buckets —
-  `input + cacheWrite` / `output` / `cacheRead` — which carry one meaning each on every side and
-  sum exactly to the total (the invariant in AGENTS.md). It is rendered **below the totals and
-  outside any card**: it decomposes the same number the side figures decompose, by a different axis,
-  so the two are siblings rather than one being contained in the other.
-- G9 The smallest bucket is a fraction of a percent of the total on real data. Percentages are
-  therefore part of the legend rather than something the reader infers from width, and each segment
-  keeps a minimum width so the smallest one exists on screen at all. The legend also carries the
-  absolute figure and states that cache writes are counted inside uncached input.
+  `input + cacheWrite` / `output` / `cacheRead` — which sum exactly to the total. It is rendered
+  **below the totals and outside any card**.
+- G9 The composition's legend carries each bucket's percentage and absolute figure and states that cache
+  writes are counted inside uncached input; each segment keeps a minimum width, so the smallest one
+  exists on screen.
 - G10 Composition colours: cache read blue, uncached input yellow, output green (ADR-0024).
-- G11 The selected totals-card identity is view state (the global trend-span preference has its
+- G11 The selected totals-card identity is view state (the trend choice has its
   own lifetime under token-stats::REQ-002/AC-05 and token-stats::REQ-002/AC-07): it survives switching
-  tabs within the page and is not persisted across restarts, matching how the session sort already behaves. On the project
-  detail page it is held while you stay in Projects, since the window is a lens the user holds rather than a property of one
-  project: switching projects, a stale project's note page or the not-in-snapshot state between two pages, and a session
+  tabs within the page and is not persisted across restarts. On the project
+  detail page it is held while you stay in Projects: switching projects, a stale project's note page or the
+  not-in-snapshot state between two pages, and a session
   opened and left, by the back control or by selecting a project in the list. It resets when you leave Projects, whichever
   way you come back, and a search hit's session arrives on the default.
 - G12 The window and the trend's side filter are **independent controls that compose**: selecting a
-  side narrows what the bars count (D4), selecting a window dims which bars are in scope (D10), and
+  side narrows what the bars count (D4), selecting a window dims bars (D10), and
   using both leaves a single-side chart with part of its span dimmed. Neither resets the other. The
-  window still governs the figures above the chart across all sides — the side filter is a property of
-  the chart alone, which is why it does not touch them.
+  window still governs the figures above the chart across all sides.
 - G13 A refresh arriving while a non-default window is selected (E1's automatic triggers) keeps the
-  selection and recomputes its figures against the new snapshot. The anchor may have moved, so "today"
-  can come to mean a different day than it did a moment ago; that is the intended behaviour and the
-  reason G2 gives the window and chart one shared display-time anchor.
+  selection and recomputes its figures against the new snapshot; the anchor may have moved (G2).
 - G14 This feature renders figures the application computed itself. It introduces no new point at
   which external content is rendered or loaded, so it adds no interaction surface beyond the controls
   named above.
@@ -474,103 +456,123 @@ all of them.
 
 ## Selectable trend span
 
-### token-stats::REQ-002 Select the daily chart span
+### token-stats::REQ-002 Select what the trend chart spans
 
-Applies to every Token daily bar chart, including the global Token tab and every project Overview.
-The confirmed layout uses inline numeric choices in the existing chart heading, with one global
-preference and a linked fourth totals card. The provider palette and daily grain stay unchanged.
+Applies to every Token trend chart, including the global Token tab and every project Overview. The trend
+choice is a unit (day, week or month) and, for each unit, its own count.
 
-- token-stats::REQ-002/AC-01: The heading presents exactly `30/60/90` inline, with each number
-  independently clickable and the selected number highlighted using the theme accent, stronger
+- token-stats::REQ-002/AC-01: The chart heading starts with a Day / Week / Month control in the form of the
+  side switch. The selected unit's counts follow inline: `30/60/90/180` days, `13/26/52/All` weeks,
+  `12/24/48/All` months. Each count is independently clickable, and the selected one is
+  highlighted using the theme accent, stronger
   weight and a persistent underline, including when not hovered. There are no spaces, horizontal button padding or gaps around the slashes.
-  The slashes are separators, not controls. There is no dropdown.
-- token-stats::REQ-002/AC-02: Selecting N draws N consecutive local calendar dates in ascending
-  order, ending on the shared current display day, including across month/year and daylight-saving
-  boundaries. Older rows and future rows are excluded; absent dates remain zero with no segments.
-- token-stats::REQ-002/AC-03: Expanding the span exposes existing historical daily values, including
-  archived values and their existing hatching. Combined/provider segmentation, single-side counting,
-  daily tooltips, and window-relative height scaling retain D2–D5 and ADR-0008 semantics.
-- token-stats::REQ-002/AC-04: Changing the span preserves the selected totals-card identity and the
-  chart's side filter. Selecting a totals card or side does not reset the span. All-history, today
-  and 7-day totals and their selected breakdowns are unaffected by a span-only change; the fourth
-  card follows token-stats::REQ-002/AC-08 and token-stats::REQ-002/AC-09. The side filter applies
-  only to bars, never to the totals cards. Dates outside the selected totals window are dimmed
-  without removing bars; all history dims none.
-- token-stats::REQ-002/AC-05: There is one global span for all Token daily charts. Changing it on
+  The slashes are separators, not controls. There is no dropdown. After the counts the heading says how a
+  bar is cut: local time zone, Monday to Sunday, or calendar months.
+- token-stats::REQ-002/AC-02: Selecting N draws N consecutive local calendar dates, Monday-to-Sunday weeks or
+  calendar months in ascending order, the last one holding the shared current display day, including across
+  month/year and daylight-saving boundaries. Older rows and future rows are excluded.
+- token-stats::REQ-002/AC-03: A longer span exposes the existing historical values, archived ones included.
+  Every bar's height is relative to the tallest bar drawn (ADR-0008).
+- token-stats::REQ-002/AC-04: Changing the trend choice preserves the selected totals-card identity and the
+  chart's side filter. Selecting a totals card or side does not reset the choice. All-history, today
+  and 7-day totals and their selected breakdowns are unaffected by it. The side filter applies
+  only to bars, never to the totals cards. A bar with no day inside the selected totals window is dimmed,
+  not removed; all history dims none.
+- token-stats::REQ-002/AC-05: There is one global trend choice for all Token trend charts. Changing it on
   either entry updates the other entry and every project when displayed, including already-mounted
   views. Switching pages, projects or tabs and receiving a new snapshot preserve that choice;
   there are no per-project or per-page overrides.
-- token-stats::REQ-002/AC-06: All spans fit the chart width with daily bars; 60/90-day bars use
-  tighter gaps. The date axis retains D6–D9/ADR-0009 semantics: data days only, correct month
-  context, no overlapping or out-of-container labels. The inline choices and linked card remain
+- token-stats::REQ-002/AC-06: Every span fits the chart width, the gaps between bars closing as the bars
+  grow many, with no overlapping or out-of-container label (D6–D9). The heading's controls and the linked card remain
   usable at the minimum supported window width, in all themes, both appearances and every UI
-  language. Copy and accessible names are localized; keyboard focus and the selected value are
+  language. Copy and accessible names are localized; keyboard focus, which a choice leaves on the control
+  it was made with, and the selected values are
   exposed through the existing accessible-control conventions.
 - token-stats::REQ-002/AC-07: A successful choice is saved as an application-owned preference.
   Quitting and reopening restores it for all charts and the fourth totals card. A fresh profile
-  defaults to 30. This is local application persistence; it does not require an account or login.
+  shows days, with the counts 30 days, 13 weeks and 12 months.
 - token-stats::REQ-002/AC-08: The fourth card remains a single card whose label is the localized
-  equivalent of “Last N days” and whose amount sums the effective usage rows for those same N
-  local calendar dates, for the current project or all projects as appropriate. It updates whenever
-  the global span changes, even when another totals card is active. Archived and retained usage,
-  zero dates and undated-row exclusion follow G5–G7 and ADR-0025; the value is not a multiple or
-  extrapolation of the 30-day total. The other three cards keep their existing meanings.
-- token-stats::REQ-002/AC-09: If the fourth card is active, changing N keeps it active and recomputes
-  its side totals, composition, model breakdown and heading for N days together with the chart
-  highlighting. Selecting that card after changing N uses the new N immediately. Its three
-  composition buckets continue to sum to its total. Changing N does not automatically select the
-  fourth card when another card is active.
-- token-stats::REQ-002/AC-10: An older preference file without the span field, or an invalid span
-  value, falls back to 30 without resetting valid theme/language/appearance preferences. A corrupt
-  preference file uses the existing preference-loading fallback without crashing. Saving the span
+  equivalent of “Last N days”, “Last N weeks”, “Last N months”, “All weeks” or “All months” and whose
+  amount sums the effective usage rows from the first day of the chart's first bar to the current display
+  day, for the current project or all projects as appropriate. It updates whenever
+  the trend choice changes, even when another totals card is active. Archived, retained and undated usage
+  follow G5–G7.
+- token-stats::REQ-002/AC-09: If the fourth card is active, changing the trend choice keeps it active and recomputes
+  its side totals, composition, model breakdown and heading together with the chart
+  highlighting. Selecting that card after a change uses the new span immediately. Changing the choice does
+  not automatically select the fourth card when another card is active.
+- token-stats::REQ-002/AC-10: In a preference file, the unit and each unit's count that is missing or invalid falls
+  back to its default on its own, without resetting the others or any
+  other preference. A corrupt
+  preference file uses the existing preference-loading fallback without crashing. Saving the trend choice
   preserves unrelated preferences and does not write agent configuration or accounting archives.
 - token-stats::REQ-002/AC-11: On rapid repeated selection, the last user choice wins across views
   and, once saved, after restart. A late initial preference read or an earlier save response must
   not overwrite a newer user choice. Snapshot refreshes and preference responses must not leave
-  the selected number, fourth-card label/amount and active breakdowns on different spans.
-- token-stats::REQ-002/AC-12: If saving fails, the current selection remains consistent across the
+  the selected unit and count, fourth-card label/amount and active breakdowns on different spans.
+- token-stats::REQ-002/AC-12: If saving fails, the current choice remains consistent across the
   open app and the existing localized save-error feedback reports the failure; the app must not
   claim that it was saved. On reopening, restore the last successfully persisted value (or the
-  default if none exists). Preference writes use the existing atomic save mechanism so an
-  interruption does not leave a partially written preference file.
+  default if none exists). An interrupted write leaves no partially written preference file.
 - token-stats::REQ-002/AC-13: With no first snapshot, the startup placeholder reserves the same
-  inline control and fourth-card geometry, displays the resolved saved/default span, and keeps
-  the chart control disabled. On first data or restored data, the card and chart use that span;
-  startup data arrival cannot reset it to 30. Reopening with a saved span requires no corrective
-  user click. Existing loading and restored-data states are reused.
+  inline controls and fourth-card geometry, displays the resolved saved/default choice, and keeps
+  the chart controls disabled; `All` draws its unit's smallest count of bars there. On first data or restored
+  data, the card and chart use that choice without a corrective user click.
+- token-stats::REQ-002/AC-14: Each unit keeps the count last chosen for it: switching to another unit and back
+  shows that count again.
+
+### token-stats::REQ-008 Read the trend by week and by month
+
+Applies to the charts of token-stats::REQ-002.
+
+- token-stats::REQ-008/AC-01: A week's or a month's bar, and each of its segments, is the sum over its days of
+  what the day chart draws for them. The last bar is the current week or month up to the current display day.
+- token-stats::REQ-008/AC-02: `All` starts at the week or month of the first day with usage among the rows
+  the page shows — on a project's page, that project's — whichever side the chart is filtered to, and draws at
+  least its unit's smallest count of bars.
+- token-stats::REQ-008/AC-03: Only usage of archived-only days (C9) is hatched. In a bar that holds both, each
+  provider's archived part is hatched and stacked below the rest of its segment; the colours and totals do not
+  change.
+- token-stats::REQ-008/AC-04: A bar's tooltip names a week by its first and last dates and a month by its name
+  and year, marks the current one as so far, and gives the year of a week that does not start in the
+  current year. The whole tooltip stays inside the pane at either end of the chart.
+- token-stats::REQ-008/AC-05: The tooltip of a bar whose days with usage in the current view are all
+  archived-only says it is archived; where only some are, it says how many days are.
+- token-stats::REQ-008/AC-06: A week's axis label is its Monday's month and day, with the year on the first
+  label after a year change and on the first label when its year is not the current one. A month's is its
+  name, with the year on the first label and on the first label of each new year.
+- token-stats::REQ-008/AC-07: The legend says whether a bar's height is a daily, weekly or monthly total and, for
+  weeks and months, that a dimmed bar lies wholly outside the selected window.
 
 ### Failure modes and boundaries: selection through restart
 
 | User operation sequence | Governing acceptance units |
 |---|---|
-| Fresh launch → no snapshot → first data; or reopen with saved 60/90 and restored data | token-stats::REQ-002/AC-07, token-stats::REQ-002/AC-13 |
+| Fresh launch → no snapshot → first data; or reopen with a saved choice and restored data | token-stats::REQ-002/AC-07, token-stats::REQ-002/AC-13 |
 | Choose 60 on global page → open project A → project B → return global page | token-stats::REQ-002/AC-05, token-stats::REQ-002/AC-08 |
 | Choose 30 → 90 → 60 while earlier preference reads/writes are outstanding → quit after save → reopen | token-stats::REQ-002/AC-07, token-stats::REQ-002/AC-11 |
+| Choose 26 weeks → months → weeks → quit → reopen | token-stats::REQ-002/AC-07, token-stats::REQ-002/AC-14 |
 | Change span with all history/today/7 days active; then select the fourth card; then change span again | token-stats::REQ-002/AC-04, token-stats::REQ-002/AC-08, token-stats::REQ-002/AC-09 |
-| Switch a chart to one side → change span → switch side again, including a side with no usage | token-stats::REQ-002/AC-03, token-stats::REQ-002/AC-04 |
-| Expand beyond available history, or open an empty project; include archived-only and retained dates | token-stats::REQ-002/AC-02, token-stats::REQ-002/AC-03, token-stats::REQ-002/AC-08 |
-| New snapshot arrives, scan fails, midnight passes, or time zone changes while viewing saved data | token-stats::REQ-002/AC-05, token-stats::REQ-002/AC-11, token-stats::REQ-001/AC-02; E3 retains existing data |
+| Switch a chart to one side → change span → switch side again, including a side with no usage | token-stats::REQ-002/AC-03, token-stats::REQ-002/AC-04, token-stats::REQ-008/AC-02 |
+| Expand beyond available history, or open an empty project; include archived-only and retained dates | token-stats::REQ-002/AC-02, token-stats::REQ-002/AC-03, token-stats::REQ-002/AC-08, token-stats::REQ-008/AC-02 |
+| New snapshot arrives, scan fails, midnight passes, or time zone changes while viewing saved data | token-stats::REQ-002/AC-05, token-stats::REQ-002/AC-11, token-stats::REQ-001/AC-02, E3 |
 | Upgrade an older profile, read an invalid value, save alongside an appearance change, or fail/interrupt a save | token-stats::REQ-002/AC-10, token-stats::REQ-002/AC-11, token-stats::REQ-002/AC-12 |
-| Switch language/theme or narrow the window with 90 days selected | token-stats::REQ-002/AC-01, token-stats::REQ-002/AC-06 |
-
-Entering/leaving a page does not create or destroy the global preference. Loading preferences,
-receiving saved/live data and changing the user's choice are independent events governed by the
-acceptance units above. The existing active-card and side-filter lifetimes stay as G11/G12 define.
+| Switch language/theme or narrow the window with the most bars drawn | token-stats::REQ-002/AC-01, token-stats::REQ-002/AC-06 |
 
 ## The trend's vertical axis
 
-### token-stats::REQ-007 Read a day's amount off the chart
+### token-stats::REQ-007 Read a bar's amount off the chart
 
-Applies to every Token daily bar chart.
+Applies to every Token trend chart.
 
 - token-stats::REQ-007/AC-01: The chart has a vertical axis at its left edge: 0 at the foot of the bars and
   round amounts of tokens above it, each label with a faint dashed line across the chart, behind the bars, at the
   height a bar of that amount reaches.
 - token-stats::REQ-007/AC-02: The labels are evenly spaced multiples of one step, from 0 to the last multiple
-  that does not exceed the largest day drawn. The step is the smallest of 1, 2 or 5 times a power of ten, and
+  that does not exceed the largest bar drawn. The step is the smallest of 1, 2 or 5 times a power of ten, and
   at least 1 token, that gives no more than five labels above 0.
-- token-stats::REQ-007/AC-03: The largest day is taken from the bars in view, so the labels change with the
-  span and the side filter, and not with the totals card. The axis leaves the bar heights of
+- token-stats::REQ-007/AC-03: The largest bar is taken from the bars in view, so the labels change with the
+  trend choice and the side filter, and not with the totals card. The axis leaves the bar heights of
   token-stats::REQ-002/AC-03 as they are: the tallest bar can rise above the last label.
 - token-stats::REQ-007/AC-04: A label writes its amount exactly, in k, M or B from a thousand, a million and a
   billion up, with no trailing zero (`500k`, `1.5M`, `2B`), the same in every UI language.
@@ -585,7 +587,7 @@ Applies to every Token daily bar chart.
 
 - token-stats::REQ-001/AC-01: Relative activity labels across overview, projects, detail, memory
   and sessions use current time, so data saved yesterday never reads as just observed on restart.
-- token-stats::REQ-001/AC-02: Today/7-day/selected-N-day totals, model/side/composition breakdowns,
+- token-stats::REQ-001/AC-02: Today, 7-day and trend-span totals, model/side/composition breakdowns,
   trend end date and selected-span highlighting use the same current display-time anchor;
   crossing midnight or changing time zone must not split their definition of today.
 - token-stats::REQ-001/AC-03: Stored observation timestamps and the archive's scan-day accounting
@@ -986,12 +988,15 @@ read with macOS `footprint`.
 
 ## Implementation Decisions
 
-- **Global preference and derived window**: the selected number is an app-owned preference. All
-  chart entries consume one shared choice. Keep the selected totals-card identity separate from its
-  resolved day count: the fourth card derives its window from the global span. Compute real amounts
-  from effective usage rows under ADR-0025, never from the prototype's mock scaling. The span lives
-  in the preferences alone, not in cached usage or archive structures; the accounting stamp and
-  parser rules do not depend on it.
+- **The saved trend choice**: four fields of the preference file. Builds that know only days write and read
+  `trendSpan` alone; they read 180 as 30, and a preference they save drops the other three.
+
+  | Field | Values | Default | Meaning |
+  |---|---|---|---|
+  | `trendUnit` | `"day"`, `"week"`, `"month"` | `"day"` | the unit shown |
+  | `trendSpan` | `30`, `60`, `90`, `180` | `30` | the count of days |
+  | `trendWeeks` | `13`, `26`, `52`, `"all"` | `13` | the count of weeks |
+  | `trendMonths` | `12`, `24`, `48`, `"all"` | `12` | the count of months |
 
 - **Accounting**: see ADR-0005, ADR-0006 and ADR-0023 (the sides' total formulas differ and must not
   be copied from one another) and ADR-0019 for the third side's onboarding rules. ccusage reads the Claude Code,
@@ -1208,11 +1213,13 @@ read with macOS `footprint`.
 - Restoring history on a machine that never had it: the restore script works from a cache snapshot
   of this application's own making, and no such snapshot exists on a machine whose agent rewrote
   its records before this application ever scanned them.
-- An arbitrary or custom date range. There are four card roles; the fourth follows the fixed
-  30/60/90 choices. A date picker is a different control
-  with different questions (what does it do to the daily chart, what does it do to a range with no
+- An arbitrary or custom date range. There are four card roles; the fourth follows the trend's
+  fixed choices. A date picker is a different control
+  with different questions (what does it do to the chart, what does it do to a range with no
   data, does it persist), and these card roles answer the question that prompted this —
   "what have I burned lately" — without any of them.
+- A week that starts on another day, or on the one the UI language's region uses: the same usage would add
+  up to other weekly figures after a change of language.
 - Sub-day granularity. "Today" is as fine as the windows go, because a day is as fine as the source
   records are cut for aggregation; an hourly window would have to re-derive from timestamps that the
   aggregation deliberately collapses.

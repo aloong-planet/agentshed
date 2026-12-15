@@ -1,6 +1,6 @@
 # ADR-0009: The trend x axis labels data days only, with the month shown where it is new
 
-- Status: Accepted (2026-07-31)
+- Status: Accepted (2026-12-16)
 
 ## Context
 
@@ -27,8 +27,9 @@ month change, and put each label under the bar it names.
 We adopt **option 1**. A day is labelled only if it has usage under the current view, so switching between the
 combined view and a single side changes the labels with the bars. The first visible label, and the first visible label
 after a month change, show month and day; the others show the day alone, and after any thinning the first surviving
-label of a new month shows its month again. Labels are centred under their bars, clamped at the axis ends and thinned
-from right to left where they would overlap.
+label of a new month shows its month again. When the bars stand for weeks or months the same rule holds, with
+labels that carry the year where it is new (token-stats::REQ-008/AC-06). Labels are centred under their bars, clamped
+at the axis ends and thinned from right to left where they would overlap.
 
 ## Consequences
 
@@ -42,7 +43,7 @@ from right to left where they would overlap.
 ## Sources
 
 The side-by-side prototype comparison of sparse, clustered and dense data at 640px and 415px with a width slider, and
-the owner's three rounds of rulings, 2026-07-31. Chart.js `autoSkip`, ECharts `axisLabel.hideOverlap` (v5.2),
-TradingView lightweight-charts tick-mark weighting, Highcharts `autoRotation` and `staggerLines`. At the 800px minimum
+the owner's three rounds of rulings, 2026-07-31; the week and month prototype the owner confirmed, 2026-12-16. Chart.js
+`autoSkip`, ECharts `axisLabel.hideOverlap` (v5.2), TradingView lightweight-charts tick-mark weighting, Highcharts `autoRotation` and `staggerLines`. At the 800px minimum
 window width the detail page has about 415px for the chart, where two staggered rows still label all 30 days and a
 single row of horizontal month-and-day labels on every day needs about 780px. `src/shared/axis.ts`.
