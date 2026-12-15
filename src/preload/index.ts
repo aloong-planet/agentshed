@@ -209,6 +209,7 @@ const api = {
     ipcRenderer.invoke(CMD.readMemoryFile, file) as Promise<CappedText>,
   copyText: (text: string): Promise<void> => ipcRenderer.invoke(CMD.copyText, text),
   revealSessionFile: (file: string): Promise<void> => ipcRenderer.invoke(CMD.revealSessionFile, file),
+  openProjectDir: (path: string): Promise<void> => ipcRenderer.invoke(CMD.openProjectDir, path),
   installSkill: (args: SkillInstallArgs): Promise<SkillLandingResult[]> =>
     ipcRenderer.invoke(CMD.installSkill, args) as Promise<SkillLandingResult[]>,
   skillHoldings: async (skillName: string): Promise<SkillHoldings> =>

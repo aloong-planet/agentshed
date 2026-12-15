@@ -11,6 +11,7 @@ import { skillsDirLoaders } from '@shared/skill-landing'
 import { projectDetailQueryKey, useProjectDetailQuery } from './project-detail-query'
 import { figuresFor, type WindowFigures } from './project-figures'
 import { SIDE_BADGE, SIDE_CHIP_LABEL, SIDE_FULL_NAME, SIDE_ORDER } from './side-badge'
+import { ProjectPath } from './ProjectPath'
 import { StaleNote } from './StaleNote'
 import { fmtTok, ModelBars, TotalsCards, TrendChart, useWindowLabel } from './TokenViz'
 import { sliceUsage, type UsageWindow } from '@shared/usage'
@@ -74,7 +75,7 @@ export function DetailPane({
             <span className="stale-tag">{t.detail.staleTag}</span>
             <StartupHint />
           </div>
-          <div className="det-path mono">{entry.path}</div>
+          <ProjectPath entry={entry} />
         </header>
         <div className="pane-body">
           <StaleNote entry={entry} />
@@ -137,7 +138,7 @@ function DetailPaneBody({
           {entry.stale && <span className="stale-tag">{t.detail.staleTag}</span>}
           <StartupHint />
         </div>
-        <div className="det-path mono">{entry.path}</div>
+        <ProjectPath entry={entry} />
         <nav className="tabs">
           {(
             [

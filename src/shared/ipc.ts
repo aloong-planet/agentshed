@@ -40,6 +40,9 @@ export const CMD = {
   /** Show a session's record file in Finder (session-view::US-001/AC-07): only a path the session read
    * allow-list admits, and only while the file is there */
   revealSessionFile: 'agentshed:reveal-session-file',
+  /** Open a project's directory in Finder (project-detail::REQ-006): only one the snapshot lists, and only shown, not
+   * opened, when the system would open it with another program (project-detail::CON-002) */
+  openProjectDir: 'agentshed:open-project-dir',
   /** Install a skill from the global library into a project (landed as a copy), once per landing directory */
   installSkill: 'agentshed:install-skill',
   /** Which landing directories of the snapshot's live projects already hold a skill name (the install picker's

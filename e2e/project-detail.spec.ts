@@ -4,7 +4,7 @@
 // Also not driven: the tab row over a failed detail fetch on a page drawn after a stale project's note (project-detail T10).
 // The row draws before that branch and reads no fetch result. Add a case when a seam can make the project detail read fail:
 // select a normal project from a note page on a tab other than Overview, and read that tab over an empty body.
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test'
@@ -17,6 +17,32 @@ import { projectRow } from './support/project-row'
 import { mkHome, box, exits, openHit, clickSearchSessions } from './support/search-home'
 
 const mainErrors = failOnMainErrors()
+
+/**
+ * What the app asks of the desktop, in order: the clipboard write and the two Finder calls are replaced at the Electron
+ * boundary with recorders, so a run neither overwrites the user's clipboard nor opens Finder. What the system would open a
+ * path with is asked of the real system on macOS; elsewhere Electron has no such call, and this one answers as macOS
+ * does for an ordinary directory and for one named `x.app`. `__refuse` makes the system refuse to open anything.
+ */
+async function recordDesktop(app: ElectronApplication): Promise<() => Promise<[string, string][]>> {
+  await app.evaluate(({ app: electronApp, clipboard, shell }) => {
+    const g = globalThis as unknown as { __asked: [string, string][]; __refuse: boolean }
+    g.__asked = []
+    g.__refuse = false
+    clipboard.writeText = (text: string) => { g.__asked.push(['copied', text]) }
+    shell.showItemInFolder = (path: string) => { g.__asked.push(['shown', path]) }
+    shell.openPath = (path: string) => {
+      if (g.__refuse) return Promise.resolve('refused')
+      g.__asked.push(['opened', path])
+      return Promise.resolve('')
+    }
+    if (process.platform !== 'darwin') {
+      electronApp.getApplicationInfoForProtocol = (url: string) =>
+        Promise.resolve({ path: url.endsWith('.app') ? url : 'the file manager' } as Electron.ApplicationInfoForProtocolReturnValue)
+    }
+  })
+  return () => app.evaluate(() => (globalThis as unknown as { __asked: [string, string][] }).__asked)
+}
 
 // A project only Grok registered still opens a working detail page: every section reads
 // Claude/Codex-shaped locations that simply do not exist there, and each degrades to its empty
@@ -98,6 +124,18 @@ test('a stale project opens as the note page: card only, chips per recording sid
   // (S4) Copying shows the transient confirmation
   await note.locator('.cpy').click()
   await expect(note.locator('.copied.on')).toBeVisible()
+
+  // The header's path buttons on a project with no directory (project-detail::REQ-006/AC-04): the path still copies, and
+  // the directory cannot be opened, for the reason its tooltip gives. The copy comes after the click on the disabled
+  // button, over the same page, so once it is recorded no open is still on its way
+  const asked = await recordDesktop(l.app)
+  const openDir = win.locator('.det-path [data-act="open-dir"]')
+  await expect(openDir).toHaveAttribute('aria-disabled', 'true')
+  await openDir.hover()
+  await expect(win.locator('[data-testid="action-tip"]')).toHaveText('The project directory no longer exists')
+  await openDir.click({ force: true })
+  await win.locator('.det-path [data-act="copy-path"]').click()
+  await expect.poll(asked).toEqual([['copied', triGhost]])
 
   // (S3/S5) The claude-only ghost: a single chip in each slot
   await win.locator('.side .row', { hasText: 'solo-ghost' }).click()
@@ -742,6 +780,95 @@ test('a project document is not readable: its link in the instructions shows the
     }, file)
     expect(await read(topic), 'the page registered its memory topic').toBe('Topic body\n')
     expect(await read(context)).toContain('memory-file-not-whitelisted')
+  } finally {
+    await closeApp(app)
+    rmSync(userData, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+// project-detail::REQ-006 and CON-002 along the user's path, in one launch: what each button asks of the desktop is
+// recorded at the Electron boundary (recordDesktop). The link's project leads to a directory macOS takes for an
+// application, so opening it would start one; the replaced project's path holds a script by the time it is asked for.
+test('the path in a project\'s header: copied as it reads, its directory opened in Finder, only shown when macOS would open it as something else, and never once it is not a listed directory', async () => {
+  mainErrors.allow(/project-dir-unreadable/)
+  mainErrors.allow(/project-dir-not-opened/)
+  mainErrors.allow(/project-not-listed/)
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'agentshed-e2e-path-')))
+  const [plain, bundle, link, replaced, stray, target] = ['plain', 'cal.app', 'link', 'replaced', 'stray', 'target.app'].map((n) => join(home, n))
+  const long = join(home, 'l'.repeat(200))
+  for (const dir of [plain, bundle, replaced, stray, target, long]) mkdirSync(dir)
+  symlinkSync(target, link)
+  writeFileSync(join(home, '.claude.json'), JSON.stringify({ projects: Object.fromEntries([plain, bundle, link, replaced, long].map((p) => [p, {}])) }))
+  const userData = makeUserData()
+  const { app } = await startApp({ userData, home, errors: mainErrors.errors })
+  try {
+    const win = await app.firstWindow()
+    const asked = await recordDesktop(app)
+    const path = win.locator('.det-path .det-path-v')
+    const copy = win.locator('.det-path [data-act="copy-path"]')
+    const open = win.locator('.det-path [data-act="open-dir"]')
+    const tip = win.locator('[data-testid="action-tip"]')
+    const select = async (dir: string): Promise<void> => {
+      await win.locator('.side .row', { hasText: dir.slice(home.length + 1) }).click()
+      await expect(path).toHaveText(dir)
+    }
+    await win.locator('.rail .ri').nth(1).click()
+    await select(plain)
+
+    // Both buttons, right after the path (AC-01), each named by its tooltip
+    expect(await win.locator('.det-path .sact').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label'))))
+      .toEqual(['Copy project path', 'Open the project directory in Finder'])
+    const [pathBox, copyBox] = [await path.boundingBox(), await copy.boundingBox()]
+    if (pathBox === null || copyBox === null) throw new Error('the path or its buttons are not rendered')
+    expect(copyBox.x - (pathBox.x + pathBox.width)).toBeGreaterThan(0)
+    expect(copyBox.x - (pathBox.x + pathBox.width)).toBeLessThan(16)
+    await open.hover()
+    await expect(tip).toHaveText('Open the project directory in Finder')
+
+    // The directory itself opens (AC-03); the path is copied as it reads, with the check (AC-02)
+    await open.click()
+    await expect.poll(asked).toEqual([['opened', plain]])
+    await copy.click()
+    await expect.poll(asked).toEqual([['opened', plain], ['copied', plain]])
+    await expect(copy).toHaveClass(/\bdone\b/)
+    const copiedAt = Date.now()
+    await expect(tip).toHaveText('Copied')
+    // The check stays with the project it was made on. Read once, inside its 1.5 s: it goes by itself after that
+    await select(bundle)
+    const nextClass = await copy.getAttribute('class')
+    if (Date.now() - copiedAt >= 1500) throw new Error('the next page arrived after the check would have gone: this read proves nothing')
+    expect(nextClass, 'the next project\'s button carries no check').not.toMatch(/\bdone\b/)
+
+    // A directory macOS takes for an application is shown, not opened, named so itself or reached by a link (CON-002/AC-02)
+    await open.click()
+    await expect.poll(async () => (await asked()).slice(2)).toEqual([['shown', bundle]])
+    await select(link)
+    await open.click()
+    await expect.poll(async () => (await asked()).slice(3)).toEqual([['shown', target]])
+
+    // A long path wraps and leaves its buttons inside the pane (AC-01)
+    await select(long)
+    const right = await open.evaluate((b) => b.getBoundingClientRect().right - (b.closest('.pane-head') as HTMLElement).getBoundingClientRect().right)
+    expect(right).toBeLessThanOrEqual(0)
+
+    // The system refuses, and a directory replaced by a file since the scan: each the error toast (AC-05)
+    await app.evaluate(() => { (globalThis as unknown as { __refuse: boolean }).__refuse = true })
+    await select(plain)
+    await open.click()
+    await expect(win.locator('.toast.err', { hasText: 'Cannot open it in Finder: The system refused to open the project directory' })).toBeVisible()
+    await app.evaluate(() => { (globalThis as unknown as { __refuse: boolean }).__refuse = false })
+    await select(replaced)
+    rmSync(replaced, { recursive: true })
+    writeFileSync(replaced, '#!/bin/sh\n', { mode: 0o755 })
+    await open.click()
+    await expect(win.locator('.toast.err', { hasText: 'Cannot open it in Finder: The project directory can no longer be read' })).toBeVisible()
+
+    // A directory that is no project is refused over the channel itself (CON-002/AC-01)
+    expect(await win.evaluate(async (dir) => {
+      try { await window.agentshed.openProjectDir(dir); return 'opened' } catch (e) { return (e as Error).message }
+    }, stray)).toContain('project-not-listed')
+    expect(await asked(), 'none of the three asked anything of the desktop').toHaveLength(4)
   } finally {
     await closeApp(app)
     rmSync(userData, { recursive: true, force: true })

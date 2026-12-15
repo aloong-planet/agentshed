@@ -148,8 +148,9 @@ never writes to any agent's registry; it tells the user what happened and hands 
 
 **Cross-cutting**
 - R1 A file the page shows is read on demand only through an allow-list, which closes the
-  arbitrary-path read hole: on this page it holds the memory files the page lists (memory-view), and
-  the page opens nothing in another application.
+  arbitrary-path read hole: on this page it holds the memory files the page lists (memory-view). The
+  page opens nothing in another application but the project's own directory
+  (project-detail::CON-002).
 - R3 **A rendered markdown link must never navigate the whole window** (in dev, falling back to
   index.html looks like "returning to the home page"; in the packaged build it leaves a blank screen;
   both lose all app state). External http(s) links go to the system browser, and the main process's
@@ -284,6 +285,29 @@ while its page copy restores; that page then shows its copy's figures until the 
 and never another project's. The same holds whenever the window holds no figures at all — none saved,
 and no scan completed yet.
 
+## The path in the header
+
+### project-detail::REQ-006 Copying a project's path and opening its directory
+
+Applies to: the path in the header of a project's page, the stale note page (A2) included.
+
+- project-detail::REQ-006/AC-01: Two buttons stand right after the path, in this order: copy the
+  project path, open the project directory in Finder. They have the form, tooltips included, of the
+  session page header's buttons ([session-view::US-001/AC-02](session-view.md) and that spec's UI
+  decisions for the header). A path too long for one line wraps, and its buttons stay inside the pane.
+- project-detail::REQ-006/AC-02: Copying puts the path on the clipboard exactly as the header shows
+  it, and nothing else. A copy that succeeds is shown as
+  [session-view::US-001/AC-06](session-view.md) has it, and the check does not follow to another
+  project's page.
+- project-detail::REQ-006/AC-03: Opening shows the directory's own contents, in the file manager macOS
+  opens directories with, except for the directories project-detail::CON-002/AC-02 has shown instead.
+- project-detail::REQ-006/AC-04: On a stale project's page the path is still copied, and the open button
+  is disabled: its tooltip says, in place of its name, that the project directory no longer exists, and
+  clicking it does nothing.
+- project-detail::REQ-006/AC-05: When the path no longer leads to a directory as it is asked for, the
+  system refuses to open it, or the clipboard refuses a copy, the error toast says so; nothing else on
+  the page changes.
+
 ## Constraints
 
 ### project-detail::CON-001 Which directories a project's detail is asked for and read for
@@ -307,6 +331,20 @@ skills directory ([skills-view](skills-view.md) C9).
   snapshot lists, by AC-01's rule. A snapshot that no longer lists the project on screen refetches
   nothing for it, the exception to T3: its page leaves for the not-in-snapshot state (S7), and if the
   project comes back its page is a cached visit (T2).
+
+### project-detail::CON-002 What the page has the system open
+
+Applies to: opening a project's directory (project-detail::REQ-006/AC-03).
+
+- project-detail::CON-002/AC-01: Only a directory the snapshot lists as a project is opened or shown, by
+  the rule of project-detail::CON-001/AC-01, judged when the request arrives and again before the system
+  is asked. A request for any other path gets its own error, and nothing is opened or shown.
+- project-detail::CON-002/AC-02: A directory is opened only when macOS opens it with the program it opens
+  the home directory with. One it opens with another program, or whose program cannot be told, is shown
+  selected in Finder and not opened: macOS takes an ordinary directory named `x.app` for an application,
+  and one named `x.xcodeproj` for Xcode's (measured, 2026-12-15).
+- project-detail::CON-002/AC-03: A path that is a link is judged, and opened or shown, as the directory it
+  leads to. A path that leads to a file is neither opened nor shown.
 
 ## Implementation Decisions
 

@@ -1902,7 +1902,7 @@ test('the session page header: the session ID, copying it and the resume command
   const copied = (): Promise<string[]> => l.app.evaluate(() => (globalThis as unknown as { __copied: string[] }).__copied)
   const revealed = (): Promise<string[]> => l.app.evaluate(() => (globalThis as unknown as { __revealed: string[] }).__revealed)
   const btn = (act: string) => win.locator(`.pane-head .sact[data-act="${act}"]`)
-  const tip = win.locator('[data-testid="session-tip"]')
+  const tip = win.locator('[data-testid="action-tip"]')
   const away = (): Promise<void> => win.mouse.move(5, 5)
   const openRow = async (title: string): Promise<void> => {
     await win.locator('.pane-body .card .se', { hasText: title }).click()
@@ -2166,7 +2166,7 @@ test('Antigravity sessions: AG rows and forks, a fork\'s page with its banner, h
   const copied = (): Promise<string[]> => l.app.evaluate(() => (globalThis as unknown as { __copied: string[] }).__copied)
   const revealed = (): Promise<string[]> => l.app.evaluate(() => (globalThis as unknown as { __revealed: string[] }).__revealed)
   const btn = (act: string) => win.locator(`.pane-head .sact[data-act="${act}"]`)
-  const tip = win.locator('[data-testid="session-tip"]')
+  const tip = win.locator('[data-testid="action-tip"]')
   const forkTitle = 'In one short sentence, which function in calc.py is the simp…'
   const FORK_ID = MEASURED_TRANSCRIPT_ID.forkRewound
 

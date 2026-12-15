@@ -428,6 +428,12 @@ export const zh = {
   /** The project detail tabs (ticket 08) */
   detail: {
     notInSnapshot: '项目不在快照中(请在列表中选择其他项目)',
+    /** The two buttons beside the path in the header (project-detail::REQ-006), and why a stale project's directory
+     * cannot be opened */
+    copyPath: '复制项目路径',
+    openDir: '在 Finder 中打开项目目录',
+    dirGone: '项目目录已不存在',
+    openDirFailed: (detail: string) => `无法在 Finder 中打开:${detail}`,
     staleTag: '失效',
     /** The stale note page (spec project-detail sequence S). `{sides}` is the chip slot — one
      * complete sentence per language, the slot moving with each language's word order (the RichText
@@ -574,6 +580,8 @@ export const zh = {
     pluginRootNotRegistered: '插件包根不在登记集,请等待扫描完成',
     projectNotOpened: '项目未打开,请先打开项目详情',
     projectNotListed: '目录不是本 app 的项目',
+    projectDirUnreadable: '项目目录已不可读(被移动或删除?)',
+    projectDirNotOpened: '系统拒绝打开项目目录',
     skillPackageUnavailable: 'skill 包不可用或不在允许根下',
     skillFileNotWhitelisted: 'skill 文件路径不在白名单',
     skillFileUnreadable: 'skill 文件不可读',
