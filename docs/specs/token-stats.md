@@ -564,7 +564,7 @@ acceptance units above. The existing active-card and side-filter lifetimes stay 
 Applies to every Token daily bar chart.
 
 - token-stats::REQ-007/AC-01: The chart has a vertical axis at its left edge: 0 at the foot of the bars and
-  round amounts of tokens above it, each label with a faint line across the chart, behind the bars, at the
+  round amounts of tokens above it, each label with a faint dashed line across the chart, behind the bars, at the
   height a bar of that amount reaches.
 - token-stats::REQ-007/AC-02: The labels are evenly spaced multiples of one step, from 0 to the last multiple
   that does not exceed the largest day drawn. The step is the smallest of 1, 2 or 5 times a power of ten, and
