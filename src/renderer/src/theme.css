@@ -1684,7 +1684,7 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  border-bottom: 1px dashed var(--line-strong);
+  border-bottom: 1px dashed var(--line);
 }
 .ytick > span {
   position: absolute;
