@@ -2606,18 +2606,39 @@ mark {
 .gsearch .pane-head .sbar {
   margin-bottom: 12px;
 }
+/* A card row that takes the keyboard focus is scrolled clear of the pinned heading: the heading's height, and a
+   little. On the rows rather than as the body's scroll padding, which would move the headings themselves too */
+.gsearch .grp .row-btn {
+  scroll-margin-top: 36px;
+}
+/* A project's heading and its cards */
+.pg {
+  margin-top: 14px;
+}
+.shead + .pg {
+  margin-top: -4px;
+}
+/* Folded headings stand close together, so that many projects fit in view at once */
+.pg:has(> .ph[aria-expanded='false']) + .pg {
+  margin-top: 0;
+}
 /* The heading is a button: the browser's own button look is reset here, and its width set, since a button
-   shrinks to its content where the whole row is to take the click */
+   shrinks to its content where the whole row is to take the click.
+   It is pinned while its project's cards scroll: the offset undoes .pane-body's top padding, which a sticky box
+   is otherwise held below, and the spacing around its text is padding on an opaque ground as wide as the
+   cards, so that no card shows above or beside it */
 .ph {
+  position: sticky;
+  top: -16px;
   display: flex;
   align-items: center;
   gap: 6px;
-  width: calc(100% - 4px);
+  width: 100%;
   min-width: 0;
-  margin: 18px 2px 7px;
-  padding: 0;
+  margin: 0;
+  padding: 4px 2px 7px;
   border: 0;
-  background: transparent;
+  background: var(--bg);
   color: inherit;
   font: inherit;
   font-size: 12.5px;
@@ -2625,12 +2646,12 @@ mark {
   text-align: left;
   cursor: pointer;
 }
-.shead + .ph {
-  margin-top: 4px;
+.ph[aria-expanded='false'] {
+  padding-bottom: 3px;
 }
-/* Folded headings stand close together, so that many projects fit in view at once */
-.ph[aria-expanded='false'] + .ph {
-  margin-top: 0;
+/* Inside its own box: pinned, the box lies against the edge the body clips at */
+.ph:focus-visible {
+  outline-offset: -2px;
 }
 .ph svg {
   flex: none;

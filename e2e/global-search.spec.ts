@@ -1,8 +1,9 @@
 // E2E: global search (docs/specs/global-search.md) under the built Electron app, over a fixture home — the
-// rail item and the page, typing and the grouped results, folding the projects, the reading state, a hit opening its session
-// inside its project, the page kept for the run, the results following the data, the session page's two
-// exits from a hit — back to the results as left, or on into the project — each kept on one line, and ⌘⇧F with
-// the Edit menu's "Search Sessions…" opening the page with the focus in its box.
+// rail item and the page, typing and the grouped results, folding the projects and the heading pinned while its
+// project is looked through, the reading state, a hit opening its session inside its project, the page kept for the
+// run, the results following the data, the session page's two exits from a hit — back to the results as left, or on
+// into the project — each kept on one line, and ⌘⇧F with the Edit menu's "Search Sessions…" opening the page with the
+// focus in its box.
 //
 // Known gaps, recorded rather than faked:
 //   - The untitled fallback (US-001/AC-06) is unreachable: every listed session has a title, since the
@@ -367,6 +368,110 @@ test('folding the projects: one by its heading, all by the header control; kept 
     await control.click()
     await control.click()
     await expect(cards).toHaveCount(7)
+    expect(l.errors).toEqual([])
+  } finally {
+    await close(l, home)
+  }
+})
+
+test('the heading of the project being looked through stays at the top, until its last card has gone by; folded from there it keeps its place, and it hides no focused hit (US-005)', async () => {
+  const { home } = mkHome()
+  const l = await launch(home)
+  const { win } = l
+  const heading = (name: string) => win.locator('.gsearch .ph', { hasText: name })
+  // Where a heading's box is, from the top edge of the scrolling body; `+ 0` since a hair above it rounds to -0, which
+  // toBe tells from 0
+  const at = (name: string) => heading(name).evaluate((el) => {
+    const top = (el.closest('.pane-body') as HTMLElement).getBoundingClientRect().top
+    const r = el.getBoundingClientRect()
+    return { top: Math.round(r.top - top) + 0, bottom: Math.round(r.bottom - top) + 0 }
+  })
+  // What is drawn along the body's top edge, over the cards' whole width: the heading's name, or the element in its place
+  const topEdge = () => body(win).evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const c = (el.querySelector('.grp') as HTMLElement).getBoundingClientRect()
+    return [c.left + 1, (c.left + c.right) / 2, c.right - 1].map((x) => {
+      const hit = document.elementFromPoint(x, r.top + 1)
+      return hit?.closest('.ph')?.querySelector('.pn')?.textContent ?? hit?.className
+    })
+  })
+  // The mouse itself: a locator's click scrolls its target into view first, and where the page scrolls is the question
+  const clickHeading = async (name: string) => {
+    const b = await heading(name).boundingBox()
+    if (!b) throw new Error(`${name}'s heading is not drawn`)
+    await win.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+  }
+  const scrollTo = async (top: number) => {
+    await body(win).evaluate((el, t) => { el.scrollTop = t }, top)
+    await expect.poll(() => body(win).evaluate((el) => Math.round(el.scrollTop))).toBe(top)
+  }
+  try {
+    await searchItem(win).click()
+    await box(win).fill('on')
+    await win.locator('.gsearch .shead .seg button', { hasText: 'Oldest first' }).click()
+    // One long project, then many short ones
+    await expect(headings(win)).toHaveCount(24)
+    await expect(headings(win).nth(0)).toHaveText('target-proj')
+    await expect(headings(win).nth(1)).toHaveText('fork-proj')
+    const start = (await at('target-proj')).top
+    expect(start).toBeGreaterThan(0)
+
+    // Amid the long project: its heading at the top edge, no card above or beside it (AC-06)
+    await scrollTo(1500)
+    expect((await at('target-proj')).top).toBe(0)
+    expect(await topEdge()).toEqual(['target-proj', 'target-proj', 'target-proj'])
+    // Opaque, so the cards passing under it do not show through: the window's own ground
+    expect(await heading('target-proj').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+      await win.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    )
+    await win.screenshot({ path: 'e2e-out/global-search-pinned-light.png' })
+    await win.emulateMedia({ colorScheme: 'dark' })
+    await win.screenshot({ path: 'e2e-out/global-search-pinned-dark.png' })
+    await win.emulateMedia({ colorScheme: 'light' })
+
+    // A hit under the heading that takes the keyboard focus comes out from under it (AC-08)
+    const under = await body(win).evaluate((el) => {
+      const edge = (el.querySelector('.ph') as HTMLElement).getBoundingClientRect().bottom
+      const hits = [...el.querySelectorAll<HTMLElement>('.hit')]
+      const next = hits.findIndex((h) => h.getBoundingClientRect().top >= edge)
+      hits[next].focus({ preventScroll: true })
+      return { next, covered: edge - hits[next - 1].getBoundingClientRect().top }
+    })
+    expect(under.covered).toBeGreaterThan(0)
+    await win.keyboard.press('Shift+Tab')
+    const focused = body(win).locator('.hit').nth(under.next - 1)
+    await expect(focused).toBeFocused()
+    await expect.poll(() => focused.evaluate((el) =>
+      el.getBoundingClientRect().top - (document.querySelector('.gsearch .ph') as HTMLElement).getBoundingClientRect().bottom
+    )).toBeGreaterThanOrEqual(0)
+
+    // The next project's heading pushes it out, then takes the top edge (AC-06)
+    await scrollTo(1500)
+    const next = 1500 + (await at('fork-proj')).top
+    await scrollTo(next - 10)
+    expect((await at('fork-proj')).top).toBe(10)
+    expect((await at('target-proj')).bottom).toBeLessThanOrEqual(10)
+    await scrollTo(next + 10)
+    expect((await at('fork-proj')).top).toBe(0)
+    expect(await topEdge()).toEqual(['fork-proj', 'fork-proj', 'fork-proj'])
+
+    // Folded from the top edge, the project keeps its heading there, the next one right below it (AC-07)
+    await scrollTo(1500)
+    await clickHeading('target-proj')
+    await expect(heading('target-proj')).toHaveAttribute('aria-expanded', 'false')
+    await expect.poll(async () => (await at('target-proj')).top).toBe(0)
+    expect((await at('fork-proj')).top).toBe((await at('target-proj')).bottom)
+    // The chevron's turn over, for the screenshot
+    await expect.poll(() => heading('target-proj').locator('.cv').evaluate((el) => el.getAnimations().length)).toBe(0)
+    await win.screenshot({ path: 'e2e-out/global-search-pinned-then-folded-light.png' })
+    // Opened again, it shows its cards from the first, under the same heading
+    await clickHeading('target-proj')
+    await expect(heading('target-proj')).toHaveAttribute('aria-expanded', 'true')
+    await expect.poll(async () => (await at('target-proj')).top).toBe(0)
+    const first = await body(win).evaluate((el) =>
+      (el.querySelector('.grp') as HTMLElement).getBoundingClientRect().top - (el.querySelector('.ph') as HTMLElement).getBoundingClientRect().bottom
+    )
+    expect(Math.round(first) + 0).toBe(0)
     expect(l.errors).toEqual([])
   } finally {
     await close(l, home)

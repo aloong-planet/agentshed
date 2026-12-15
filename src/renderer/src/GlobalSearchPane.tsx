@@ -1,7 +1,8 @@
 // The global search page (global-search spec): the questions of every listed session in every project,
 // searched as the user types, the hits grouped by project and then by session. The frame is the Agents page's
 // — a header holding the title, its hint slot and the search box, over a scrolling body.
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import type { Snapshot } from '@shared/domain'
 import { StartupHint } from './StartupHint'
 import { useDict } from './language'
@@ -151,6 +152,7 @@ export function GlobalSearchPane({
         )}
         {area === 'hits' && data?.ok && (
           <Results
+            scroller={body}
             data={data}
             order={order}
             onOrder={(o) => {
@@ -173,6 +175,7 @@ export function GlobalSearchPane({
 /** The header line, then each project's heading over its session cards (US-001/AC-04–AC-07), the cards left out
  *  while the project is folded (global-search::US-005) */
 function Results({
+  scroller,
   data,
   order,
   onOrder,
@@ -180,6 +183,8 @@ function Results({
   onFolds,
   onOpen
 }: {
+  /** The scrolling body the results are drawn in */
+  scroller: RefObject<HTMLDivElement>
   data: Extract<GlobalSearchQueryResult, { ok: true }>
   order: SearchOrder
   onOrder: (o: SearchOrder) => void
@@ -189,6 +194,13 @@ function Results({
 }): JSX.Element {
   const t = useDict()
   const g = groupByProject(data.result.sessions, order)
+  // The heading clicked stays where it is on screen (global-search::US-005/AC-07): folding a project takes away the
+  // cards scrolled past under its pinned heading, so the same scroll position would show a later project
+  const toggleAt = (heading: HTMLElement, path: string): void => {
+    const top = heading.getBoundingClientRect().top
+    flushSync(() => onFolds(toggleFold(folds, path)))
+    scroller.current?.scrollBy(0, heading.getBoundingClientRect().top - top)
+  }
   return (
     <>
       <div className="shead">
@@ -212,13 +224,14 @@ function Results({
       {g.groups.map((gr) => {
         const folded = isFolded(folds, gr.project.path)
         return (
-          <Fragment key={gr.project.path}>
+          // Its own box, so that the pinned heading leaves with its project's last card
+          <section className="pg" key={gr.project.path}>
             {/* The path is the tooltip: projects can share a name (S14) */}
             <button
               className={`ph${gr.project.stale ? ' stale' : ''}`}
               title={gr.project.path}
               aria-expanded={!folded}
-              onClick={() => onFolds(toggleFold(folds, gr.project.path))}
+              onClick={(e) => toggleAt(e.currentTarget, gr.project.path)}
             >
               <i className="cv">
                 <ChevronRight size={11} />
@@ -241,7 +254,7 @@ function Results({
                   onOpenHit={(i) => onOpen(gr.project.path, s.file, i)}
                 />
               ))}
-          </Fragment>
+          </section>
         )
       })}
     </>
