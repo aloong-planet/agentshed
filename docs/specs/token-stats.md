@@ -416,13 +416,10 @@ all of them.
   the user is viewing it on. All dependent regions move together.
 - G3 Everything the selection governs moves with it: each side's figure, the composition, the model
   breakdown, and the trend's dimming (D10). Nothing that the selection governs may stay on a different
-  window — a page where some figures moved and others did not is worse than one that offers no
-  windowing at all, because the reader has no way to tell which is which.
+  window.
 - G4 **All history and the trend chart deliberately disagree in span**, and the card says so in its
   own label. The chart shows the selected 30, 60 or 90 calendar days; the cumulative total is every
-  day on record. An unlabelled cumulative total sitting above a chart captioned "last 30 days" would
-  be read as a 30-day figure. Naming the window on the card is the rule; making them agree is not,
-  since neither span is wrong for its own purpose.
+  day on record.
 - G5 A window with no usage: total 0, **no composition bar drawn** (a zero-width bar would be a
   drawing of nothing), the model breakdown shows its empty state, and each side reads 0 while still
   reporting itself as detected — detection is about whether the side is installed, which is
@@ -434,14 +431,11 @@ all of them.
   per-model, four-field rows with their project key, so a window covering only archived days still
   yields a composition and a model breakdown on either page, and the two pages agree about the same
   day by construction. A project page shows such a day's value, hatched under the same per-day rule
-  as the cross-project view. No prototype was made for this: the hatched bar already exists on the
-  cross-project page, and giving it a height on the project page is a data-semantics change, not a
-  new form (the prototype exemption for such changes, declared here rather than assumed).
+  as the cross-project view.
 - G15 **Retention has no marking**. A retained day is drawn exactly like any other day: no pattern,
   no note, no tooltip annotation, and the observed value appears nowhere in the interface. The
   existing archived-only marking is unchanged — a day is hatched and counted in the note when the
-  archive holds it and no side has live rows on it. Consequence, accepted: a user cannot tell a
-  retained day from a live one on screen; the archive's superseded values are the only trace.
+  archive holds it and no side has live rows on it.
 - G7 An entry carrying no timestamp cannot be attributed to any day, and therefore to any window. To
   keep this from silently detaching a total from its own breakdown, **every figure on the page
   derives from the same row set** — including all history and each side's total. The windowed
@@ -454,9 +448,7 @@ all of them.
 - G9 The smallest bucket is a fraction of a percent of the total on real data. Percentages are
   therefore part of the legend rather than something the reader infers from width, and each segment
   keeps a minimum width so the smallest one exists on screen at all. The legend also carries the
-  absolute figure and states that cache writes are counted inside uncached input — that grouping is
-  not inferable from the label, and "where did cache creation go" is the first question the bar
-  provokes.
+  absolute figure and states that cache writes are counted inside uncached input.
 - G10 Composition colours: cache read blue, uncached input yellow, output green (ADR-0024).
 - G11 The selected totals-card identity is view state (the global trend-span preference has its
   own lifetime under token-stats::REQ-002/AC-05 and token-stats::REQ-002/AC-07): it survives switching
@@ -473,12 +465,10 @@ all of them.
 - G13 A refresh arriving while a non-default window is selected (E1's automatic triggers) keeps the
   selection and recomputes its figures against the new snapshot. The anchor may have moved, so "today"
   can come to mean a different day than it did a moment ago; that is the intended behaviour and the
-  reason G2 gives the window and chart one shared display-time anchor. Losing the selection on refresh
-  would be the visible defect, since the automatic backstop fires on a timer the user did not ask for.
+  reason G2 gives the window and chart one shared display-time anchor.
 - G14 This feature renders figures the application computed itself. It introduces no new point at
   which external content is rendered or loaded, so it adds no interaction surface beyond the controls
-  named above — stated rather than skipped, because "no new surface" is a conclusion that has to be
-  reached rather than a default.
+  named above.
 - G16 A part of the composition at exactly zero draws nothing.
 - G17 A project with no sessions shows zeros and an empty state rather than an error.
 
@@ -566,8 +556,28 @@ preference and a linked fourth totals card. The provider palette and daily grain
 Entering/leaving a page does not create or destroy the global preference. Loading preferences,
 receiving saved/live data and changing the user's choice are independent events governed by the
 acceptance units above. The existing active-card and side-filter lifetimes stay as G11/G12 define.
-This change adds preference reads/writes but no new accounting reads, archive writes or external
-content rendering; G14's external-content boundary is unchanged.
+
+## The trend's vertical axis
+
+### token-stats::REQ-007 Read a day's amount off the chart
+
+Applies to every Token daily bar chart.
+
+- token-stats::REQ-007/AC-01: The chart has a vertical axis at its left edge: 0 at the foot of the bars and
+  round amounts of tokens above it, each label with a faint dashed line across the chart, behind the bars, at the
+  height a bar of that amount reaches.
+- token-stats::REQ-007/AC-02: The labels are evenly spaced multiples of one step, from 0 to the last multiple
+  that does not exceed the largest day drawn. The step is the smallest of 1, 2 or 5 times a power of ten, and
+  at least 1 token, that gives no more than five labels above 0.
+- token-stats::REQ-007/AC-03: The largest day is taken from the bars in view, so the labels change with the
+  span and the side filter, and not with the totals card. The axis leaves the bar heights of
+  token-stats::REQ-002/AC-03 as they are: the tallest bar can rise above the last label.
+- token-stats::REQ-007/AC-04: A label writes its amount exactly, in k, M or B from a thousand, a million and a
+  billion up, with no trailing zero (`500k`, `1.5M`, `2B`), the same in every UI language.
+- token-stats::REQ-007/AC-05: A view with no usage has no labels and no lines, and its bars keep the same
+  horizontal positions as a view with usage.
+- token-stats::REQ-007/AC-06: Under the conditions of token-stats::REQ-002/AC-06 no label overlaps another
+  label or a bar, or leaves the chart.
 
 ## Restored-data time semantics
 
@@ -593,8 +603,7 @@ database whose rows carry protobuf records, one usage record per model call; the
 published and is read from the descriptors embedded in agy 1.4.9. The facts below were measured
 against real conversations in both of agy's sign-in modes, a fork, a rewind, a subagent and failed
 calls. The field mapping and the de-duplication were reconciled call by call on 2026-10-28 against
-agy's own per-call usage output: 16 de-duplicated calls across seven databases matched to the token,
-the differences explained by one rewound call and three subagent calls. Only the latest format is
+agy's own per-call usage output. Only the latest format is
 supported.
 
 ### token-stats::CON-001 What the Antigravity CLI side reads (direct acceptance)

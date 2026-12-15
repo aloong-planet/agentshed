@@ -1660,6 +1660,9 @@ body {
 .chart[data-trend-span='60'] { gap: 2px }
 .chart[data-trend-span='90'] { gap: 1px }
 .chart {
+  /* The vertical axis's room, fixed so that the bars stay put when the labels change or there are none */
+  --yaxis-room: 38px;
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 3px;
@@ -1667,8 +1670,30 @@ body {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 9px;
-  padding: 10px;
+  padding: 10px 10px 10px var(--yaxis-room);
   margin-bottom: 14px;
+}
+/* The vertical axis lies exactly over the bars' area (the insets are .chart's padding), so a tick's percentage and
+   a bar's are of the same height. Out of flow: it is no flex item and takes no gap. */
+.yaxis {
+  position: absolute;
+  inset: 10px 10px 10px var(--yaxis-room);
+  pointer-events: none;
+}
+.ytick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-bottom: 1px dashed var(--line);
+}
+.ytick > span {
+  position: absolute;
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+  font-size: 9.5px;
+  line-height: 1;
+  color: var(--text-2);
+  white-space: nowrap;
 }
 .col {
   flex: 1;
