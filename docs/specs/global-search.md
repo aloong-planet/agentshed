@@ -21,7 +21,8 @@ session in every project as the user types, and lists the hits grouped by projec
 hit opens that session at that question, inside the Projects section with its project selected; the
 session page then offers a way back to the results and a way into the project. The question texts are
 read into memory when the page first opens in a run, so searching after that does not read files
-(ADR-0034).
+(ADR-0034). The results can be folded down to their project headings, to pick the project to look
+through.
 
 ## User Stories
 
@@ -109,6 +110,27 @@ for the rail.
 - global-search::US-004/AC-02: The Edit menu carries "Search Sessions…" with ⌘⇧F, after a separator below
   the standard editing items; choosing it does what the shortcut does. Its copy follows the in-app
   language, like the other menu items.
+
+### global-search::US-005 Fold the projects and open the one I want
+
+As a user whose keyword matches in many projects, I want to fold the projects down to their headings and
+open the ones I choose, so that I reach a project's hits without scrolling past the others'.
+
+- global-search::US-005/AC-01: Clicking a project's heading folds that project: its session cards go and
+  the heading stays. Clicking it again shows them. A chevron at the start of the heading points down while the
+  project's cards are shown and right while it is folded.
+- global-search::US-005/AC-02: The results' header line carries one control directly before the sort segment,
+  whatever the number of projects. While any project in the results shows its cards it reads "Collapse all" and
+  folds every project; once every project in the results is folded it reads "Expand all" and shows every
+  project's cards.
+- global-search::US-005/AC-03: A project that comes into the results later, by another keyword or a rescan, comes
+  in folded when the control was last used to collapse, and shown when it was last used to expand or has not been
+  used. A project folded or opened by its heading keeps that state, through other keywords too, until its heading
+  or the control changes it.
+- global-search::US-005/AC-04: Folding changes no count, neither a heading's nor the header line's, and
+  changing the sort changes no fold.
+- global-search::US-005/AC-05: The folds are part of the page as it was left (global-search::US-003/AC-02,
+  global-search::US-003/AC-05) and stay through a rescan (global-search::REQ-004/AC-01).
 
 ## Functional Requirements
 

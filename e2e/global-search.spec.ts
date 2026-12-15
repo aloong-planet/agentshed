@@ -1,5 +1,5 @@
 // E2E: global search (docs/specs/global-search.md) under the built Electron app, over a fixture home — the
-// rail item and the page, typing and the grouped results, the reading state, a hit opening its session
+// rail item and the page, typing and the grouped results, folding the projects, the reading state, a hit opening its session
 // inside its project, the page kept for the run, the results following the data, the session page's two
 // exits from a hit — back to the results as left, or on into the project — each kept on one line, and ⌘⇧F with
 // the Edit menu's "Search Sessions…" opening the page with the focus in its box.
@@ -47,11 +47,12 @@ test('the global search page: the rail item, typing, results grouped by project,
 
     // As you type, no Enter (US-001/AC-02)
     await box(win).fill('notarize')
-    await expect(body(win).locator('.shead').first()).toHaveText(`${NOTARIZE_HEADER}Newest firstOldest first`)
+    await expect(body(win).locator('.shead').first()).toHaveText(`${NOTARIZE_HEADER}Collapse allNewest firstOldest first`)
     await expect(body(win).locator('.shead b')).toHaveText('10')
     // Grouped by project, newest first: the forks (1–2 days), the stale project (10), the twins (15, 16), the target (20)
     await expect(headings(win)).toHaveText(['fork-proj', 'stale-proj', 'twin', 'twin', 'target-proj'])
-    await expect(win.locator('.gsearch .ph svg')).toHaveCount(5)
+    // Each heading's chevron and folder icon
+    await expect(win.locator('.gsearch .ph svg')).toHaveCount(10)
     await expect(win.locator('.gsearch .ph.stale .pn')).toHaveText('stale-proj')
     await expect(win.locator('.gsearch .ph.stale .stale-tag')).toHaveText('Stale')
     const stalePn = await win.locator('.gsearch .ph.stale .pn').evaluate((el) => getComputedStyle(el).textDecorationLine)
@@ -285,6 +286,88 @@ test('a hit whose session file is gone opens the session page to its own error, 
     // The page's fetch is refused, which is the one handler error this case provokes
     expect(l.errors).toHaveLength(1)
     expect(l.errors[0]).toContain(ERR.sessionFileUnreadable)
+  } finally {
+    await close(l, home)
+  }
+})
+
+test('folding the projects: one by its heading, all by the header control; kept through the sort, another keyword, leaving and a rescan that brings a project in (US-005)', async () => {
+  const { home, paths } = mkHome()
+  const l = await launch(home, { AGENTSHED_RESCAN_MS: '1500' })
+  const { win } = l
+  const heading = (name: string) => win.locator('.gsearch .ph', { hasText: name })
+  const control = win.locator('.gsearch .shead .lnk')
+  const cards = body(win).locator('.grp')
+  // Which way each heading's chevron points: the angle its transform turns it by, polled until its transition has ended
+  const chevrons = () => win.locator('.gsearch .ph .cv').evaluateAll((els) => els.map((el) => {
+    const m = new DOMMatrix(getComputedStyle(el).transform)
+    return Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI)
+  }))
+  const DOWN = 90
+  const RIGHT = 0
+  try {
+    await searchItem(win).click()
+    await box(win).fill('notarize')
+    await expect(cards).toHaveCount(6)
+    await expect.poll(chevrons).toEqual([DOWN, DOWN, DOWN, DOWN, DOWN])
+
+    // One project by its heading, its two cards gone and the counts as they were (AC-01, AC-04)
+    await heading('fork-proj').click()
+    await expect(cards).toHaveCount(4)
+    await expect(searchGroup(win, 'Child asks to notarize the fork')).toHaveCount(0)
+    await expect(heading('fork-proj').locator('.pc')).toHaveText('2 sessions · 2 hits')
+    await expect(body(win).locator('.shead')).toContainText(NOTARIZE_HEADER)
+    await expect.poll(chevrons).toEqual([RIGHT, DOWN, DOWN, DOWN, DOWN])
+    await heading('fork-proj').click()
+    await expect(cards).toHaveCount(6)
+
+    // All of them, then the one to look through (AC-02)
+    await control.click()
+    await expect(cards).toHaveCount(0)
+    await expect(headings(win)).toHaveText(['fork-proj', 'stale-proj', 'twin', 'twin', 'target-proj'])
+    await expect(control).toHaveText('Expand all')
+    await expect.poll(chevrons).toEqual([RIGHT, RIGHT, RIGHT, RIGHT, RIGHT])
+    await win.screenshot({ path: 'e2e-out/global-search-folded-light.png' })
+    await heading('target-proj').click()
+    await expect(cards).toHaveCount(1)
+    await expect(control).toHaveText('Collapse all')
+    await expect.poll(chevrons).toEqual([RIGHT, RIGHT, RIGHT, RIGHT, DOWN])
+    await win.screenshot({ path: 'e2e-out/global-search-folded-one-open-light.png' })
+    await win.emulateMedia({ colorScheme: 'dark' })
+    await win.screenshot({ path: 'e2e-out/global-search-folded-one-open-dark.png' })
+    await win.emulateMedia({ colorScheme: 'light' })
+
+    // The sort changes no fold (AC-04)
+    await win.locator('.gsearch .shead .seg button', { hasText: 'Oldest first' }).click()
+    await expect(headings(win)).toHaveText(['target-proj', 'twin', 'twin', 'stale-proj', 'fork-proj'])
+    await expect(cards).toHaveCount(1)
+
+    // Another keyword: the projects it brings in come folded (AC-03)
+    await box(win).fill('filler question 1')
+    await expect(headings(win).filter({ hasText: 'filler-' })).toHaveCount(11)
+    await expect(cards).toHaveCount(0)
+
+    // Left and come back to, the page has its folds (AC-05)
+    await box(win).fill('notarize')
+    await expect(cards).toHaveCount(1)
+    await win.locator('.ri.set').click()
+    await expect(win.locator('.gsearch')).toHaveCount(0)
+    await searchItem(win).click()
+    await expect(headings(win)).toHaveCount(5)
+    await expect(cards).toHaveCount(1)
+    await expect(searchGroup(win, 'How do I notarize the app?')).toBeVisible()
+
+    // A rescan brings a project in: folded like the rest, the opened one still open (AC-03, AC-05)
+    claude(home, paths.empty, 'empty-1', ['notarize in a project new to the results'], 0)
+    await expect(heading('empty-proj')).toBeVisible({ timeout: 15000 })
+    await expect(cards).toHaveCount(1)
+    await expect(searchGroup(win, 'How do I notarize the app?')).toBeVisible()
+
+    // Shown again, every one
+    await control.click()
+    await control.click()
+    await expect(cards).toHaveCount(7)
+    expect(l.errors).toEqual([])
   } finally {
     await close(l, home)
   }

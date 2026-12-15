@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GlobalSearchSession } from '@shared/domain'
-import { groupByProject, resultsArea } from './global-search-groups'
+import { allFolded, groupByProject, isFolded, NONE_FOLDED, resultsArea, toggleAll, toggleFold } from './global-search-groups'
 
 const P = {
   a: { path: '/w/a', name: 'a', stale: false },
@@ -60,6 +60,46 @@ describe('groupByProject (US-001/AC-04, AC-07)', () => {
       ['a', 2, 2, ['a-tie2', 'a-none']],
       ['c', 1, 1, ['c-x']]
     ])
+  })
+})
+
+describe('folding the projects (global-search::US-005)', () => {
+  const { groups } = groupByProject(PAYLOAD, 'desc') // c, b, a
+  const foldedNames = (f: typeof NONE_FOLDED): string[] => groups.filter((g) => isFolded(f, g.project.path)).map((g) => g.project.name)
+
+  it('every project is shown until folded; its heading folds that project alone, and shows it again (AC-01)', () => {
+    expect(foldedNames(NONE_FOLDED)).toEqual([])
+    const b = toggleFold(NONE_FOLDED, '/w/b')
+    expect(foldedNames(b)).toEqual(['b'])
+    expect(foldedNames(toggleFold(b, '/w/b'))).toEqual([])
+  })
+
+  it('the control collapses while any project in the results is shown, and expands once every one is folded, by whichever way (AC-02)', () => {
+    expect(allFolded(NONE_FOLDED, groups)).toBe(false)
+    const two = toggleFold(toggleFold(NONE_FOLDED, '/w/a'), '/w/b')
+    expect(allFolded(two, groups)).toBe(false)
+    expect(foldedNames(toggleAll(two, groups))).toEqual(['c', 'b', 'a'])
+    // Folded one by one, the last as the others
+    const three = toggleFold(two, '/w/c')
+    expect(allFolded(three, groups)).toBe(true)
+    expect(foldedNames(toggleAll(three, groups))).toEqual([])
+    // One opened after collapsing all: the control collapses again
+    const opened = toggleFold(toggleAll(NONE_FOLDED, groups), '/w/b')
+    expect(foldedNames(opened)).toEqual(['c', 'a'])
+    expect(allFolded(opened, groups)).toBe(false)
+    expect(foldedNames(toggleAll(opened, groups))).toEqual(['c', 'b', 'a'])
+    // Only the projects in the results count: with the opened one gone from them, all are folded
+    expect(allFolded(opened, groups.filter((g) => g.project.name !== 'b'))).toBe(true)
+  })
+
+  it('a project that comes in later takes what the control last set; one set by its heading keeps its own state until the control is used (AC-03)', () => {
+    expect(isFolded(NONE_FOLDED, '/w/later')).toBe(false)
+    expect(isFolded(toggleFold(NONE_FOLDED, '/w/a'), '/w/later')).toBe(false)
+    const collapsed = toggleFold(toggleAll(NONE_FOLDED, groups), '/w/a')
+    expect(isFolded(collapsed, '/w/later')).toBe(true)
+    expect(isFolded(collapsed, '/w/a')).toBe(false)
+    const expanded = toggleAll(toggleFold(collapsed, '/w/a'), groups)
+    expect(isFolded(expanded, '/w/later')).toBe(false)
   })
 })
 

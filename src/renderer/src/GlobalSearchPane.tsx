@@ -7,19 +7,36 @@ import { StartupHint } from './StartupHint'
 import { useDict } from './language'
 import { RichText } from './RichText'
 import { SessionHitCard } from './SessionHits'
-import { Folder, Inbox, RefreshCw, Search } from './icons'
-import { groupByProject, resultsArea, type SearchOrder } from './global-search-groups'
+import { ChevronRight, Folder, Inbox, RefreshCw, Search } from './icons'
+import {
+  allFolded,
+  groupByProject,
+  isFolded,
+  NONE_FOLDED,
+  resultsArea,
+  toggleAll,
+  toggleFold,
+  type ProjectFolds,
+  type SearchOrder
+} from './global-search-groups'
 import { useGlobalSearchQuery, useQuestionReading, type GlobalSearchQueryResult } from './global-search-query'
 
 /**
  * The page as the user left it, for the rest of the run (global-search US-003/AC-05): the keyword, the sort,
- * the scroll position and the last answer. A module-level holder for the reason DetailPane's
+ * the folded projects, the scroll position and the last answer. A module-level holder for the reason DetailPane's
  * `sessionsRecentFirst` is one: the page unmounts whenever another page is shown, and none of this is
  * persisted — a restart starts the page empty (CON-001).
  */
-const page: { keyword: string; order: SearchOrder; scrollTop: number; kept: GlobalSearchQueryResult | null } = {
+const page: {
+  keyword: string
+  order: SearchOrder
+  folds: ProjectFolds
+  scrollTop: number
+  kept: GlobalSearchQueryResult | null
+} = {
   keyword: '',
   order: 'desc',
+  folds: NONE_FOLDED,
   scrollTop: 0,
   kept: null
 }
@@ -42,6 +59,7 @@ export function GlobalSearchPane({
   // Searching as the user types, once typing pauses (US-001/AC-02); a return to the page searches at once
   const [debounced, setDebounced] = useState(page.keyword)
   const [order, setOrder] = useState<SearchOrder>(page.order)
+  const [folds, setFolds] = useState<ProjectFolds>(page.folds)
   const body = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -139,6 +157,11 @@ export function GlobalSearchPane({
               setOrder(o)
               page.order = o
             }}
+            folds={folds}
+            onFolds={(f) => {
+              setFolds(f)
+              page.folds = f
+            }}
             onOpen={onOpen}
           />
         )}
@@ -147,16 +170,21 @@ export function GlobalSearchPane({
   )
 }
 
-/** The header line, then each project's heading over its session cards (US-001/AC-04–AC-07) */
+/** The header line, then each project's heading over its session cards (US-001/AC-04–AC-07), the cards left out
+ *  while the project is folded (global-search::US-005) */
 function Results({
   data,
   order,
   onOrder,
+  folds,
+  onFolds,
   onOpen
 }: {
   data: Extract<GlobalSearchQueryResult, { ok: true }>
   order: SearchOrder
   onOrder: (o: SearchOrder) => void
+  folds: ProjectFolds
+  onFolds: (f: ProjectFolds) => void
   onOpen: (project: string, file: string, q: number | null) => void
 }): JSX.Element {
   const t = useDict()
@@ -167,38 +195,55 @@ function Results({
         <span>
           <RichText text={t.search.hitsFound(g.hits, g.sessions, g.groups.length)} />
         </span>
-        <span className="seg">
-          <button className={order === 'desc' ? 'on' : ''} onClick={() => onOrder('desc')}>
-            {t.detail.recentFirst}
+        <span className="qctl">
+          <button className="lnk" onClick={() => onFolds(toggleAll(folds, g.groups))}>
+            {allFolded(folds, g.groups) ? t.session.expandAll : t.session.collapseAll}
           </button>
-          <button className={order === 'asc' ? 'on' : ''} onClick={() => onOrder('asc')}>
-            {t.detail.oldestFirst}
-          </button>
+          <span className="seg">
+            <button className={order === 'desc' ? 'on' : ''} onClick={() => onOrder('desc')}>
+              {t.detail.recentFirst}
+            </button>
+            <button className={order === 'asc' ? 'on' : ''} onClick={() => onOrder('asc')}>
+              {t.detail.oldestFirst}
+            </button>
+          </span>
         </span>
       </div>
-      {g.groups.map((gr) => (
-        <Fragment key={gr.project.path}>
-          {/* The path is the tooltip: projects can share a name (S14) */}
-          <div className={`ph${gr.project.stale ? ' stale' : ''}`} title={gr.project.path}>
-            <Folder size={13} />
-            <span className="pn">{gr.project.name}</span>
-            {gr.project.stale && <span className="stale-tag">{t.detail.staleTag}</span>}
-            <span className="pc">{t.search.projectCounts(gr.sessions.length, gr.hits)}</span>
-          </div>
-          {gr.sessions.map((s) => (
-            <SessionHitCard
-              key={s.file}
-              side={s.side}
-              title={s.title}
-              forkState={s.forkState}
-              hits={s.hits}
-              needle={data.keyword}
-              onOpen={() => onOpen(gr.project.path, s.file, null)}
-              onOpenHit={(i) => onOpen(gr.project.path, s.file, i)}
-            />
-          ))}
-        </Fragment>
-      ))}
+      {g.groups.map((gr) => {
+        const folded = isFolded(folds, gr.project.path)
+        return (
+          <Fragment key={gr.project.path}>
+            {/* The path is the tooltip: projects can share a name (S14) */}
+            <button
+              className={`ph${gr.project.stale ? ' stale' : ''}`}
+              title={gr.project.path}
+              aria-expanded={!folded}
+              onClick={() => onFolds(toggleFold(folds, gr.project.path))}
+            >
+              <i className="cv">
+                <ChevronRight size={11} />
+              </i>
+              <Folder size={13} />
+              <span className="pn">{gr.project.name}</span>
+              {gr.project.stale && <span className="stale-tag">{t.detail.staleTag}</span>}
+              <span className="pc">{t.search.projectCounts(gr.sessions.length, gr.hits)}</span>
+            </button>
+            {!folded &&
+              gr.sessions.map((s) => (
+                <SessionHitCard
+                  key={s.file}
+                  side={s.side}
+                  title={s.title}
+                  forkState={s.forkState}
+                  hits={s.hits}
+                  needle={data.keyword}
+                  onOpen={() => onOpen(gr.project.path, s.file, null)}
+                  onOpenHit={(i) => onOpen(gr.project.path, s.file, i)}
+                />
+              ))}
+          </Fragment>
+        )
+      })}
     </>
   )
 }
