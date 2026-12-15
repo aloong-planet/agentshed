@@ -9,8 +9,8 @@ registered on, its path, the startup status) and the nine tabs — 「概览」,
 Memory, 「会话」 and 「产物」, landing on 「概览」. In particular:
 
 - whether the Overview holds as the first look at a project: the four time-window cards that are themselves
-  the window selector, the composition bar below them, the per-side row, the 30 / 60 / 90-day trend with its
-  side switch, the by-model breakdown of the selected window, and the recent-sessions card with the total
+  the window selector, the composition bar below them, the per-side row, the trend by day, week or month with its
+  count choice and side switch, the by-model breakdown of the selected window, and the recent-sessions card with the total
   under it;
 - how the effective views are grouped: Skills by level and side, with the shared `.agents/skills` group
   between the Codex and Antigravity groups and the plugin-bundled group last; Subagents by level and side,
@@ -31,8 +31,8 @@ The mock project, Transfer, is registered on all four agent sides: Claude Code, 
 - The set of tabs and their order: the sections the project-detail spec's sequence A lists.
 - The time-window cards, the composition bar, the per-side row and the by-model breakdown: the shared
   totals-card block, in the same form as the Agents page prototype (Agents 全局页), at project scale.
-- The trend chart with its 30 / 60 / 90 choice in the heading, side switch, axis and legend: the shared
-  trend-chart block, as on the Agents page prototype.
+- The trend chart with its Day / Week / Month switch and count choice in the heading, side switch, axes and legend: the
+  shared trend-chart block, as on the Agents page prototype, whose notes give what each unit draws.
 - The startup status hint after the side chips: the shared startup-status block, as on the Agents page and
   project list prototypes.
 - The 「会话」 tab's search row and hit rows: the shared session-hits block, drawn the same as in the global

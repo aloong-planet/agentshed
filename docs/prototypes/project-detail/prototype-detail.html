@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="../_shared/toast.css">
 <!-- The trend chart is a shared piece: changing _shared/trend-chart.{css,js} affects every prototype that
      references it -->
-<link rel="stylesheet" href="../_shared/trend-chart.css?v=linked-span-total">
+<link rel="stylesheet" href="../_shared/trend-chart.css?v=trend-scale">
 <link rel="stylesheet" href="../_shared/totals-card.css">
 <style>
   /* Every app token — surfaces, text, lines, the accent family, the semantic and side colours, and the
@@ -63,7 +63,6 @@
   /* An Instructions entry's body starts with the file's path */
   .md .instructions-path{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--text-2);margin:0 0 6px}
   .none{color:var(--text-2);padding:20px;text-align:center}
-  .chart{height:96px;margin-bottom:0}
   .chips{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
   .chips span{font-size:11px;border:1px solid var(--line-strong);border-radius:999px;padding:2px 10px;
     cursor:pointer;color:var(--text-2)}
@@ -180,7 +179,7 @@
     <div class="body">
       <div data-p="ov">
         <div data-shared-block="totals-card" id="ovTot"></div>
-        <div class="grp-t trend-heading"><span class="trend-span-label"><span data-i18n="trendPrefix">近</span> <span class="trend-span-options" id="ovspan" role="group" aria-label="趋势天数" data-i18n-aria="trendDays"></span> <span data-i18n="trendSuffix">天趋势</span></span><span data-i18n="trendContext">(本地时区 · 日粒度)</span>
+        <div class="grp-t trend-heading"><span class="trend-scale" id="ovscale"></span>
           <span class="seg" id="ovseg"><span class="on" data-i18n="trendTotal">合计</span><span>Claude</span><span>Codex</span><span>Grok</span><span>Antigravity</span></span></div>
         <div class="chart" id="ovchart" data-shared-block="trend-chart"></div>
         <div class="xaxis" id="ovxaxis"></div>
@@ -416,7 +415,7 @@
     <p class="dh-note" id="mfread-demo-note" hidden>The memory file read states come from reading the file the drawer opens; they apply to every file here. The app has no such switch.</p>
     <p class="dh-note" id="session-demo-note" hidden>会话分栏的有会话 / 空态在 app 里由该项目扫到的会话数决定;app 内没有这个开关。</p>
   </div>
-<script src="../_shared/trend-chart.js?v=linked-span-total"></script>
+<script src="../_shared/trend-chart.js?v=trend-scale"></script>
 <script>
   // ── 界面文案:画了中、英两种。两页及以上共用的条目
   //    取共享文案表 _shared/copy.js,这里只留本页独有的。评审注解、演示条与 mock
@@ -425,10 +424,9 @@
   const T = {
     zh: { ...SharedCopy.zh,
       tabOverview:'概览', tabSessions:'会话', tabArts:'产物',
-      win:['累计总量 · 全部历史','本日','近 7 天'], winDays:d=>`近 ${d} 天`,
+      win:['累计总量 · 全部历史','本日','近 7 天'],
       byModel:w=>`按模型拆分 · ${w}`, noModelInWindow:'该窗口内没有模型用量',
       noUsageInWindow:'选中的时间窗口内没有用量',
-      trendContext:'(本地时区 · 日粒度)',
       recentSessions:'最近会话', ago:n=>n===0?'今天':`${n}天前`, agoToday:'今天', agoWeek:'1周前',
       ovNote:'共 9 个会话 —— 全部与搜索见「会话」分栏。',
       searchPlaceholder:'在本项目的 9 个会话里搜索…', scopeQuestions:'搜提问', scopeFullText:'全文',
@@ -464,10 +462,9 @@
     },
     en: { ...SharedCopy.en,
       tabOverview:'Overview', tabSessions:'Sessions', tabArts:'Artifacts',
-      win:['Total · all history','Today','Last 7 days'], winDays:d=>`Last ${d} days`,
+      win:['Total · all history','Today','Last 7 days'],
       byModel:w=>`By model · ${w}`, noModelInWindow:'No model usage in this window',
       noUsageInWindow:'No usage in the selected window',
-      trendContext:'(local time zone · daily)',
       // Relative days in the words of Intl.RelativeTimeFormat with numeric:'auto'
       recentSessions:'Recent sessions', ago:n=>n===0?'today':n===1?'yesterday':`${n} days ago`, agoToday:'today', agoWeek:'1 week ago',
       ovNote:'9 sessions in total — see the “Sessions” tab for all of them and for search.',
@@ -529,15 +526,16 @@
 
   // ── 概览的时间窗口:卡排本身就是筛选器(项目级尺度的 mock) ──
   const OV_SIDES = [{cls:'c',name:'CLAUDE'},{cls:'x',name:'CODEX'},{cls:'g',name:'GROK'},{cls:'a',name:'ANTIGRAVITY'}]
+  // side 按日数据求和填入,卡与图因此总对得上
   const OV_RANGES = [
-    { days:null, side:[38500000, 15100000, 2200000, 1860000] },   // 累计总量 · 全部历史
-    { days:1,    side:[  412000,    96000,   21000,   52000] },   // 本日
-    { days:7,    side:[ 2840000,   730000,  186000,  320000] },   // 近 7 天
-    { days:30,   side:[ 9600000,  3100000,  640000, 1120000] }    // 近 N 天(N 随全局趋势天数)
+    { days:null, side:[0,0,0,0] },   // 累计总量 · 全部历史
+    { days:1,    side:[0,0,0,0] },   // 本日
+    { days:7,    side:[0,0,0,0] },   // 近 7 天
+    { days:30, unit:'day', count:30, side:[0,0,0,0] }   // 趋势图画的那一段
   ]
-  // 卡上的窗口名:前三张固定,第四张随全局趋势天数
-  const ovWin = i => i < 3 ? T[LANG].win[i] : T[LANG].winDays(OV_RANGES[3].days)
-  // 每一列都与 OV_RANGES 的 side 对得上:同侧各模型之和 = 该侧在该窗口的总量
+  // 卡上的窗口名:前三张固定,第四张随趋势图选的粒度与数量
+  const ovWin = i => i < 3 ? T[LANG].win[i] : T[LANG].winLast[OV_RANGES[3].unit](OV_RANGES[3].count)
+  // 每一列只作同侧各模型之间的占比用,渲染时按该侧在该窗口的总量折算
   const OV_MODELS = [
     { nm:'claude-fable-5', cls:'anthropic', v:[24000000, 236000, 1620000, 5480000] },
     { nm:'claude-opus-5',  cls:'anthropic', v:[14500000, 176000, 1220000, 4120000] },
@@ -553,7 +551,7 @@
     { rd:0.9670, in:0.0290, ou:0.0040 }    // 近 30 天
   ]
   let OV_R = 0
-  const ovFmt = n => n>=1e9 ? (n/1e9).toFixed(2)+'B' : n>=1e6 ? (n/1e6).toFixed(1)+'M' : n>=1e3 ? Math.round(n/1e3)+'k' : String(n)
+  const ovFmt = n => n>=1e9 ? (n/1e9).toFixed(1)+'B' : n>=1e6 ? (n/1e6).toFixed(1)+'M' : n>=1e3 ? Math.round(n/1e3)+'k' : String(n)
 
   /** 构成条:窗口总量 G 按 OV_COMP[OV_R] 的三段比例画成条与图例 */
   function ovComp(G){
@@ -583,7 +581,7 @@
        }).join('')}</div>${ovComp(tot)}
        <div class="tot-sides">${tot === 0 ? T[LANG].noUsageInWindow
          : OV_SIDES.map((s,i)=>`<span class="${r.side[i]?'':'off'}"><span class="b ${s.cls}">${s.name}</span><b>${ovFmt(r.side[i])}</b></span>`).join('')}</div>`
-    const rows = OV_MODELS.map(m=>({nm:m.nm, cls:m.cls, v:m.v[OV_R]})).filter(m=>m.v>0)
+    const rows = TrendChartProto.modelRows(OV_MODELS, OV_R, r.side)
     const max = Math.max(1, ...rows.map(m=>m.v))
     // 全部历史那张只取「累计总量」,不带「· 全部历史」
     document.getElementById('ovmTitle').textContent = T[LANG].byModel(OV_R === 0 ? T[LANG].winAllShort : ovWin(OV_R))
@@ -599,14 +597,13 @@
     OV_R = +b.dataset.r; ovApply()
   })
   const ovDays = TrendChartProto.scaleHistory(
-    TrendChartProto.mockDays(5, { days: 90, scale: 4e6, withGoogle: true }), OV_RANGES[3].side)
+    TrendChartProto.mockDays(5, { days: 800, history: 140, scale: 4e6, withGoogle: true, archivedAfter: 60 }), [9600000, 3100000, 640000, 1120000])
+  TrendChartProto.heading('ovscale')
   const ovTrend = TrendChartProto.mount(
-    { chart: 'ovchart', xaxis: 'ovxaxis', legend: 'ovlegend', seg: 'ovseg', span: 'ovspan' }, ovDays)
-  const ovModelShares = OV_MODELS.map(m => m.v[3] / OV_RANGES[3].side[{anthropic:0, openai:1, xai:2, google:3}[m.cls]])
-  TrendChartProto.watchSpan(span => {
-    OV_RANGES[3].days = span
-    OV_RANGES[3].side = TrendChartProto.totalsFor(ovDays, span)
-    OV_MODELS.forEach((m, i) => { m.v[3] = OV_RANGES[3].side[{anthropic:0, openai:1, xai:2, google:3}[m.cls]] * ovModelShares[i] })
+    { chart: 'ovchart', xaxis: 'ovxaxis', legend: 'ovlegend', seg: 'ovseg' }, ovDays)
+  TrendChartProto.watchScale((scale) => {
+    Object.assign(OV_RANGES[3], scale)
+    OV_RANGES.forEach(r => { r.side = TrendChartProto.totalsFor(ovDays, r.days ?? ovDays.length) })
     ovApply()
   })
 
