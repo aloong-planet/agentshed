@@ -68,6 +68,10 @@ export function errorText(lang: Language, raw: unknown): string {
       return t.projectNotOpened
     case ERR.projectNotListed:
       return t.projectNotListed
+    case ERR.projectDirUnreadable:
+      return t.projectDirUnreadable
+    case ERR.projectDirNotOpened:
+      return t.projectDirNotOpened
     case ERR.skillPackageUnavailable:
       return t.skillPackageUnavailable
     case ERR.skillFileNotWhitelisted:

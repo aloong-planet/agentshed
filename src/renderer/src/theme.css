@@ -1528,10 +1528,24 @@ body {
   font-size: 16px;
   margin: 0;
 }
+/* The path and its two buttons (project-detail::REQ-006) */
 .det-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 11px;
   color: var(--text-2);
   margin: 4px 0 10px;
+}
+/* A long path wraps, anywhere if it must, so the buttons never leave the pane */
+.det-path-v {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Beside the path, not at the row's far end as in a title row. The buttons are taller than a line of the path; the negative
+   margins keep that out of the row's height, so the tabs stay where the path alone puts them */
+.det-path .sacts {
+  margin: -6px 0;
 }
 /* The stale note page's card (spec project-detail S): the page's whole body, so it reads as body
    text (--text/13px), not as the footnote register the dashed border resembles */
@@ -2347,7 +2361,8 @@ body {
   font-size: 10.5px;
   white-space: nowrap;
 }
-/* The title row's three buttons (session-view::US-001/AC-02): the stale note's copy-button geometry — a fixed
+/* A row of action buttons: the session title row's three (session-view::US-001/AC-02), the project path's two
+   (project-detail::REQ-006). The stale note's copy-button geometry — a fixed
    box with the icon centred, not a font-sized one. A disabled button keeps its resting look on hover */
 .sacts {
   margin-left: auto;

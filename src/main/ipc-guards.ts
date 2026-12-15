@@ -67,6 +67,13 @@ export const projectDetailArgs: Guard<string> = guard((path, at) => {
   return path
 })
 
+/** A directory Finder is asked to open (project-detail::CON-002/AC-01), by the same rule as reading its detail */
+export const openProjectDirArg: Guard<string> = guard((path, at) => {
+  if (typeof path !== 'string' || path === '') throw appError(ERR.badArgs, { channel: 'openProjectDir', field: 'path' })
+  listedProject(at, path)
+  return path
+})
+
 /** The recheck after an await: the directory is still one the snapshot of that moment lists (project-detail::CON-001/AC-02) */
 export function listedProject(at: GuardState, dir: string): void {
   if (!isListedProject(at.projects, dir)) throw appError(ERR.projectNotListed)

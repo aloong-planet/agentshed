@@ -11,6 +11,8 @@
 // - admitMemoryFile after readMemoryFile's delay: lifecycle's restored memory file replaced by a link.
 // - listedProject after getProjectDetail's wait for the first scan: project-detail's admission case, whose project only
 //   the restored snapshot lists.
+// - listedProject after openProjectDir's wait for the system's answer: project-detail's case whose project a scan drops
+//   while that answer is held.
 // - admitSkillPackage after listSkillFiles' delay: plugins-view's unregistered plugin root and skills-view's project
 //   whose page was never opened.
 // Not driven: the six listedSession rechecks after an await, which need a scan to drop the file from the allow-list
@@ -41,6 +43,7 @@ import {
   listedSessionArg,
   memoryFileArg,
   noArgs,
+  openProjectDirArg,
   projectDetailArgs,
   revealSessionArg,
   searchSessionsArgs,
@@ -129,14 +132,18 @@ describe('a channel that takes no argument, and the preference setters', () => {
 const listing = (): GuardState => state({ projects: [{ path: '/p' }] })
 const projectNotListed = { code: 'project-not-listed', params: {} }
 
-describe('projectDetailArgs', () => {
+// openProjectDirArg is project-detail::CON-002/AC-01, the same rule on the channel that opens the directory
+describe.each([
+  ['projectDetailArgs', projectDetailArgs, 'getProjectDetail'],
+  ['openProjectDirArg', openProjectDirArg, 'openProjectDir']
+] as const)('%s', (_name, arg, channel) => {
   it.each([42, null, undefined, {}, ''])('refuses %j as bad arguments for path', (raw) => {
-    expect(refusal(() => projectDetailArgs(raw, state()))).toEqual({ code: 'bad-args', params: { channel: 'getProjectDetail', field: 'path' } })
+    expect(refusal(() => arg(raw, state()))).toEqual({ code: 'bad-args', params: { channel, field: 'path' } })
   })
   it('refuses a directory the snapshot does not list as not listed, before any probe of the disk', () => {
     let probes = 0
     const probe = (): boolean => { probes++; return true }
-    expect(refusal(() => projectDetailArgs('/q', state({ projects: [{ path: '/p' }], regular: probe, exists: probe })))).toEqual(projectNotListed)
+    expect(refusal(() => arg('/q', state({ projects: [{ path: '/p' }], regular: probe, exists: probe })))).toEqual(projectNotListed)
     expect(probes).toBe(0)
   })
 })
@@ -402,6 +409,7 @@ const GUARDS: Record<GuardName, Takes> = {
   noArgs: { takes: 'nothing' },
   checkedByPrefsHandlers: { takes: 'the exception' },
   projectDetailArgs: { takes: 'a primitive', sends: '/p', at: listing },
+  openProjectDirArg: { takes: 'a primitive', sends: '/p', at: listing },
   listedSessionArg: { takes: 'a primitive', sends: SESSION, at: listed },
   sessionTurnArgs: { takes: 'an object', sends: { file: SESSION, i: 3, revision: 'r1' }, at: listed, returns: { file: SESSION, i: 3, revision: 'r1' } },
   revealSessionArg: { takes: 'a primitive', sends: file, at: () => state({ sessions: new Set([file]), ...disk }) },

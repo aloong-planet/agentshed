@@ -252,7 +252,7 @@ test('a project behind a directory that cannot be entered keeps a normal row and
   await paneTab(win, 'Sessions').click()
   await session.click()
   await win.locator('.pane-head .sact[data-act="resume"]').hover()
-  const tip = win.locator('[data-testid="session-tip"]')
+  const tip = win.locator('[data-testid="action-tip"]')
   await expect(tip.locator('.stip-cmd')).toHaveText(`cd '${proj}' && claude --resume ${sessionId}`)
   await expect(tip.locator('.stip-warn')).toHaveCount(0)
   await win.locator('.sback').click()

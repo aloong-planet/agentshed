@@ -10,6 +10,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nati
 import { readFile } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import {
   CMD,
   EVT,
@@ -34,6 +35,7 @@ import { settleForQuit } from './quit'
 import { availableParallelism } from 'node:os'
 import { UsageArchive } from './providers/archive'
 import { installIntoListedProject, libraryDirs, skillHoldings, uninstallFromListedProject } from './providers/install'
+import { projectDirOpening, realDirectory } from './project-dir'
 import { APP_HOST, registerAppProtocol } from './app-protocol'
 import { realRoots } from './roots'
 import {
@@ -55,6 +57,7 @@ import {
   listedSessionArg,
   memoryFileArg,
   noArgs,
+  openProjectDirArg,
   projectDetailArgs,
   revealSessionArg,
   searchSessionsArgs,
@@ -523,6 +526,23 @@ handle(CMD.copyText, copyTextArgs, (text) => {
 
 handle(CMD.revealSessionFile, revealSessionArg, (file) => {
   shell.showItemInFolder(file)
+})
+
+// Asked for a file URL, the system answers with the program it would open that path with; it opens nothing (measured on
+// Electron 43.2.0). It rejects for a path it has no program for
+const openerOf = async (path: string): Promise<string | null> => {
+  try {
+    return (await app.getApplicationInfoForProtocol(pathToFileURL(path).href)).path
+  } catch {
+    return null
+  }
+}
+handle(CMD.openProjectDir, openProjectDirArg, async (path) => {
+  const opening = await projectDirOpening(path, app.getPath('home'), { directory: realDirectory, opener: openerOf })
+  if (!opening.ok) throw appError(opening.code)
+  listedProject(guardState(), path)
+  if (opening.how === 'show') shell.showItemInFolder(opening.dir)
+  else if ((await shell.openPath(opening.dir)) !== '') throw appError(ERR.projectDirNotOpened)
 })
 
 // The renderer names the target of an install or uninstall, so it goes only into a project the current snapshot lists

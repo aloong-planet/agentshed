@@ -322,6 +322,10 @@ export const en: Locale = {
   },
   detail: {
     notInSnapshot: 'This project is not in the snapshot (select another project in the list)',
+    copyPath: 'Copy project path',
+    openDir: 'Open the project directory in Finder',
+    dirGone: 'The project directory no longer exists',
+    openDirFailed: (detail) => `Cannot open it in Finder: ${detail}`,
     staleTag: 'Stale',
     staleCause: (n) =>
       `Why stale: the project directory no longer exists (deleted or moved), while the {sides} ${n > 1 ? 'registries' : 'registry'} still ${n > 1 ? 'record' : 'records'} it.`,
@@ -461,6 +465,8 @@ export const en: Locale = {
       'This plugin package root is not registered — wait for the scan to finish',
     projectNotOpened: 'The project is not open — open the project details first',
     projectNotListed: 'The directory is not one of the app’s projects',
+    projectDirUnreadable: 'The project directory can no longer be read (moved or deleted?)',
+    projectDirNotOpened: 'The system refused to open the project directory',
     skillPackageUnavailable: 'The skill package is unavailable or outside the allowed roots',
     skillFileNotWhitelisted: 'This skill file path is not in the allowed list',
     skillFileUnreadable: 'The skill file cannot be read',

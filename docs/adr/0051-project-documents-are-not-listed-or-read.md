@@ -1,6 +1,6 @@
 # ADR-0051: A project's documents are neither listed nor read, and the read path they shared is memory files' alone
 
-- Status: Accepted (2026-11-10)
+- Status: Accepted (2026-12-15)
 
 ## Context
 
@@ -26,7 +26,7 @@ the removal hold reads and read registrations of memory files and of documents u
 ## Decision
 
 We adopt **option 1**. Project detail lists and reads none of a project's documents and opens nothing in another
-application; a relative link to one in the project's rendered instructions gets the out-of-scope notice, like any link
+application but the project's own directory (project-detail::CON-002); a relative link to one in the project's rendered instructions gets the out-of-scope notice, like any link
 outside the readable set. The read command, its allow-list key, its errors and its saved-read kind are named after
 memory files. A display copy saved before the change restores through the live contract: a saved project page loses
 its document list, and a read or registration saved under the old tag survives, as a memory file's, only for a path
@@ -48,7 +48,8 @@ Artifact leaves the glossary.
 
 ## Sources
 
-Ticket #402: the owner's decisions of 2026-11-10. This machine's display cache on 2026-11-14: the scan's registration
+Ticket #402: the owner's decisions of 2026-11-10; the owner's request of 2026-12-15 for a button that opens the
+project's directory. This machine's display cache on 2026-11-14: the scan's registration
 listed 293 paths, every one a memory file the snapshot lists, as every build that saved registrations built it from
 the snapshot's memory files alone; the project registrations' other paths all lay under `docs/`; of 35 reads saved
 under the old tag, 25 were memory files' and 10 documents', one of those a page no longer listed; no path was both.

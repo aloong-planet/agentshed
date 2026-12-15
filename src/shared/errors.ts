@@ -39,6 +39,10 @@ export const ERR = {
   projectNotOpened: 'project-not-opened',
   /** The directory is not one the snapshot lists as a project */
   projectNotListed: 'project-not-listed',
+  /** A listed project's directory is no longer there, is not a directory, or cannot be looked at */
+  projectDirUnreadable: 'project-dir-unreadable',
+  /** The system refused to open a listed project's directory */
+  projectDirNotOpened: 'project-dir-not-opened',
   /** The skill package is unavailable or not under an allowed root */
   skillPackageUnavailable: 'skill-package-unavailable',
   /** The skill file path is not allow-listed */
