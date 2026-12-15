@@ -71,9 +71,13 @@ report a stable CI gate. The same routing names the scope a test command that ru
   `local-scope` line. Any other argument list fails classification, and no output is written: an
   argument other than `--local-command`, `--local-command` with no command or an empty one, or anything
   after the command.
-- ci-routing::REQ-005/AC-03: `pnpm smoke` is declared under the application scope: its line is
-  `local-scope=app`.
-- ci-routing::REQ-005/AC-04: Every tracked file that `pnpm smoke` reads selects the application scope.
+- ci-routing::REQ-005/AC-03: `pnpm smoke` is declared under the smoke scope: its line is
+  `local-scope=smoke`.
+- ci-routing::REQ-005/AC-04: Every tracked file that `pnpm smoke` reads selects the smoke scope, the
+  renderer's stylesheets apart.
+- ci-routing::REQ-005/AC-05: The smoke scope is selected whenever the application scope is, except for a
+  pull request in which every path selecting the application is a stylesheet (`.css`) of the renderer. No CI
+  job depends on the smoke scope.
 
 ## Failure modes and boundaries
 

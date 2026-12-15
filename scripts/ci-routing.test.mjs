@@ -22,6 +22,7 @@ import { classifyPaths, collectChanges, comparisonForEvent, localCommand, localL
 
 const pr = (from, to) => ({ pull_request: { base: { sha: from }, head: { sha: to } } })
 
+// The third column, where it is there, is the smoke scope (ci-routing::REQ-005/AC-05); elsewhere the two agree.
 test('changes select the application where they affect it and retain a reason for every path', () => {
   const cases = [
     [[], false],
@@ -34,7 +35,12 @@ test('changes select the application where they affect it and retain a reason fo
     [['build/mac-packaging.cjs', 'scripts/release-tag.mjs'], true],
     [['engine/src/lib.rs', 'engine/Cargo.lock', 'engine/rust-toolchain.toml'], true],
     [['electron-builder.yml', 'electron.vite.config.ts', 'tsconfig.node.json', 'vitest.config.ts'], true],
-    [['src/renderer/src/theme.css'], true],
+    [['src/renderer/src/theme.css'], true, false],
+    [['docs/specs/appearance.md', 'src/renderer/src/panes/a.css', 'src/renderer/src/theme.css'], true, false],
+    [['src/renderer/src/TokenViz.tsx', 'src/renderer/src/theme.css', 'src/shared/validate.ts'], true],
+    [['src/renderer/src/TokenViz.tsx', 'src/renderer/src/theme.css'], true],
+    [['src/renderer/src/theme.css.ts', 'src/renderer/index.html'], true],
+    [['src/main/splash.css'], true],
     [['src/main/index.ts', 'README.md'], true],
     [['package.json'], true],
     [['pnpm-lock.yaml'], true],
@@ -47,9 +53,10 @@ test('changes select the application where they affect it and retain a reason fo
     [['docs/new-tool.js'], true],
     [['src/a file\nwith newline.ts'], true]
   ]
-  for (const [paths, app] of cases) {
+  for (const [paths, app, smoke = app] of cases) {
     const actual = classifyPaths(paths)
     assert.equal(actual.app, app, JSON.stringify(paths))
+    assert.equal(actual.smoke, smoke, JSON.stringify(paths))
     assert.ok(actual.reasons.length > 0)
     for (const path of paths) assert.ok(actual.reasons.some((reason) => reason.includes(JSON.stringify(path))))
   }
@@ -82,6 +89,7 @@ test('a push selects the application whatever its event names, without reading a
   for (const event of [{ before: a, after: b }, {}, { before: a, after: a }]) {
     const actual = collectChanges('push', event)
     assert.equal(actual.app, true, JSON.stringify(event))
+    assert.equal(actual.smoke, true, JSON.stringify(event))
     assert.ok(actual.reasons.length > 0)
   }
 })
@@ -98,7 +106,7 @@ test('the routing accepts no arguments, or one --local-command with a command, a
 // ci-routing::REQ-005/AC-01 and ci-routing::REQ-005/AC-03: the CI's call (null), an undeclared command and one
 // that differs from the declared command by a trailing space add nothing.
 test('a local call adds the scope of the command it names only where that command is declared exactly', () => {
-  for (const [command, line] of [[null, ''], ['pnpm smoke', 'local-scope=app\n'], ['pnpm e2e', ''], ['pnpm smoke ', '']]) {
+  for (const [command, line] of [[null, ''], ['pnpm smoke', 'local-scope=smoke\n'], ['pnpm e2e', ''], ['pnpm smoke ', '']]) {
     assert.equal(localLine(command), line, JSON.stringify(command))
   }
 })
@@ -107,7 +115,7 @@ test('a local call adds the scope of the command it names only where that comman
 // entry holds a file that selects no scope. Where a row gives its own declarations, "reasons", a field of the
 // routing's result but not a scope, fails.
 test('the check fails a command declared under no scope of the routing, and any file it reads that does not select its scope', () => {
-  const tracked = ['src/main/index.ts', 'src/renderer/src/theme.css', 'docs/specs/ci-routing.md', 'package.json', 'scripts/smoke.sh']
+  const tracked = ['src/main/index.ts', 'docs/specs/ci-routing.md', 'package.json', 'scripts/smoke.sh']
   for (const [reads, failures, local] of [
     [{ 'pnpm smoke': ['src/', 'package.json', 'scripts/smoke.sh'] }, []],
     [{}, ['"pnpm smoke" is declared but lists no files it reads']],
@@ -116,7 +124,7 @@ test('the check fails a command declared under no scope of the routing, and any 
     [{ 'pnpm smoke': 'src/' }, ['"pnpm smoke" lists no files it reads']],
     [{ 'pnpm smoke': ['src/', 'scripts/missing.sh'] }, ['"scripts/missing.sh" matches no tracked path']],
     [{ 'pnpm smoke': ['src'] }, ['"src" matches no tracked path']],
-    [{ 'pnpm smoke': ['docs/'] }, ['"docs/specs/ci-routing.md" does not select app']],
+    [{ 'pnpm smoke': ['docs/'] }, ['"docs/specs/ci-routing.md" does not select smoke']],
     [{ 'pnpm smoke': ['src/main/index.ts'] }, [
       '"pnpm smoke" is declared under "reasons", which is not a scope of the routing',
       '"src/main/index.ts" does not select reasons'
@@ -151,10 +159,12 @@ const TRACKED = execFileSync('git', ['ls-files', '-z', '--full-name', '--', ':/'
   cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024
 }).split('\0').filter(Boolean)
 
-// ci-routing::REQ-005/AC-04
-test('every tracked file pnpm smoke reads selects the application scope', () => {
+// ci-routing::REQ-005/AC-04. The stylesheets are the exception, spelled out here rather than taken from the routing, so
+// that a wider exception there fails.
+test('every tracked file pnpm smoke reads selects the smoke scope, the stylesheets of the renderer apart', () => {
   assert.ok(TRACKED.includes('scripts/ci-scope.mjs'), 'the tracked paths are the repository root\'s')
-  assert.deepEqual(localReadFailures(SMOKE_READS, TRACKED), [])
+  const others = TRACKED.filter((path) => !(path.startsWith('src/renderer/') && path.endsWith('.css')))
+  assert.deepEqual(localReadFailures(SMOKE_READS, others), [])
 })
 
 // One line for each module specifier in `sources` ([path, text] of TypeScript files under src/) that keeps what
@@ -268,20 +278,28 @@ put('src/main/last.ts')
 git('add', '.')
 git('commit', '-qm', 'large change set')
 const large = git('rev-parse', 'HEAD')
+git('checkout', '-q', '--detach', base)
+put('src/renderer/src/theme.css')
+put('docs/specs/a.md')
+git('add', '.')
+git('commit', '-qm', 'styles and documentation')
+const styles = git('rev-parse', 'HEAD')
 
 test('the CLI carries real PR diffs, moves, deletions and large path sets into workflow outputs, the application for a push, and a local call\'s declared scope', () => {
   const script = fileURLToPath(new URL('./ci-scope.mjs', import.meta.url))
   const cases = [
-    ['pull_request', pr(advancedBase, head), 'app=true\n'],
+    ['pull_request', pr(advancedBase, head), 'app=true\nsmoke=true\n'],
     // The pushed commit adds README.md alone: the application cannot come from its paths (ci-routing::REQ-001/AC-06)
-    ['push', { before: products, after: head }, 'app=true\n'],
-    ['pull_request', pr(base, large), 'app=true\n'],
-    ['pull_request', pr(head, head), 'app=false\n'],
+    ['push', { before: products, after: head }, 'app=true\nsmoke=true\n'],
+    ['pull_request', pr(base, large), 'app=true\nsmoke=true\n'],
+    ['pull_request', pr(head, head), 'app=false\nsmoke=false\n'],
     ['pull_request', pr('f'.repeat(40), head), null],
     // ci-routing::REQ-005/AC-01: the declared command's line follows the scope line, here where its scope is not
     // selected; an undeclared command adds none. ci-routing::REQ-005/AC-02: an unknown argument writes nothing.
-    ['pull_request', pr(head, head), 'app=false\nlocal-scope=app\n', ['--local-command', 'pnpm smoke']],
-    ['pull_request', pr(head, head), 'app=false\n', ['--local-command', 'pnpm e2e']],
+    ['pull_request', pr(head, head), 'app=false\nsmoke=false\nlocal-scope=smoke\n', ['--local-command', 'pnpm smoke']],
+    // ci-routing::REQ-005/AC-05: the two scopes part, and the local call names the one that is not selected
+    ['pull_request', pr(base, styles), 'app=true\nsmoke=false\nlocal-scope=smoke\n', ['--local-command', 'pnpm smoke']],
+    ['pull_request', pr(head, head), 'app=false\nsmoke=false\n', ['--local-command', 'pnpm e2e']],
     ['pull_request', pr(head, head), null, ['--bogus']]
   ]
   for (const [i, [name, event, expected, args = []]] of cases.entries()) {
