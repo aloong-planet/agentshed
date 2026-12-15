@@ -120,6 +120,7 @@ export function TotalsCards({
 
 import { buildTrendBars, TREND_MODE_LABEL, type TrendBar, type TrendMode, TREND_SPANS, type TrendSpan } from '@shared/trend'
 import { layoutAxisLabels } from '@shared/axis'
+import { valueTicks } from '@shared/value-axis'
 import { PROVIDER_ORDER, PROVIDER_LABEL, providerOf } from '@shared/provider'
 import type { Language, Locale } from '@shared/i18n'
 import { monthDay } from '@shared/format'
@@ -183,7 +184,9 @@ export function TrendChart({
     () => buildTrendBars(stats.byDay, anchor, mode, archivedDays, span),
     [stats, anchor, mode, archivedDays, span]
   )
-  const max = Math.max(...bars.map((b) => b.total), 1)
+  const largest = Math.max(...bars.map((b) => b.total))
+  // A view with no usage has nothing to scale: 1 only keeps the division below defined
+  const max = largest || 1
   const chartRef = useRef<HTMLDivElement>(null)
   const axisRef = useRef<HTMLDivElement>(null)
   // Axis labels are pinned to real bar centres, so the layout is measured from the DOM after the bars
@@ -217,6 +220,14 @@ export function TrendChart({
         </span>
       </div>
       <div className="chart" ref={chartRef} data-trend-span={span}>
+        {/* First, so that the bars paint over its lines */}
+        <div className="yaxis">
+          {valueTicks(largest).map((tick) => (
+            <div key={tick.value} className="ytick" style={{ bottom: `${(tick.value / max) * 100}%` }}>
+              <span>{tick.text}</span>
+            </div>
+          ))}
+        </div>
         {bars.map((b) => (
           <div
             key={b.day}
@@ -275,7 +286,7 @@ function renderAxisInto(
   lang: Language
 ): void {
   const width = axis.clientWidth
-  const cols = Array.from(chart.children) as HTMLElement[]
+  const cols = Array.from(chart.querySelectorAll<HTMLElement>('.col'))
   if (!width || cols.length !== bars.length) return
   // Bar centres are converted from rects relative to the axis container — not relying on offsetParent
   // (a bar's positioned ancestor is not the chart)

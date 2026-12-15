@@ -231,6 +231,16 @@ export function AgentsSkeleton(): JSX.Element {
           </span>
         </div>
         <div className="chart" data-trend-span={span}>
+          {/* Nominal heights: which amounts are labelled is unknown until the scan lands */}
+          <div className="yaxis">
+            {[0, 50, 100].map((at) => (
+              <div key={at} className="ytick" style={{ bottom: `${at}%` }}>
+                <span>
+                  <Sk w={20} h={7} />
+                </span>
+              </div>
+            ))}
+          </div>
           {Array.from({ length: span }, (_, i) => (
             <span
               key={i}

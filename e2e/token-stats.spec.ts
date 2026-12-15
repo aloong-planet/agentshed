@@ -332,6 +332,72 @@ for (const mount of TREND_MOUNTS) {
   })
 }
 
+// Which amounts are labelled is value-axis.test.ts's; this is the wiring: the axis and the bars share one scale, and the
+// axis follows the bars in view. One mount is enough, since both pages draw the one chart and pass it nothing for this.
+test('the trend chart: the vertical axis measures the bars and follows the view (token-stats::REQ-007)', async () => {
+  const home = mkEmptyProjectHome()
+  const dir = join(home, '.claude', 'projects', '-vertical-axis')
+  mkdirSync(dir, { recursive: true })
+  const used = (ago: number, tokens: number): string =>
+    JSON.stringify({
+      type: 'assistant',
+      timestamp: localDayOffset(ago).toISOString(),
+      message: {
+        model: 'claude-fable-5',
+        usage: { input_tokens: tokens, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+      }
+    })
+  writeFileSync(join(dir, 'a.jsonl'), [used(75, 490_000_000), used(2, 240_000), used(1, 100_000)].join('\n') + '\n')
+  const l = await launch(undefined, home)
+  try {
+    const win = await l.app.firstWindow()
+    const labels = win.locator('.chart .ytick span')
+    const bars = win.locator('.chart .col')
+    await expect(labels).toHaveText(['0', '50k', '100k', '150k', '200k'])
+
+    // The 100k bar ends at the 100k line, and 0 is the bars' foot (under a pixel: bar heights are whole percentages)
+    const top = await bars.nth(28).evaluate((el) => el.getBoundingClientRect())
+    const lineAt = (text: string): Promise<number> =>
+      win.locator('.chart .ytick', { has: win.getByText(text, { exact: true }) }).evaluate((el) => el.getBoundingClientRect().bottom)
+    expect(top.height).toBeGreaterThan(20)
+    expect(Math.abs((await lineAt('100k')) - top.top)).toBeLessThan(1)
+    expect(Math.abs((await lineAt('0')) - top.bottom)).toBeLessThan(1)
+
+    // The totals card dims bars and leaves the axis alone
+    await win.locator('.tot-c', { hasText: 'Today' }).click()
+    await expect(win.locator('.chart .col.out')).toHaveCount(29)
+    await expect(labels).toHaveText(['0', '50k', '100k', '150k', '200k'])
+
+    // A side with no usage has no labels, and the bars do not move sideways
+    const firstLeft = (): Promise<number> => bars.first().evaluate((el) => el.getBoundingClientRect().left)
+    const left = await firstLeft()
+    await win.locator('.grp-t .seg button', { hasText: 'Codex' }).click()
+    await expect(labels).toHaveCount(0)
+    expect(await firstLeft()).toBe(left)
+    await win.locator('.grp-t .seg button', { hasText: 'Total' }).click()
+
+    // The wider span brings a larger day into view. At the minimum width, with the longest kind of label
+    await l.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 700))
+    await expect.poll(() => win.evaluate(() => window.innerWidth)).toBe(800)
+    await win.locator('.trend-span-choice', { hasText: '90' }).click()
+    await expect(labels).toHaveText(['0', '100M', '200M', '300M', '400M'])
+    const box = await win.evaluate(() => {
+      const rect = (el: Element): DOMRect => el.getBoundingClientRect()
+      const chart = rect(document.querySelector('.chart')!)
+      const texts = [...document.querySelectorAll('.chart .ytick span')].map(rect)
+      return {
+        inside: texts.every((r) => r.left > chart.left && r.top > chart.top && r.bottom < chart.bottom),
+        clearOfBars: Math.max(...texts.map((r) => r.right)) < rect(document.querySelector('.chart .col')!).left,
+        apart: texts.slice(1).every((r, i) => r.bottom < texts[i].top)
+      }
+    })
+    expect(box).toEqual({ inside: true, clearOfBars: true, apart: true })
+    expect(l.errors).toEqual([])
+  } finally {
+    await close(l)
+  }
+})
+
 // Ticket grok-side/#124 (spec D1a): a side newly in use has volume only on recent days, and its
 // share of a shared-scale bar is thin. Both single-side answers are asserted geometrically: the
 // thin xAI segment measures a real height in combined mode rather than disappearing, and Grok mode
