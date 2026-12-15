@@ -117,10 +117,6 @@ const PLANTS = {
   // What trend-chart's file names cannot say: its style invariant, and its app component's required prop
   'docs/prototypes/_shared/trend-chart.css': [['  overflow: visible;\n', '  overflow: hidden;\n']],
   'src/renderer/src/theme.css': [
-    [
-      '     the rounded corner is carried by the topmost segment instead */\n  overflow: visible;\n',
-      '     the rounded corner is carried by the topmost segment instead */\n  overflow: hidden;\n'
-    ],
     // A provider colour added
     ['  --p-other: #9aa0a6;\n', '  --p-other: #9aa0a6;\n  --p-mistral: #fa520f;\n'],
     // A theme added, light and dark
@@ -142,10 +138,10 @@ const PLANTS = {
   'src/renderer/src/DetailPane.tsx': [['        archivedDays={snap.archivedDays}\n', '']],
   // Hard-coded colours: --p-xai (light), the new provider colour, dark blue's --accent and blue's light --accent-soft in a
   // file the provider colour rule did not search; a dark provider colour in one it did
-  'src/renderer/src/TrendSpan.tsx': [
-    ["import { TREND_WINDOW_DAYS, type TrendSpan } from '@shared/trend'\n", "import { TREND_WINDOW_DAYS, type TrendSpan } from '@shared/trend'\nconst PLANTED = ['#ad98d0', '#fa520f', '#7a9dc4', '#eef2f7']\n"]
+  'src/renderer/src/TrendChoice.tsx': [
+    ["import { DEFAULT_TREND_CHOICE, type TrendChoice } from '@shared/trend'\n", "import { DEFAULT_TREND_CHOICE, type TrendChoice } from '@shared/trend'\nconst PLANTED = ['#ad98d0', '#fa520f', '#7a9dc4', '#eef2f7']\n"]
   ],
-  'src/renderer/src/TokenViz.tsx': [["import { useTrendSpan } from './TrendSpan'\n", "import { useTrendSpan } from './TrendSpan'\nconst PLANTED_DARK = '#e8916f'\n"]],
+  'src/renderer/src/TokenViz.tsx': [["import { useTrendChoice } from './TrendChoice'\n", "import { useTrendChoice } from './TrendChoice'\nconst PLANTED_DARK = '#e8916f'\n"]],
   // A provider colour in a .ts module, which the rules list beside the .tsx files
   'src/renderer/src/skill-content-query.ts': [["import { displayQuery } from './display-queries'\n", "import { displayQuery } from './display-queries'\nconst PLANTED = '#d97757'\n"]],
   // A side added; copy naming it beside another side; its chip label hard-coded
@@ -457,10 +453,6 @@ test("trend-chart's style invariant is still checked", () => {
   )
 })
 
-test("trend-chart's style invariant is still checked in the app's sheet", () => {
-  assert.ok(reported('src/renderer/src/theme.css: .col violates an invariant (clipping the bar cuts off the tooltip pseudo-element positioned outside it)'), run.out)
-})
-
 test("trend-chart's app component is still checked for its required prop", () => {
   assert.ok(reported('src/renderer/src/DetailPane.tsx: <TrendChart> is missing archivedDays'), run.out)
 })
@@ -470,7 +462,7 @@ test('a common library with no file in _shared is reported', () => {
 })
 
 test('a provider colour is reported in any renderer file, --p-xai included', () => {
-  assert.ok(reported('src/renderer/src/TrendSpan.tsx: hard-coded #ad98d0'), run.out)
+  assert.ok(reported('src/renderer/src/TrendChoice.tsx: hard-coded #ad98d0'), run.out)
 })
 
 test("a provider colour's dark value is reported", () => {
@@ -478,15 +470,15 @@ test("a provider colour's dark value is reported", () => {
 })
 
 test('a provider colour added to theme.css is reported without changing the gate', () => {
-  assert.ok(reported('src/renderer/src/TrendSpan.tsx: hard-coded #fa520f'), run.out)
+  assert.ok(reported('src/renderer/src/TrendChoice.tsx: hard-coded #fa520f'), run.out)
 })
 
 test("dark blue's accent is reported", () => {
-  assert.ok(reported('src/renderer/src/TrendSpan.tsx: hard-coded theme colour #7a9dc4'), run.out)
+  assert.ok(reported('src/renderer/src/TrendChoice.tsx: hard-coded theme colour #7a9dc4'), run.out)
 })
 
 test('a value of the accent family other than --accent is reported', () => {
-  assert.ok(reported('src/renderer/src/TrendSpan.tsx: hard-coded theme colour #eef2f7'), run.out)
+  assert.ok(reported('src/renderer/src/TrendChoice.tsx: hard-coded theme colour #eef2f7'), run.out)
 })
 
 test("the settings page's swatches are not reported by the accent rule", () => {

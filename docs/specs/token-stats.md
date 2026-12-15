@@ -535,7 +535,8 @@ Applies to the charts of token-stats::REQ-002.
   change.
 - token-stats::REQ-008/AC-04: A bar's tooltip names a week by its first and last dates and a month by its name
   and year, marks the current one as so far, and gives the year of a week that does not start in the
-  current year. The whole tooltip stays inside the pane at either end of the chart.
+  current year. The whole tooltip can be read: at either end of the chart it stays inside the pane, and the
+  pane's edge does not cut it off above a tall bar.
 - token-stats::REQ-008/AC-05: The tooltip of a bar whose days with usage in the current view are all
   archived-only says it is archived; where only some are, it says how many days are.
 - token-stats::REQ-008/AC-06: A week's axis label is its Monday's month and day, with the year on the first

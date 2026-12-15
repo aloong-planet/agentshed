@@ -46,8 +46,8 @@ import {
 } from '@shared/update'
 import { ERR, appError } from '@shared/errors'
 import { FALLBACK_LANGUAGE, isLanguage, type Language } from '@shared/i18n'
-import { isTrendSpan, TREND_WINDOW_DAYS, type TrendSpan } from '@shared/trend'
-import { APP_VERSION_ARG, LANG_ARG, SYS_LANGS_ARG, TREND_SPAN_ARG, UPDATES_ARG } from '@shared/ipc'
+import { trendChoiceFromArg, type TrendChoice } from '@shared/trend'
+import { APP_VERSION_ARG, LANG_ARG, SYS_LANGS_ARG, TREND_CHOICE_ARG, UPDATES_ARG } from '@shared/ipc'
 
 // Contract validation at the renderer's entry: a snapshot from the main process that does not meet the
 // contract throws rather than silently rendering undefined
@@ -125,13 +125,12 @@ function appVersion(): string {
   return isReleaseVersion(v) ? v : ''
 }
 
-function initialTrendSpan(): TrendSpan {
-  const value = Number(process.argv.find((a) => a.startsWith(TREND_SPAN_ARG))?.slice(TREND_SPAN_ARG.length))
-  return isTrendSpan(value) ? value : TREND_WINDOW_DAYS
+function initialTrendChoice(): TrendChoice {
+  return trendChoiceFromArg(process.argv.find((a) => a.startsWith(TREND_CHOICE_ARG))?.slice(TREND_CHOICE_ARG.length) ?? '')
 }
 
 const api = {
-  initialTrendSpan: initialTrendSpan(),
+  initialTrendChoice: initialTrendChoice(),
   /** The total limit on kept turns the main process applies (ADR-0053), so that the renderer keeps the same ones */
   keptTurnsUnits: keptTurnsUnitsArg(process.argv),
   /** The effective language, available on the first frame (not the preference — that goes through getPrefs) */
@@ -229,8 +228,8 @@ const api = {
     checkedPrefs(await ipcRenderer.invoke(CMD.setTheme, theme)),
   setLanguage: async (language: LanguagePreference): Promise<Prefs> =>
     checkedPrefs(await ipcRenderer.invoke(CMD.setLanguage, language)),
-  setTrendSpan: async (span: TrendSpan): Promise<Prefs> =>
-    checkedPrefs(await ipcRenderer.invoke(CMD.setTrendSpan, span)),
+  setTrendChoice: async (choice: TrendChoice): Promise<Prefs> =>
+    checkedPrefs(await ipcRenderer.invoke(CMD.setTrendChoice, choice)),
   setMode: async (mode: AppearanceMode): Promise<Prefs> =>
     checkedPrefs(await ipcRenderer.invoke(CMD.setMode, mode)),
   setAutoCheckUpdates: async (on: boolean): Promise<Prefs> =>

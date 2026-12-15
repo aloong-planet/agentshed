@@ -1,5 +1,5 @@
-import { useTrendSpan } from './TrendSpan'
-import type { TrendSpan } from '@shared/trend'
+import { useTrendChoice } from './TrendChoice'
+import type { TrendChoice } from '@shared/trend'
 import { StartupHint } from './StartupHint'
 import { useDisplayClock } from './DisplayClock'
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -115,7 +115,7 @@ function DetailPaneBody({
 }): JSX.Element {
   const now = useDisplayClock()
   const t = useDict()
-  const { span: trendSpan, onSpan: setTrendSpan } = useTrendSpan()
+  const { choice, onChoice } = useTrendChoice()
   const result = useProjectDetailQuery(entry.path)
   const queryClient = useQueryClient()
   // The page's statistics are the window's, which every scan replaces, and not the ones its detail was fetched or
@@ -168,8 +168,8 @@ function DetailPaneBody({
             {tab === 'ov' && (
               <OverviewTab
                 detail={detail}
-                span={trendSpan}
-                onSpan={setTrendSpan}
+                choice={choice}
+                onChoice={onChoice}
                 snap={snap}
                 onOpenSession={onOpenSession}
                 window={win}
@@ -223,16 +223,16 @@ function OverviewTab({
   onOpenSession,
   window: win,
   onWindow,
-  span,
-  onSpan
+  choice,
+  onChoice
 }: {
   detail: ProjectDetail
   snap: Snapshot
   onOpenSession: (file: string) => void
   window: UsageWindow
   onWindow: (w: UsageWindow) => void
-  span: TrendSpan
-  onSpan: (span: TrendSpan) => void
+  choice: TrendChoice
+  onChoice: (choice: TrendChoice) => void
 }): JSX.Element {
   const now = useDisplayClock()
   const lang = useLanguage()
@@ -240,8 +240,8 @@ function OverviewTab({
   const winLabel = useWindowLabel()
   const stats = detail.stats ?? { tokens: emptyTokenStats(), sessions: [] }
   const slice = useMemo(
-    () => sliceUsage(stats.tokens.rows, win, now, span),
-    [stats.tokens.rows, win, now, span]
+    () => sliceUsage(stats.tokens.rows, win, now, choice),
+    [stats.tokens.rows, win, now, choice]
   )
   return (
     <div>
@@ -265,8 +265,8 @@ function OverviewTab({
       </div>
       <TrendChart
         stats={stats.tokens}
-        span={span}
-        onSpan={onSpan}
+        choice={choice}
+        onChoice={onChoice}
         anchor={now}
         archivedDays={snap.archivedDays}
         window={win}

@@ -49,7 +49,7 @@ const SURFACE: CSSProperties = {
 /**
  * The tooltip's form over the surface: the chart tooltip's fixed dark ground, the same in every theme and
  * appearance. Written once, for every hover tooltip on a FloatingBox (the rail's update button, the session page
- * header's buttons), so the copies cannot drift apart; a layer adds only what is its own (size, wrapping, offset).
+ * header's buttons, the trend chart's bars), so the copies cannot drift apart; a layer adds only what is its own (size, wrapping, offset).
  * Not interactive: the pointer passes through it.
  */
 export const TIP_LOOK: CSSProperties = {

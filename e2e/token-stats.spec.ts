@@ -2,7 +2,7 @@ import type {} from '../src/renderer/src/env'
 import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, chmodSync, readdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type ElectronApplication, type Page } from '@playwright/test'
+import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { closeApp } from './close-app'
 import { AGENT_SIDES } from '../src/shared/validate'
 import { localDayOffset } from './support/dates'
@@ -98,7 +98,8 @@ test('the archive retains a past day whose live figure fell under the same stamp
   // Cross-project page: the retained day carries the archived figure and no hatching
   const bar = win.locator(`.chart .col[data-day="${day}"]`)
   await expect(bar).toHaveAttribute('data-tip', /Anthropic\s+5\.0M/)
-  await expect(bar).not.toHaveClass(/\barch\b/)
+  await expect(bar.locator('.sp.anthropic:not(.arch)')).toHaveCount(1)
+  await expect(bar.locator('.sp.arch')).toHaveCount(0)
   // The archived-only day still drives the note
   await expect(win.locator('.arch-note')).toBeVisible()
   // Project page: the same day derives from the same rows (spec G6)
@@ -106,7 +107,8 @@ test('the archive retains a past day whose live figure fell under the same stamp
   await win.locator('.side .row', { hasText: 'demo-proj' }).click()
   const projBar = win.locator(`.chart .col[data-day="${day}"]`)
   await expect(projBar).toHaveAttribute('data-tip', /Anthropic\s+5\.0M/)
-  await expect(projBar).not.toHaveClass(/\barch\b/)
+  await expect(projBar.locator('.sp.anthropic:not(.arch)')).toHaveCount(1)
+  await expect(projBar.locator('.sp.arch')).toHaveCount(0)
   expect(errors).toEqual([])
   await closeApp(app)
   rmSync(userData, { recursive: true, force: true })
@@ -205,6 +207,9 @@ test('the provider colours apply: the segments and the legend match, with their 
   await close(l)
 })
 
+/** The chart's side filter, beside which the heading holds the unit control of the same form */
+const SIDE_SWITCH = '.seg:not(.trend-units) button'
+
 /**
  * Every use site of the trend chart runs the same set of assertions.
  * A new use site only needs one more line in this list — avoiding "one place tested, another missed" (the
@@ -230,6 +235,30 @@ const TREND_MOUNTS = [
     }
   }
 ]
+
+/** Hover a bar of the trend chart and read where its tooltip is. `whole`: each corner is what is painted there, so
+ * neither an ancestor's clipping nor anything over it hides a part. `room`: what the scrolling body has above the bar. */
+async function hoverTip(bar: Locator): Promise<{ text: string | null; whole: boolean; inPane: boolean; height: number; room: number }> {
+  await bar.hover({ force: true })
+  const text = bar.page().getByTestId('bar-tip')
+  await expect(text).toBeVisible()
+  return bar.evaluate((col) => {
+    const inner = document.querySelector('[data-testid="bar-tip"]')!
+    const tip = inner.parentElement!
+    const r = tip.getBoundingClientRect()
+    // The pointer passes through it, and so would the hit test
+    tip.style.pointerEvents = 'auto'
+    const whole = [r.left + 4, r.right - 4].every((x) => [r.top + 4, r.bottom - 4].every((y) => tip.contains(document.elementFromPoint(x, y))))
+    tip.style.pointerEvents = 'none'
+    const pane = col.closest('.pane')!.getBoundingClientRect()
+    let body = col.parentElement!
+    while (getComputedStyle(body).overflowY !== 'auto') body = body.parentElement!
+    return {
+      text: inner.textContent, whole, inPane: r.left >= pane.left && r.right <= pane.right,
+      height: r.height, room: col.getBoundingClientRect().top - body.getBoundingClientRect().top
+    }
+  })
+}
 
 for (const mount of TREND_MOUNTS) {
   test(`the trend chart [${mount.name}]: the date axis is in place and the hover tooltip is not clipped by an ancestor`, async () => {
@@ -295,37 +324,13 @@ for (const mount of TREND_MOUNTS) {
       expect(await checkAxis(), `after switching to ${m}`).toEqual([])
     }
 
-    // (2) The **geometric check** on the hover tooltip: build a real element positioned the same way and walk
-    //     the ancestors for a clipping box.
-    //     Using "the data-tip attribute exists" as a stand-in for visible is forbidden — a clipped tooltip has
-    //     the attribute too.
-    const clipped = await win.evaluate(() => {
-      const col = document.querySelectorAll('.chart .col')[15] as HTMLElement | undefined
-      if (!col) return 'no-col'
-      const probe = document.createElement('div')
-      probe.textContent = col.getAttribute('data-tip') ?? ''
-      probe.style.cssText =
-        'position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);white-space:pre;font-size:11px;padding:5px 9px'
-      col.appendChild(probe)
-      const pr = probe.getBoundingClientRect()
-      let hit: string | null = null
-      let el: HTMLElement | null = col.parentElement
-      while (el && el !== document.body) {
-        const cs = getComputedStyle(el)
-        if (cs.overflow !== 'visible') {
-          const er = el.getBoundingClientRect()
-          if (pr.top < er.top || pr.left < er.left || pr.right > er.right) hit = el.className || el.tagName
-        }
-        el = el.parentElement
-      }
-      probe.remove()
-      return hit
-    })
-    expect(clipped).toBeNull()
-
-    // (3) The tooltip content is a multi-line breakdown (the total plus at least one provider row)
-    const tip = await win.locator('.chart .col').nth(15).getAttribute('data-tip')
-    expect(tip).toContain('total')
+    // (2) The hover tooltip is seen whole and says what its bar holds. Using "the data-tip attribute exists" as a
+    //     stand-in for visible is forbidden — a clipped tooltip has the attribute too.
+    const bar = win.locator('.chart .col').nth(15)
+    expect(await hoverTip(bar)).toMatchObject({ whole: true, inPane: true, text: await bar.getAttribute('data-tip') })
+    expect(await bar.getAttribute('data-tip')).toContain('total')
+    await win.locator('.xaxis').hover()
+    await expect(win.getByTestId('bar-tip')).toHaveCount(0)
 
     expect(l.errors).toEqual([])
     await close(l)
@@ -662,14 +667,14 @@ test('the time window drives all four regions at once: side figures, composition
   // The window and the chart's side filter are independent controls that compose (G12): narrowing to
   // one side changes what the bars count, while the window keeps deciding which of them are in scope.
   // Neither may reset the other — the failure worth guarding is one control quietly clearing the other.
-  await win.locator('.seg button').nth(1).click()
-  await expect(win.locator('.seg button.on')).toHaveCount(1)
+  await win.locator(SIDE_SWITCH).nth(1).click()
+  await expect(win.locator(`${SIDE_SWITCH}.on`)).toHaveCount(1)
   const composed = await readAll()
   expect(composed.dimmed, 'the window still scopes the chart under a single-side filter').toBe(29)
   expect(composed.selected, 'and the window itself is untouched by the side filter').toBe(d7.selected)
   expect(composed.sides, 'the figures above the chart stay across all sides — the filter is the chart’s')
     .toEqual(d7.sides)
-  await win.locator('.seg button').nth(0).click()
+  await win.locator(SIDE_SWITCH).nth(0).click()
 
   // A refresh must not drop the selection (G13). The automatic backstop fires on a timer the user did
   // not ask for, so losing the window on every scan is exactly the visible defect — and since the
@@ -802,7 +807,7 @@ for (const mount of TREND_MOUNTS) {
       await expect(win.locator('.chart .col.out')).toHaveCount(83)
       await selector.getByRole('button', { name: '60', exact: true }).click()
       await expect(win.locator('.chart .col.out')).toHaveCount(53)
-      await expect(win.locator('.seg button.on')).toHaveText('Codex')
+      await expect(win.locator(`${SIDE_SWITCH}.on`)).toHaveText('Codex')
       await win.locator('.pane-head .tabs .tab', { hasText: 'Skills' }).click()
       await win.locator('.pane-head .tabs .tab', { hasText: mount.name.startsWith('Agents') ? 'Token' : 'Overview' }).click()
       await expect(selector.locator('[aria-pressed="true"]')).toHaveText('60')
@@ -873,24 +878,36 @@ test('selectable trend span: localized controls fit both pages in light and dark
           if (page === 1) await win.locator('.side .row', { hasText: 'demo-proj' }).click()
           await win.locator('.pane-head .tabs .tab').first().click()
           const selector = win.getByRole('group', { name, exact: true })
-          await selector.getByRole('button', { name: '90', exact: true }).click()
-          await expect(win.locator('.chart .col')).toHaveCount(90)
-          const geometry = await win.locator('.trend-heading').evaluate((heading) => {
+          const readHeading = () => win.locator('.trend-heading').evaluate((heading) => {
             const box = heading.getBoundingClientRect()
             const children = [...heading.children].map(e => e.getBoundingClientRect())
-            const control = heading.querySelector('[aria-pressed="true"]')!
+            const control = heading.querySelector('.trend-span-choice[aria-pressed="true"]')!
             const style = getComputedStyle(control)
+            // A line begins where a control starts below everything before it
+            let lines = 0, bottom = -Infinity
+            for (const r of [...children].sort((a, b) => a.top - b.top)) {
+              if (r.top >= bottom) lines++
+              bottom = Math.max(bottom, r.bottom)
+            }
             return {
+              lines,
               clipped: children.some(r => r.left < box.left || r.right > box.right || r.bottom > box.bottom),
               overlap: children.some((a, i) => children.slice(i + 1).some(b =>
                 a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)),
-              height: box.height, background: style.backgroundColor, color: style.color
+              background: style.backgroundColor, color: style.color
             }
           })
-          expect(geometry.clipped, `${lang}/${mode}/${page}`).toBe(false)
-          expect(geometry.overlap, `${lang}/${mode}/${page}`).toBe(false)
-          expect(geometry.height).toBeLessThan(100)
-          expect(geometry.color).not.toBe(geometry.background)
+          // Months, weeks, then days, which the rest of the case reads
+          for (const unit of [2, 1, 0]) {
+            await win.locator('.trend-units button').nth(unit).click()
+            const geometry = await readHeading()
+            expect(geometry.clipped, `${lang}/${mode}/${page}/${unit}`).toBe(false)
+            expect(geometry.overlap, `${lang}/${mode}/${page}/${unit}`).toBe(false)
+            expect(geometry.lines, `${lang}/${mode}/${page}/${unit}`).toBeLessThanOrEqual(2)
+            expect(geometry.color).not.toBe(geometry.background)
+          }
+          await selector.getByRole('button', { name: '90', exact: true }).click()
+          await expect(win.locator('.chart .col')).toHaveCount(90)
           const selected = selector.getByRole('button', { name: '90', exact: true })
           const style = await selected.evaluate(el => {
             const reference = document.createElement('span')
@@ -963,7 +980,7 @@ function readPrefs(userData: string): Record<string, unknown> {
 async function launchSpan(f: ReturnType<typeof spanFixture>, env: Record<string, string> = {}): Promise<ElectronApplication> {
   return (await startApp({ userData: f.userData, home: f.home, errors: mainErrors.errors, env })).app
 }
-const choice = (win: Page, span: number) => win.locator('.trend-span-options').getByRole('button', { name: String(span), exact: true })
+const choice = (win: Page, span: number | 'all') => win.locator('.trend-span-options').getByRole('button', { name: String(span), exact: true })
 async function checkSpan(win: Page, span: number, total: string): Promise<void> {
   await expect(choice(win, span)).toHaveAttribute('aria-pressed', 'true')
   await expect(win.locator('.chart .col')).toHaveCount(span)
@@ -1050,7 +1067,8 @@ test('global span defaults an older or invalid preference without resetting vali
       // The file never held the update switch or the read of Codex usage from OpenAI: each is written back on, the
       // specified fallback, beside the rest
       await expect.poll(() => readPrefs(f.userData)).toEqual({
-        theme: 'blue', language: 'en', mode: 'dark', trendSpan: 60, autoCheckUpdates: true, codexUsageOnline: true
+        theme: 'blue', language: 'en', mode: 'dark', trendUnit: 'day', trendSpan: 60, trendWeeks: 13, trendMonths: 12,
+        autoCheckUpdates: true, codexUsageOnline: true
       })
     } finally { await closeApp(app); cleanup(f) }
   }
@@ -1133,7 +1151,7 @@ for (const [span, cache] of [[30, undefined], [60, 'broken'], [90, '{"version":-
     try {
       const win = await app.firstWindow()
       const buttons = win.locator('.trend-span-choice')
-      await expect(buttons).toHaveCount(3)
+      await expect(buttons).toHaveCount(4)
       for (const button of await buttons.all()) await expect(button).toBeDisabled()
       await expect(win.locator('.trend-span-choice[aria-pressed="true"]')).toHaveText(String(span))
       await expect(win.locator('.tot-c').nth(3).locator('.k')).toHaveText(`Last ${span} days`)
@@ -1145,6 +1163,253 @@ for (const [span, cache] of [[30, undefined], [60, 'broken'], [90, '{"version":-
     } finally { await closeApp(app); cleanup(f) }
   })
 }
+
+// Weeks and months. Which days a bar holds and what its texts say are the unit tests of src/shared/trend.ts and
+// trend-labels.ts; these are the wiring of the choice and what only a drawn chart shows. Known gap: a week or a
+// month turning while the app is open. e2e/lifecycle.spec.ts turns the display day with days shown, and the bars of
+// every unit are built from that same day.
+
+const dateKey = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const unit = (win: Page, name: 'Day' | 'Week' | 'Month') =>
+  win.getByRole('group', { name: 'Trend grouping', exact: true }).getByRole('button', { name, exact: true })
+/** Local noon, `weeks` back from this week's Monday and then `days` on */
+const inWeek = (weeks: number, days = 0): Date => {
+  const sinceMonday = (localDayOffset(0).getDay() + 6) % 7
+  return localDayOffset(sinceMonday + weeks * 7 - days)
+}
+/** Local noon of a date of the month `months` back; date 0 is the last day of the month before it */
+const inMonth = (months: number, date: number): Date => {
+  const now = localDayOffset(0)
+  return new Date(now.getFullYear(), now.getMonth() - months, date, 12)
+}
+const mondayOf = (d: Date): string => dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7), 12))
+
+/** Two projects whose amounts are powers of two, so that a total names the records it holds */
+function periodFixture(): { f: ReturnType<typeof spanFixture>; first: { alpha: Date; beta: Date } } {
+  const home = mkdtempSync(join(tmpdir(), 'agentshed-period-home-'))
+  const userData = mkdtempSync(join(tmpdir(), 'agentshed-period-data-'))
+  const project = join(home, 'alpha'), other = join(home, 'beta')
+  mkdirSync(project); mkdirSync(other)
+  writeFileSync(join(home, '.claude.json'), JSON.stringify({ projects: { [project]: {}, [other]: {} } }))
+  const add = (proj: string, records: [Date, number][]) => {
+    const dir = join(home, '.claude', 'projects', proj.replace(/[^a-zA-Z0-9]/g, '-'))
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'usage.jsonl'), records.map(([at, input]) => JSON.stringify({
+      type: 'assistant', timestamp: at.toISOString(),
+      message: { model: 'claude-fable-5', usage: { input_tokens: input, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }
+    })).join('\n') + '\n')
+  }
+  const alpha = inMonth(11, 0), beta = inMonth(36, 15)
+  add(project, [
+    [localDayOffset(0), 1],
+    // The first day of 13 weeks and the day before it
+    [inWeek(12), 2], [inWeek(13, 6), 4],
+    // The first day of 12 months and the day before it
+    [inMonth(11, 1), 8], [alpha, 16]
+  ])
+  add(other, [[beta, 32]])
+  return { f: { home, userData, project }, first: { alpha, beta } }
+}
+
+async function checkPeriod(win: Page, label: string, total: string, firstBar: string): Promise<void> {
+  const card = win.locator('.tot-c').nth(3)
+  await expect(card.locator('.k')).toHaveText(label)
+  await expect(card.locator('.v')).toHaveText(total)
+  await expect(win.locator('.chart .col').first()).toHaveAttribute('data-day', firstBar)
+}
+
+test('token-stats::REQ-008: weeks and months link the chart, the fourth card and its breakdown on both entries, and each unit keeps its count across a restart', async () => {
+  const { f, first } = periodFixture()
+  let app: ElectronApplication | undefined
+  try {
+    app = await launchSpan(f)
+    let win = await app.firstWindow()
+    const bars = win.locator('.chart .col')
+    const pressed = win.locator('.trend-span-choice[aria-pressed="true"]')
+    await expect(win.locator('.tot-c .v')).toHaveText(['63', '1', '1', '1'])
+
+    await unit(win, 'Week').click()
+    await expect(unit(win, 'Week')).toBeFocused()
+    await expect(unit(win, 'Week')).toHaveAttribute('aria-pressed', 'true')
+    await checkPeriod(win, 'Last 13 weeks', '3', dateKey(inWeek(12)))
+    await expect(bars).toHaveCount(13)
+    await choice(win, 26).click()
+    await checkPeriod(win, 'Last 26 weeks', '7', dateKey(inWeek(25)))
+    // The fourth card stays the selected one while what it spans changes
+    await win.locator('.tot-c').nth(3).click()
+    await choice(win, 'all').click()
+    await checkPeriod(win, 'All weeks', '63', mondayOf(first.beta))
+    await expect(win.locator('.tot-c').nth(3)).toHaveAttribute('aria-pressed', 'true')
+    await expect(win.locator('.stats .stat').first().locator('.v')).toHaveText('63')
+    await expect(win.locator('.models .num')).toHaveText(['63'])
+    await expect(win.locator('.pane-body .grp-t').last()).toContainText('All weeks')
+    await expect(win.locator('.chart .col.out')).toHaveCount(0)
+
+    // The last 7 days reach into last week except on a Sunday: a bar with a day in the window is not dimmed
+    await win.locator('.tot-c').nth(2).click()
+    await expect(win.locator('.chart .col:not(.out)')).toHaveCount(localDayOffset(0).getDay() === 0 ? 1 : 2)
+    await expect(win.locator('.lg-note')).toHaveText(
+      'Bar height = weekly total; segments = share per provider; dimmed = weeks wholly outside the selected window')
+
+    await unit(win, 'Month').click()
+    await checkPeriod(win, 'Last 12 months', '15', dateKey(inMonth(11, 1)))
+    await expect(bars).toHaveCount(12)
+    await choice(win, 24).click()
+    await checkPeriod(win, 'Last 24 months', '31', dateKey(inMonth(23, 1)))
+    await expect(win.locator('.tot-c .v')).toHaveText(['63', '1', '1', '31'])
+
+    // The project's page draws the same choice over its own rows, and `all` starts where its own use does
+    await win.locator('.rail .ri').nth(1).click()
+    await win.locator('.side .row', { hasText: 'alpha' }).click()
+    await checkPeriod(win, 'Last 24 months', '31', dateKey(inMonth(23, 1)))
+    await unit(win, 'Week').click()
+    await expect(pressed).toHaveText('all')
+    await checkPeriod(win, 'All weeks', '31', mondayOf(first.alpha))
+    const count = await bars.count()
+    await win.locator(SIDE_SWITCH, { hasText: 'Codex' }).click()
+    await expect(win.locator('.chart .sp')).toHaveCount(0)
+    await expect(bars).toHaveCount(count)
+    await unit(win, 'Month').click()
+
+    await expect.poll(() => readPrefs(f.userData)).toMatchObject({ trendUnit: 'month', trendSpan: 30, trendWeeks: 'all', trendMonths: 24 })
+    await closeApp(app)
+    app = await launchSpan(f, { AGENTSHED_SCAN_DELAY_MS: '3000' })
+    win = await app.firstWindow()
+    await expect(win.locator('.startup-display-hint')).toHaveAttribute('data-state', 'scanning')
+    await checkPeriod(win, 'Last 24 months', '31', dateKey(inMonth(23, 1)))
+    await expect(win.locator('.trend-span-choice[aria-pressed="true"]')).toHaveText('24')
+    await unit(win, 'Week').click()
+    await expect(win.locator('.trend-span-choice[aria-pressed="true"]')).toHaveText('all')
+    await checkPeriod(win, 'All weeks', '63', mondayOf(first.beta))
+  } finally {
+    if (app) await closeApp(app).catch(() => {})
+    cleanup(f)
+  }
+})
+
+test('token-stats::REQ-002/AC-13: before the first snapshot the saved unit shows with every control disabled, and `all` draws its smallest count', async () => {
+  const { f, first } = periodFixture()
+  writeFileSync(join(f.userData, 'prefs.json'), JSON.stringify({ theme: 'blue', language: 'en', mode: 'dark', trendUnit: 'week', trendWeeks: 'all' }))
+  const app = await launchSpan(f, { AGENTSHED_SCAN_DELAY_MS: '3000' })
+  try {
+    const win = await app.firstWindow()
+    await expect(win.locator('.sk-page .chart .sk-ph-bar')).toHaveCount(13)
+    await expect(win.locator('.trend-units button:disabled')).toHaveCount(3)
+    await expect(win.locator('.trend-span-choice:disabled')).toHaveCount(4)
+    await expect(unit(win, 'Week')).toHaveAttribute('aria-pressed', 'true')
+    await expect(win.locator('.tot-c').nth(3).locator('.k')).toHaveText('All weeks')
+    const before = await win.locator('.chart').boundingBox()
+    await expect(win.locator('.sk-page')).toHaveCount(0, { timeout: 8000 })
+    await checkPeriod(win, 'All weeks', '63', mondayOf(first.beta))
+    expect((await win.locator('.chart').boundingBox())?.y).toBe(before?.y)
+  } finally { await closeApp(app); cleanup(f) }
+})
+
+test('token-stats::REQ-008/AC-03: a week holding an archived-only day and a live one hatches the archived part alone, below the rest', async () => {
+  const home = mkEmptyProjectHome()
+  const dir = join(home, '.claude', 'projects', '-half-archived')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'a.jsonl'), JSON.stringify({
+    type: 'assistant', timestamp: inWeek(1, 1).toISOString(),
+    message: { model: 'claude-fable-5', usage: { input_tokens: 1000, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }
+  }) + '\n')
+  const userData = makeUserData()
+  writeFileSync(join(userData, 'usage-archive.json'), JSON.stringify({
+    version: 2, stamps: {}, observed: {}, superseded: [],
+    rows: [{ day: dateKey(inWeek(1)), side: 'claude', projectKey: '/gone', model: 'claude-fable-5', input: 3000, output: 0, cacheRead: 0, cacheWrite: 0, total: 3000 }]
+  }))
+  const { app, errors } = await startApp({ userData, home })
+  try {
+    const win = await app.firstWindow()
+    // By day, the whole of the one bar and nothing of the other
+    await expect(win.locator(`.chart .col[data-day="${dateKey(inWeek(1))}"] .sp`)).toHaveClass(/\barch\b/)
+    await expect(win.locator(`.chart .col[data-day="${dateKey(inWeek(1, 1))}"] .sp`)).not.toHaveClass(/\barch\b/)
+    await unit(win, 'Week').click()
+    const bar = win.locator(`.chart .col[data-day="${dateKey(inWeek(1))}"]`)
+    await expect(bar).toHaveAttribute('data-tip', / · total 4k\nAnthropic {2}4k {2}100%\n1 day archived \(source files cleaned up\)$/)
+    const drawn = await bar.evaluate((col) => {
+      const whole = col.getBoundingClientRect()
+      return [...col.querySelectorAll('.sp')].map((el) => {
+        const r = el.getBoundingClientRect(), style = getComputedStyle(el)
+        return {
+          from: Math.round(((whole.bottom - r.bottom) / whole.height) * 100),
+          to: Math.round(((whole.bottom - r.top) / whole.height) * 100),
+          hatched: style.backgroundImage !== 'none',
+          colour: style.backgroundColor
+        }
+      })
+    })
+    expect(drawn).toEqual([
+      { from: 0, to: 75, hatched: true, colour: drawn[0].colour },
+      { from: 75, to: 100, hatched: false, colour: drawn[0].colour }
+    ])
+    expect(errors).toEqual([])
+  } finally {
+    await closeApp(app)
+    rmSync(userData, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('token-stats::REQ-008/AC-04: at the minimum width every span keeps its bars, its labels apart and the tooltips of its end bars whole', async () => {
+  const home = mkEmptyProjectHome()
+  const dir = join(home, '.claude', 'projects', '-every-day')
+  mkdirSync(dir, { recursive: true })
+  // Six years of use on two sides' models, so that `all` draws hundreds of weeks
+  writeFileSync(join(dir, 'a.jsonl'), Array.from({ length: 2200 }, (_, ago) => JSON.stringify({
+    type: 'assistant', timestamp: localDayOffset(ago).toISOString(),
+    message: { model: ago % 2 ? 'claude-fable-5' : 'gemini-3.8-flash', usage: { input_tokens: 123_456_789, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }
+  })).join('\n') + '\n')
+  const l = await launch(undefined, home)
+  try {
+    const win = await l.app.firstWindow()
+    await l.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 520))
+    await expect.poll(() => win.evaluate(() => window.innerWidth)).toBe(800)
+    const bars = win.locator('.chart .col')
+    for (const [name, count] of [['Day', 180], ['Week', 13], ['Week', 52], ['Week', 'all'], ['Month', 12], ['Month', 'all']] as const) {
+      await unit(win, name).click()
+      await choice(win, count).click()
+      const where = `${name} ${count}`
+      if (count === 'all') expect(await bars.count(), where).toBeGreaterThan(name === 'Week' ? 300 : 70)
+      else await expect(bars).toHaveCount(count)
+      await expect.poll(() => win.evaluate(() => {
+        const axis = document.querySelector('.xaxis')!.getBoundingClientRect()
+        const labels = [...document.querySelectorAll('.xaxis span')].map((e) => e.getBoundingClientRect())
+        const chart = document.querySelector('.chart')!.getBoundingClientRect()
+        const cols = [...document.querySelectorAll('.chart .col')].map((e) => e.getBoundingClientRect())
+        return {
+          labelled: labels.length > 1,
+          apart: labels.slice(1).every((r, i) => r.left >= labels[i].right),
+          inside: labels.every((r) => r.left >= axis.left && r.right <= axis.right),
+          // Wide enough to be seen, and none pushed past the card
+          bars: Math.min(...cols.map((r) => r.width)) > 0.5 && cols[cols.length - 1].right <= chart.right
+        }
+      }), where).toEqual({ labelled: true, apart: true, inside: true, bars: true })
+      for (const end of [bars.first(), bars.last()]) {
+        // With the bar's top scrolled up to the pane's header, the scrolling body has less room above it than its
+        // tooltip needs. The scroll's event comes with a later frame, and would take away a tooltip shown before it.
+        await end.evaluate(async (e) => {
+          e.scrollIntoView({ block: 'start' })
+          for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+        })
+        const tip = await hoverTip(end)
+        expect(tip, where).toMatchObject({ whole: true, inPane: true, text: await end.getAttribute('data-tip') })
+        expect(tip.room, where).toBeLessThan(tip.height)
+      }
+    }
+    // The page scrolls under a resting pointer that stays on the bar: the tooltip no longer points at it, and goes,
+    // until the pointer moves again
+    const last = (await bars.last().boundingBox())!
+    await win.mouse.wheel(0, -10)
+    await expect(win.getByTestId('bar-tip')).toHaveCount(0)
+    await win.mouse.move(last.x + last.width / 2, last.y + last.height / 2 + 1)
+    await expect(win.getByTestId('bar-tip')).toBeVisible()
+    expect(l.errors).toEqual([])
+  } finally {
+    await close(l)
+  }
+})
 
 test('global span save failure keeps live views consistent and reopens the last successful value', async () => {
   mainErrors.allow(/prefs-write-failed/)
@@ -1206,7 +1471,7 @@ test('global span save failure keeps live views consistent and reopens the last 
     await toasts([failedZh('自动检查更新设置')])
     await win.locator('.rail .ri').nth(0).click()
     await choice(win, 30).click()
-    await toasts([failedZh('趋势天数')])
+    await toasts([failedZh('趋势跨度')])
     await expect(choice(win, 30)).toHaveAttribute('aria-pressed', 'true')
 
     // Writes in flight when the language changes: their notices use the new language (the i18n table). An IPC reply
@@ -1265,9 +1530,9 @@ test('global span includes archived and retained older rows in both charts and f
     await checkSpan(win, 30, '62')
     await choice(win, 90).click()
     await checkSpan(win, 90, '410')
-    await expect(win.locator(`.col[data-day="${day(75)}"]`)).not.toHaveClass(/\barch\b/)
+    await expect(win.locator(`.col[data-day="${day(75)}"] .sp`)).not.toHaveClass(/\barch\b/)
     await expect(win.locator(`.col[data-day="${day(75)}"]`)).toHaveAttribute('data-tip', /total 100\n/)
-    await expect(win.locator(`.col[data-day="${day(85)}"]`)).toHaveClass(/\barch\b/)
+    await expect(win.locator(`.col[data-day="${day(85)}"] .sp`)).toHaveClass(/\barch\b/)
     await win.locator('.rail .ri').nth(1).click()
     await win.locator('.side .row', { hasText: 'alpha' }).click()
     await checkSpan(win, 90, '142')
@@ -1306,7 +1571,7 @@ test('global span numeric choices support keyboard activation and retain every c
           for (const span of [30, 60, 90]) {
             await choice(win, span).click()
             await expect(win.locator('.tot-c').nth(card)).toHaveAttribute('aria-pressed', 'true')
-            await expect(win.locator('.seg button.on')).toHaveText(side)
+            await expect(win.locator(`${SIDE_SWITCH}.on`)).toHaveText(side)
             await expect(win.locator('.chart .col.out')).toHaveCount(card === 1 ? span - 1 : card === 2 ? span - 7 : 0)
             if (card < 3) expect(await win.locator('.models').textContent()).toBe(unchangedModels)
           }

@@ -60,7 +60,8 @@ export const CMD = {
   /** Set the appearance mode (which may be "follow system"; the main process sets
    * nativeTheme.themeSource from it) */
   setMode: 'agentshed:set-mode',
-  setTrendSpan: 'agentshed:set-trend-span',
+  /** Set what the trend charts draw: the unit and each unit's count, always sent whole */
+  setTrendChoice: 'agentshed:set-trend-choice',
   /** Set the UI language preference (which may be "follow system") */
   setLanguage: 'agentshed:set-language',
   /** Enumerate a package's previewable files when a skill is expanded (registering the allow-list) */
@@ -196,8 +197,8 @@ export interface ReadSkillFileArgs {
  */
 export const LANG_ARG = '--agentshed-language='
 
-/** The saved chart span is available before the first skeleton or restored-data render. */
-export const TREND_SPAN_ARG = '--agentshed-trend-span='
+/** The saved trend choice is available before the first skeleton or restored-data render. */
+export const TREND_CHOICE_ARG = '--agentshed-trend-choice='
 
 /** The total limit on kept turns (ADR-0053), in UTF-16 units: the main process decides it, the renderer applies the same */
 export const KEPT_TURNS_ARG = '--agentshed-kept-turns-units='

@@ -409,8 +409,11 @@ export const en: Locale = {
     winAll: 'Total · all history',
     winToday: 'Today',
     winD7: 'Last 7 days',
-    winDays: (days: number) => `Last ${days} days`,
-    winD30: 'Last 30 days',
+    winDays: (days) => `Last ${days} days`,
+    winWeeks: (weeks) => `Last ${weeks} weeks`,
+    winMonths: (months) => `Last ${months} months`,
+    winAllWeeks: 'All weeks',
+    winAllMonths: 'All months',
     compCacheRead: 'Cache reads',
     compUncached: 'Uncached input',
     /* Not bare “Output”: turn.output already renders that way, and the two name different things —
@@ -422,15 +425,28 @@ export const en: Locale = {
     compTipOutput: (v) => `${v} · tokens the model generated`,
     byModelIn: (title, win) => `${title} · ${win}`,
     noUsageInWindow: 'No usage in the selected window',
-    trendTitle: 'Last 30 days’ trend (local time zone · daily)',
+    trendUnits: 'Trend grouping',
+    trendUnit: { day: 'Day', week: 'Week', month: 'Month' },
     trendPrefix: 'Last',
-    trendSuffix: 'days’ trend',
-    trendContext: '(local time zone · daily)',
-    trendDays: 'Trend days',
-    legendNote: 'Bar height = daily total; segments = share per provider',
-    legendDimNote: '; dimmed = outside the selected window',
+    trendAll: 'all',
+    trendSuffix: { day: 'days’ trend', week: 'weeks’ trend', month: 'months’ trend' },
+    trendCounts: { day: 'Trend days', week: 'Trend weeks', month: 'Trend months' },
+    trendContext: { day: '(local time zone)', week: '(Monday to Sunday)', month: '(calendar months)' },
+    legendNote: {
+      day: 'Bar height = daily total; segments = share per provider',
+      week: 'Bar height = weekly total; segments = share per provider',
+      month: 'Bar height = monthly total; segments = share per provider'
+    },
+    legendDimNote: {
+      day: '; dimmed = outside the selected window',
+      week: '; dimmed = weeks wholly outside the selected window',
+      month: '; dimmed = months wholly outside the selected window'
+    },
     tipTotal: (label, total) => `${label} · total ${total}`,
+    tipSoFar: { week: ' (this week so far)', month: ' (this month so far)' },
     tipArchived: ' · archived (source files cleaned up)',
+    tipArchivedDays: (days) =>
+      `${days} ${plural('en', days, { one: 'day', other: 'days' })} archived (source files cleaned up)`,
     tipNoUsage: 'No usage',
     noModelData: 'No model data yet'
   },

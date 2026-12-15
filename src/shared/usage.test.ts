@@ -17,6 +17,7 @@
 import { describe, it, expect } from 'vitest'
 import { localDay } from './format'
 import { deriveStats, inWindow, sliceUsage, USAGE_WINDOWS, USAGE_WINDOW_DAYS } from './usage'
+import { buildTrendBars, DEFAULT_TREND_CHOICE, TREND_COUNTS, TREND_UNITS, withCount, type TrendChoice } from './trend'
 import type { AgentSide, UsageRow } from './domain'
 
 /**
@@ -59,6 +60,8 @@ const ROWS: UsageRow[] = [
   real('grok', dayBack(45), { input: 11, output: 2, model: 'grok-4.5-build' })
 ]
 
+const days = (trendSpan: TrendChoice['trendSpan']): TrendChoice => ({ ...DEFAULT_TREND_CHOICE, trendSpan })
+
 describe('window slicing', () => {
   it('the fourth window uses the selected span for totals, sides, composition and models', () => {
     const anchor = new Date(2026, 2, 31, 12).getTime()
@@ -70,9 +73,9 @@ describe('window slicing', () => {
       real('claude', '2026-04-01', { input: 200 }),
       real('claude', '', { input: 300 })
     ]
-    expect(sliceUsage(rows, 'd30', anchor, 30).total).toBe(12)
-    expect(sliceUsage(rows, 'd30', anchor, 60).total).toBe(35)
-    expect(sliceUsage(rows, 'd30', anchor, 90)).toEqual({
+    expect(sliceUsage(rows, 'd30', anchor, days(30)).total).toBe(12)
+    expect(sliceUsage(rows, 'd30', anchor, days(60)).total).toBe(35)
+    expect(sliceUsage(rows, 'd30', anchor, days(90))).toEqual({
       total: 79, bySide: { claude: 12, codex: 23, grok: 44, antigravity: 0 },
       composition: { uncachedInput: 74, output: 2, cacheRead: 3 },
       byModel: [
@@ -81,9 +84,31 @@ describe('window slicing', () => {
         { side: 'claude', model: 'recent', total: 12 }
       ]
     })
-    expect(sliceUsage(rows, 'all', anchor, 90).total).toBe(679)
-    expect(sliceUsage(rows, 'today', anchor, 90).total).toBe(12)
-    expect(sliceUsage(rows, 'd7', anchor, 90).total).toBe(12)
+    expect(sliceUsage(rows, 'all', anchor, days(90)).total).toBe(679)
+    expect(sliceUsage(rows, 'today', anchor, days(90)).total).toBe(12)
+    expect(sliceUsage(rows, 'd7', anchor, days(90)).total).toBe(12)
+  })
+
+  // token-stats::REQ-002/AC-08. Powers of two, so that a total names the days it holds
+  it('the fourth window starts with the chart\'s first bar in every unit, and `all` has no start', () => {
+    const anchor = new Date(2026, 2, 31, 12).getTime()
+    const rows = ['2026-03-31', '2026-01-05', '2026-01-04', '2025-04-01', '2025-03-31', '2026-04-01', '']
+      .map((d, i) => real('claude', d, { input: 2 ** i }))
+    const fourth = (choice: Partial<TrendChoice>): number => sliceUsage(rows, 'd30', anchor, { ...DEFAULT_TREND_CHOICE, ...choice }).total
+    expect(fourth({ trendUnit: 'week', trendWeeks: 13 }), 'from Monday 2026-01-05').toBe(0b00011)
+    expect(fourth({ trendUnit: 'week', trendWeeks: 26 }), 'from Monday 2025-10-06').toBe(0b00111)
+    expect(fourth({ trendUnit: 'month', trendMonths: 12 }), 'from 2025-04-01').toBe(0b01111)
+    expect(fourth({ trendUnit: 'week', trendWeeks: 'all' }), 'neither the future nor the undated row').toBe(0b11111)
+    expect(fourth({ trendUnit: 'month', trendMonths: 'all' })).toBe(0b11111)
+    // The card and the chart are two readings of the same rows and may not disagree
+    const { byDay } = deriveStats(rows)
+    for (const unit of TREND_UNITS) {
+      for (const count of TREND_COUNTS[unit]) {
+        const choice = withCount({ ...DEFAULT_TREND_CHOICE, trendUnit: unit }, count)
+        const drawn = buildTrendBars(byDay, anchor, 'total', [], choice).reduce((n, b) => n + b.total, 0)
+        expect(drawn, `${unit} ${count}`).toBe(fourth(choice))
+      }
+    }
   })
 
   it.each(USAGE_WINDOWS)('%s: the three buckets sum exactly to the total', (w) => {
@@ -181,7 +206,6 @@ describe('window slicing', () => {
   })
 
   it('every window is declared, so adding one cannot silently inherit "all"', () => {
-    for (const w of USAGE_WINDOWS) expect(USAGE_WINDOW_DAYS[w] === null || USAGE_WINDOW_DAYS[w] > 0).toBe(true)
     expect(Object.keys(USAGE_WINDOW_DAYS).sort()).toEqual([...USAGE_WINDOWS].sort())
   })
 })

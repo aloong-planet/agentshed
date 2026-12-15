@@ -7,9 +7,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { invalidateOnSnapshot } from './query-client'
 import type { AgentSide, Snapshot } from '@shared/domain'
 import { withEarlyPlanUsage } from '@shared/early-plan-usage'
-import type { TrendSpan } from '@shared/trend'
+import type { TrendChoice } from '@shared/trend'
 import type { UsageWindow } from '@shared/usage'
-import { TrendSpanContext } from './TrendSpan'
+import { TrendChoiceContext } from './TrendChoice'
 import { DEFAULT_PREFS, type Prefs } from '@shared/prefs'
 import { backfillPrefs, type PrefKey } from './prefs-backfill'
 import { LanguageProvider } from './language'
@@ -122,7 +122,7 @@ export function App(): JSX.Element {
   // The language preference (which may be "follow system") is only needed by the selector, so fetching it
   // asynchronously is fine and does not affect the first frame
   const [langPref, setLangPref] = useState<LanguagePreference>('system')
-  const [trendSpan, setTrendSpan] = useState<TrendSpan>(window.agentshed.initialTrendSpan)
+  const [trendChoice, setTrendChoice] = useState<TrendChoice>(window.agentshed.initialTrendChoice)
   // The automatic update checks switch (app-update::US-002); the main process reads the stored value itself
   const [autoCheckUpdates, setAutoCheckUpdates] = useState<boolean>(DEFAULT_PREFS.autoCheckUpdates)
   // Reading Codex's usage from OpenAI (plan-usage::REQ-013); the main process reads the stored value at each scan
@@ -135,10 +135,10 @@ export function App(): JSX.Element {
   // A live mirror of the preference states: the backfill happens inside an effect callback, and
   // that effect has an empty dependency list, so
   // its closure captured the values as of mount. The same use as cursorRef in LanguageSelect.
-  const prefsRef = useRef<Prefs>({ theme, language: langPref, mode, trendSpan, autoCheckUpdates, codexUsageOnline })
+  const prefsRef = useRef<Prefs>({ theme, language: langPref, mode, ...trendChoice, autoCheckUpdates, codexUsageOnline })
   const langRef = useRef<Language>(lang)
   useLayoutEffect(() => {
-    prefsRef.current = { theme, language: langPref, mode, trendSpan, autoCheckUpdates, codexUsageOnline }
+    prefsRef.current = { theme, language: langPref, mode, ...trendChoice, autoCheckUpdates, codexUsageOnline }
     langRef.current = lang
   })
   /** A preference that did not save: the sentence in the language on screen when the failure arrives, which may not be
@@ -239,7 +239,8 @@ export function App(): JSX.Element {
       applyTheme(next.theme)
       setLangPref(next.language)
       setMode(next.mode)
-      setTrendSpan(next.trendSpan)
+      const { trendUnit, trendSpan, trendWeeks, trendMonths } = next
+      setTrendChoice({ trendUnit, trendSpan, trendWeeks, trendMonths })
       setAutoCheckUpdates(next.autoCheckUpdates)
       setCodexUsageOnline(next.codexUsageOnline)
     })
@@ -320,14 +321,15 @@ export function App(): JSX.Element {
   // The project on the project stage, for its session page's name and stale flag
   const shown = snap?.projects.find((p) => p.path === shownProject)
 
-  async function onTrendSpan(span: TrendSpan): Promise<void> {
-    touchedPrefs.current.add('trendSpan')
-    prefsRef.current = { ...prefsRef.current, trendSpan: span }
-    setTrendSpan(span)
+  async function onTrendChoice(choice: TrendChoice): Promise<void> {
+    // The choice is saved whole, so every one of its fields is the user's from here on
+    for (const field of ['trendUnit', 'trendSpan', 'trendWeeks', 'trendMonths'] as const) touchedPrefs.current.add(field)
+    prefsRef.current = { ...prefsRef.current, ...choice }
+    setTrendChoice(choice)
     try {
       // Main-process writes are synchronous and ordered. Responses are acknowledgements only:
       // an earlier response must never replace a more recent user choice.
-      await window.agentshed.setTrendSpan(span)
+      await window.agentshed.setTrendChoice(choice)
     } catch {
       saveFailed('saveTrendSpanFailed')
     }
@@ -417,7 +419,7 @@ export function App(): JSX.Element {
   return (
     <LanguageProvider lang={lang}>
     <StartupContext.Provider value={startup}>
-    <TrendSpanContext.Provider value={{ span: trendSpan, onSpan: (span) => void onTrendSpan(span) }}>
+    <TrendChoiceContext.Provider value={{ choice: trendChoice, onChoice: (choice) => void onTrendChoice(choice) }}>
     <div className={`app dim-${dim}`}>
       <nav className="rail">
         <button
@@ -544,7 +546,7 @@ export function App(): JSX.Element {
       </main>
       <Toasts />
     </div>
-    </TrendSpanContext.Provider>
+    </TrendChoiceContext.Provider>
     </StartupContext.Provider>
     </LanguageProvider>
   )

@@ -9,7 +9,7 @@ import type { AgentSide, DayUsage, ModelUsage, TokenStats, TokenTotals, UsageRow
 import { emptyTotals, zeroBySide } from './domain'
 import { providerOf } from './provider'
 import { localDay } from './format'
-import { TREND_WINDOW_DAYS, type TrendSpan } from './trend'
+import { DEFAULT_TREND_CHOICE, trendStart, type TrendChoice } from './trend'
 
 /** The selectable time windows, in display order. `all` is the default. */
 export const USAGE_WINDOWS = ['all', 'today', 'd7', 'd30'] as const
@@ -17,16 +17,17 @@ export type UsageWindow = (typeof USAGE_WINDOWS)[number]
 
 /**
  * How many days back each window covers, counting the anchor day as the first.
- * `null` = every day on record.
+ * `null` = every day on record; `trend` = whatever the trend charts draw (the fourth card, whose identity
+ * stays `d30` whatever its span).
  *
  * A **total** Record, so adding a window makes typecheck enumerate everyone who has to answer for it —
  * the same reason `DayUsage.bySide` is total (ADR-0020).
  */
-export const USAGE_WINDOW_DAYS: Record<UsageWindow, number | null> = {
+export const USAGE_WINDOW_DAYS: Record<UsageWindow, number | 'trend' | null> = {
   all: null,
   today: 1,
   d7: 7,
-  d30: 30
+  d30: 'trend'
 }
 
 /**
@@ -50,33 +51,39 @@ export interface UsageSlice {
 }
 
 /**
- * Is this row inside the window? The window is cut against the **caller-provided common anchor**,
- * so "today" always means the same day as the trend chart's last bar (spec G2). Reading a separate clock here
- * would let the two disagree about which day today is, with nothing on screen to reveal it.
+ * The first day of a window, or null when it reaches back without limit. Cut against the **caller-provided
+ * common anchor**, so "today" always means the same day as the trend chart's last bar (spec G2). Reading a
+ * separate clock here would let the two disagree about which day today is, with nothing on screen to reveal it.
  */
-export function inWindow(day: string, window: UsageWindow, anchorMs: number, span: TrendSpan = TREND_WINDOW_DAYS): boolean {
-  // d30 remains the fourth card's identity; its duration follows the global preference.
-  const days = window === 'd30' ? span : USAGE_WINDOW_DAYS[window]
+export function windowStart(window: UsageWindow, anchorMs: number, choice: TrendChoice = DEFAULT_TREND_CHOICE): string | null {
+  const days = USAGE_WINDOW_DAYS[window]
+  if (days === null) return null
+  if (days === 'trend') return trendStart(choice, anchorMs)
+  const anchor = new Date(anchorMs)
+  return localDay(new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - days + 1, 12).getTime())
+}
+
+/** Is this row inside the window? */
+export function inWindow(day: string, window: UsageWindow, anchorMs: number, choice: TrendChoice = DEFAULT_TREND_CHOICE): boolean {
   // `all` means every row on record, and a row carrying no day **is** on record — excluding it here
-  // would make the whole-history figure disagree with the side totals derived from the same rows. A
-  // bounded window is the opposite case: an undated row genuinely cannot be shown to fall inside it.
-  if (days === null) return true
+  // would make the whole-history figure disagree with the side totals derived from the same rows. Any
+  // other window is the opposite case: an undated row genuinely cannot be shown to fall inside it.
+  if (USAGE_WINDOW_DAYS[window] === null) return true
   if (!day) return false
   // Compare day keys rather than timestamps: the keys are already cut by local time zone, so a
   // millisecond comparison would re-derive the boundary and could land a day off around DST.
-  const anchor = new Date(anchorMs)
-  const start = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - days + 1, 12)
-  return day >= localDay(start.getTime()) && day <= localDay(anchorMs)
+  const start = windowStart(window, anchorMs, choice)
+  return (start === null || day >= start) && day <= localDay(anchorMs)
 }
 
 /** Aggregate the rows falling inside one window. */
-export function sliceUsage(rows: UsageRow[], window: UsageWindow, anchorMs: number, span: TrendSpan = TREND_WINDOW_DAYS): UsageSlice {
+export function sliceUsage(rows: UsageRow[], window: UsageWindow, anchorMs: number, choice: TrendChoice = DEFAULT_TREND_CHOICE): UsageSlice {
   const bySide = zeroBySide()
   const composition: UsageComposition = { uncachedInput: 0, output: 0, cacheRead: 0 }
   const models = new Map<string, ModelUsage>()
   let total = 0
   for (const r of rows) {
-    if (!inWindow(r.day, window, anchorMs, span)) continue
+    if (!inWindow(r.day, window, anchorMs, choice)) continue
     total += r.total
     bySide[r.side] += r.total
     composition.uncachedInput += r.input + r.cacheWrite
