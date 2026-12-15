@@ -1212,6 +1212,12 @@ function periodFixture(): { f: ReturnType<typeof spanFixture>; first: { alpha: D
   return { f: { home, userData, project }, first: { alpha, beta } }
 }
 
+/** What the heading says in a unit: its counts, under their own name, and the words around them */
+async function checkHeading(win: Page, counts: string, offered: string, words: string): Promise<void> {
+  await expect(win.getByRole('group', { name: counts, exact: true })).toHaveText(offered)
+  await expect(win.locator('.trend-heading')).toContainText(words)
+}
+
 async function checkPeriod(win: Page, label: string, total: string, firstBar: string): Promise<void> {
   const card = win.locator('.tot-c').nth(3)
   await expect(card.locator('.k')).toHaveText(label)
@@ -1228,11 +1234,14 @@ test('token-stats::REQ-008: weeks and months link the chart, the fourth card and
     const bars = win.locator('.chart .col')
     const pressed = win.locator('.trend-span-choice[aria-pressed="true"]')
     await expect(win.locator('.tot-c .v')).toHaveText(['63', '1', '1', '1'])
+    await checkHeading(win, 'Trend days', '30/60/90/180', 'days’ trend(local time zone)')
+    await expect(win.locator('.lg-note')).toHaveText('Bar height = daily total; segments = share per provider')
 
     await unit(win, 'Week').click()
     await expect(unit(win, 'Week')).toBeFocused()
     await expect(unit(win, 'Week')).toHaveAttribute('aria-pressed', 'true')
     await checkPeriod(win, 'Last 13 weeks', '3', dateKey(inWeek(12)))
+    await checkHeading(win, 'Trend weeks', '13/26/52/all', 'weeks’ trend(Monday to Sunday)')
     await expect(bars).toHaveCount(13)
     await choice(win, 26).click()
     await checkPeriod(win, 'Last 26 weeks', '7', dateKey(inWeek(25)))
@@ -1254,6 +1263,9 @@ test('token-stats::REQ-008: weeks and months link the chart, the fourth card and
 
     await unit(win, 'Month').click()
     await checkPeriod(win, 'Last 12 months', '15', dateKey(inMonth(11, 1)))
+    await checkHeading(win, 'Trend months', '12/24/48/all', 'months’ trend(calendar months)')
+    await expect(win.locator('.lg-note')).toHaveText(
+      'Bar height = monthly total; segments = share per provider; dimmed = months wholly outside the selected window')
     await expect(bars).toHaveCount(12)
     await choice(win, 24).click()
     await checkPeriod(win, 'Last 24 months', '31', dateKey(inMonth(23, 1)))

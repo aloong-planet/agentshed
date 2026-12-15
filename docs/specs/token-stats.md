@@ -384,7 +384,7 @@ all of them.
 - D10 Chart span and totals-card highlighting compose as token-stats::REQ-002/AC-04 specifies.
 - D11 In combined mode, hovering a bar shows each provider's number and percentage; the legend lists
   only the providers that appear.
-- D12 While bars can be dimmed (D10), the legend says what dimming means.
+- D12 Only combined mode has a legend. While bars can be dimmed (D10), it says what dimming means.
 
 **Sequence E: automatic snapshot refresh**
 - E1 Triggers: window focus (only if at least a throttle window has passed since the last successful
@@ -462,8 +462,8 @@ Applies to every Token trend chart, including the global Token tab and every pro
 choice is a unit (day, week or month) and, for each unit, its own count.
 
 - token-stats::REQ-002/AC-01: The chart heading starts with a Day / Week / Month control in the form of the
-  side switch. The selected unit's counts follow inline: `30/60/90/180` days, `13/26/52/All` weeks,
-  `12/24/48/All` months. Each count is independently clickable, and the selected one is
+  side switch. The selected unit's counts follow inline: `30/60/90/180` days, `13/26/52/all` weeks,
+  `12/24/48/all` months. Each count is independently clickable, and the selected one is
   highlighted using the theme accent, stronger
   weight and a persistent underline, including when not hovered. There are no spaces, horizontal button padding or gaps around the slashes.
   The slashes are separators, not controls. There is no dropdown. After the counts the heading says how a
@@ -516,7 +516,7 @@ choice is a unit (day, week or month) and, for each unit, its own count.
   default if none exists). An interrupted write leaves no partially written preference file.
 - token-stats::REQ-002/AC-13: With no first snapshot, the startup placeholder reserves the same
   inline controls and fourth-card geometry, displays the resolved saved/default choice, and keeps
-  the chart controls disabled; `All` draws its unit's smallest count of bars there. On first data or restored
+  the chart controls disabled; `all` draws its unit's smallest count of bars there. On first data or restored
   data, the card and chart use that choice without a corrective user click.
 - token-stats::REQ-002/AC-14: Each unit keeps the count last chosen for it: switching to another unit and back
   shows that count again.
@@ -527,7 +527,7 @@ Applies to the charts of token-stats::REQ-002.
 
 - token-stats::REQ-008/AC-01: A week's or a month's bar, and each of its segments, is the sum over its days of
   what the day chart draws for them. The last bar is the current week or month up to the current display day.
-- token-stats::REQ-008/AC-02: `All` starts at the week or month of the first day with usage among the rows
+- token-stats::REQ-008/AC-02: `all` starts at the week or month of the first day with usage among the rows
   the page shows — on a project's page, that project's — whichever side the chart is filtered to, and draws at
   least its unit's smallest count of bars.
 - token-stats::REQ-008/AC-03: Only usage of archived-only days (C9) is hatched. In a bar that holds both, each
@@ -542,8 +542,8 @@ Applies to the charts of token-stats::REQ-002.
 - token-stats::REQ-008/AC-06: A week's axis label is its Monday's month and day, with the year on the first
   label after a year change and on the first label when its year is not the current one. A month's is its
   name, with the year on the first label and on the first label of each new year.
-- token-stats::REQ-008/AC-07: The legend says whether a bar's height is a daily, weekly or monthly total and, for
-  weeks and months, that a dimmed bar lies wholly outside the selected window.
+- token-stats::REQ-008/AC-07: The legend (D12) says whether a bar's height is a daily, weekly or monthly
+  total and, for weeks and months, that a dimmed bar lies wholly outside the selected window.
 
 ### Failure modes and boundaries: selection through restart
 
