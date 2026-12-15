@@ -21,7 +21,7 @@ window.SharedCopy = {
     compTipUncached: (v) => `${v} · 含 cache 写(只在报告 cache 写的侧非零):都是这一轮真读进模型的输入`,
     compTipOutput: (v) => `${v} · 模型生成的 token`,
     // The fourth totals card: the days, weeks or months the trend chart draws
-    winLast: { day: (n) => `近 ${n} 天`, week: (n) => `近 ${n} 周`, month: (n) => `近 ${n} 个月` },
+    winLast: { day: (n) => `近 ${n} 天`, week: (n) => n === 'all' ? '全部周' : `近 ${n} 周`, month: (n) => n === 'all' ? '全部月' : `近 ${n} 个月` },
     trendTotal: '合计',
     // Component lists (Agents, project detail, skills, install)
     pillSymlink: '软链',
@@ -72,7 +72,7 @@ window.SharedCopy = {
     compTipCacheRead: (v) => `${v} · input served from cache, never recomputed`,
     compTipUncached: (v) => `${v} · cache writes included (non-zero only on sides that report them): everything the model read afresh this turn`,
     compTipOutput: (v) => `${v} · tokens the model generated`,
-    winLast: { day: (n) => `Last ${n} days`, week: (n) => `Last ${n} weeks`, month: (n) => `Last ${n} months` },
+    winLast: { day: (n) => `Last ${n} days`, week: (n) => n === 'all' ? 'All weeks' : `Last ${n} weeks`, month: (n) => n === 'all' ? 'All months' : `Last ${n} months` },
     trendTotal: 'Total',
     pillSymlink: 'symlink',
     pillPlugin: 'Plugin',

@@ -10,7 +10,7 @@
     zh: {
       total: '合计', other: '其他', noUsage: '无用量',
       archived: ' · 归档(源文件已清理)', archivedPart: (n) => `其中 ${n} 天为归档(源文件已清理)`,
-      units: { day: '日', week: '周', month: '月' }, unitLabel: '趋势粒度',
+      all: '全部', units: { day: '日', week: '周', month: '月' }, unitLabel: '趋势粒度',
       prefix: '近', suffix: { day: '天趋势', week: '周趋势', month: '个月趋势' },
       spanLabel: { day: '趋势天数', week: '趋势周数', month: '趋势月数' },
       context: { day: '(本地时区)', week: '(周一至周日)', month: '(自然月)' },
@@ -22,7 +22,7 @@
       total: 'total', other: 'Other', noUsage: 'No usage',
       archived: ' · archived (source files cleaned up)',
       archivedPart: (n) => `${n} ${n === 1 ? 'day' : 'days'} archived (source files cleaned up)`,
-      units: { day: 'Day', week: 'Week', month: 'Month' }, unitLabel: 'Trend grouping',
+      all: 'all', units: { day: 'Day', week: 'Week', month: 'Month' }, unitLabel: 'Trend grouping',
       prefix: 'Last', suffix: { day: 'days’ trend', week: 'weeks’ trend', month: 'months’ trend' },
       spanLabel: { day: 'Trend days', week: 'Trend weeks', month: 'Trend months' },
       context: { day: '(local time zone)', week: '(Monday to Sunday)', month: '(calendar months)' },
@@ -50,10 +50,11 @@
 
   // ── The choice: a unit, and for each unit its own count, so that going to another unit and back finds the
   // count left there. Prototype-only storage demonstrates the global preference. It never touches app prefs.
-  const SPANS = { day: [30, 60, 90], week: [12, 26, 52], month: [12, 24] }
+  // 'all' reaches back to the period of the first recorded use.
+  const SPANS = { day: [30, 60, 90, 180], week: [13, 26, 52, 'all'], month: [12, 24, 48, 'all'] }
   const UNITS = Object.keys(SPANS)
   const KEY = 'agentshed-prototype-trend-scale'
-  const choice = { unit: 'day', day: 30, week: 12, month: 12 }
+  const choice = { unit: 'day', day: 30, week: 13, month: 12 }
   const views = new Set()
 
   function accept(raw) {
@@ -77,11 +78,23 @@
   })
 
   const noon = (y, m, d) => new Date(y, m, d, 12)
+  /** How many periods the choice draws over this history. 'all' never draws fewer than the unit's smallest count:
+   * a first week's use would otherwise stand as one bar across the whole chart */
+  function countOf(days) {
+    const n = choice[choice.unit]
+    if (n !== 'all') return n
+    const now = today()
+    const first = days.find((d) => Object.keys(d.by).length)?.at ?? now
+    const monday = (d) => noon(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7))
+    const since = choice.unit === 'week' ? Math.round((monday(now) - monday(first)) / (7 * DAY_MS)) + 1
+      : (now.getFullYear() - first.getFullYear()) * 12 + now.getMonth() - first.getMonth() + 1
+    return Math.max(since, SPANS[choice.unit][0])
+  }
   /** The periods the choice draws, oldest first, the last one holding today: each its first and last date */
-  function periods() {
+  function periods(days) {
     const now = new Date()
     const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()]
-    const n = choice[choice.unit]
+    const n = countOf(days)
     return Array.from({ length: n }, (_, i) => {
       const back = n - 1 - i
       if (choice.unit === 'day') return { from: noon(y, m, d - back), to: noon(y, m, d - back) }
@@ -92,9 +105,10 @@
   }
   const DAY_MS = 864e5
   const today = () => { const n = new Date(); return noon(n.getFullYear(), n.getMonth(), n.getDate()) }
-  /** How many calendar days, today included, the choice covers */
-  const coveredDays = () => Math.round((today() - periods()[0].from) / DAY_MS) + 1
-  const scale = () => ({ unit: choice.unit, count: choice[choice.unit], days: coveredDays() })
+  /** The choice over this history: `count` is a number or 'all', `days` the calendar days it covers, today included */
+  const scale = (days) => ({ unit: choice.unit, count: choice[choice.unit], days: Math.round((today() - periods(days)[0].from) / DAY_MS) + 1 })
+  /** The gap between bars: it closes as they grow many, and in a narrow pane a hairline rather than a pixel */
+  const gapOf = (n) => (n <= 13 ? '10px' : n <= 26 ? '5px' : n <= 30 ? '3px' : n <= 60 ? '2px' : 'min(1px, 0.1%)')
 
   /** Draw a chart's unit switch, its count choices and its context note into the element `id` */
   function heading(id, disabled) {
@@ -109,7 +123,7 @@
         `<span class="seg trend-units" role="group" aria-label="${t().unitLabel}">` +
         UNITS.map((x) => `<button type="button" class="${x === u ? 'on' : ''}" data-unit="${x}" aria-pressed="${x === u}" ${off}>${t().units[x]}</button>`).join('') +
         `</span><span class="trend-span-label">${t().prefix}<span class="trend-span-options" role="group" aria-label="${t().spanLabel[u]}">` +
-        SPANS[u].map((n) => `<button type="button" class="trend-span-choice" data-span="${n}" aria-pressed="${n === choice[u]}" ${off}>${n}</button>`)
+        SPANS[u].map((n) => `<button type="button" class="trend-span-choice" data-span="${n}" aria-pressed="${n === choice[u]}" ${off}>${n === 'all' ? t().all : n}</button>`)
           .join('<span class="trend-span-separator" aria-hidden="true">/</span>') +
         `</span>${t().suffix[u]}</span><span>${t().context[u]}</span>`
       if (held?.unit) el.querySelector(`[data-unit="${held.unit}"]`)?.focus()
@@ -119,17 +133,17 @@
       const b = event.target.closest('button')
       if (!b || b.disabled) return
       if (b.dataset.unit) choose({ unit: b.dataset.unit })
-      else choose({ [choice.unit]: Number(b.dataset.span) })
+      else choose({ [choice.unit]: b.dataset.span === 'all' ? 'all' : Number(b.dataset.span) })
     })
     headings.add(render)
     views.add(render)
     render()
   }
 
-  /** Call `listener({ unit, count, days })` now and on every change of the choice */
+  /** Call `listener` now and on every change of the choice */
   function watchScale(listener) {
-    views.add(() => listener(scale()))
-    listener(scale())
+    views.add(listener)
+    listener()
   }
 
   // The prototype cards and chart share daily mock totals, one provider per side, in the pages' side order
@@ -206,7 +220,8 @@
 
   // ── The x axis: periods with usage only (total > 0 under the current view), with no evenly spaced filler.
   // A day: M/D on the first visible label and the first after a month change, the day number alone elsewhere.
-  // A week: the M/D of its Monday, always whole — a bare number beside "week" would read as the week's number.
+  // A week: the M/D of its Monday, always whole — a bare number beside "week" would read as the week's number —
+  // with the year where it changes, and on the first visible label when that is not this year.
   // A month: its name, with the year on the first visible label and on each January.
   // When space runs out, thin every other one from right to left at equal priority; labels are pinned to
   // real bar centres (measured from the DOM, so the axis and bars align naturally) and clamped at the ends.
@@ -214,8 +229,9 @@
   const monthName = (d) => (zh() ? `${d.getMonth() + 1}月` : d.toLocaleString('en', { month: 'short' }))
   const monthYear = (d) => (zh() ? `${d.getFullYear()}年${monthName(d)}` : `${monthName(d)} ${d.getFullYear()}`)
   const monthDay = (d) => `${d.getMonth() + 1}/${d.getDate()}`
+  const fullDate = (d) => (zh() ? `${d.getFullYear()}/${monthDay(d)}` : `${monthDay(d)}/${d.getFullYear()}`)
   function axisText(unit, d, prev) {
-    if (unit === 'week') return monthDay(d)
+    if (unit === 'week') return (prev ?? today()).getFullYear() === d.getFullYear() ? monthDay(d) : fullDate(d)
     if (unit === 'month') return prev && prev.getFullYear() === d.getFullYear() ? monthName(d) : monthYear(d)
     return prev && prev.getMonth() === d.getMonth() ? String(d.getDate()) : monthDay(d)
   }
@@ -308,8 +324,8 @@
     if (unit === 'day') return monthDay(row.from)
     const current = row.to >= today()
     if (unit === 'month') return monthYear(row.from) + (current ? t().soFar.month : '')
-    const year = row.from.getFullYear() === today().getFullYear() ? '' : `${row.from.getFullYear()}/`
-    return `${year}${monthDay(row.from)} – ${monthDay(row.to)}${current ? t().soFar.week : ''}`
+    const from = row.from.getFullYear() === today().getFullYear() ? monthDay(row.from) : fullDate(row.from)
+    return `${from} – ${monthDay(row.to)}${current ? t().soFar.week : ''}`
   }
 
   /** The hover breakdown: the period's total, then each provider's amount and share */
@@ -343,7 +359,7 @@
       const index = new Map(days.map((d) => [d.at.getTime(), d]))
       const now = today()
       const start = range === null ? null : noon(now.getFullYear(), now.getMonth(), now.getDate() - range + 1)
-      const rows = periods().map(({ from, to }) => {
+      const rows = periods(days).map(({ from, to }) => {
         const held = []
         for (let d = from; d <= to; d = noon(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
           const day = index.get(d.getTime())
@@ -356,8 +372,7 @@
       const largest = Math.max(...rows.map((r) => r.total))
       const max = largest || 1
       const chartEl = $(ids.chart)
-      chartEl.dataset.trendUnit = unit
-      chartEl.dataset.trendSpan = String(rows.length)
+      chartEl.style.gap = gapOf(rows.length)
       const part = (p, v, total, hatched) => v > 0 ? `<div class="sp ${CLS[p]}${hatched ? ' arch' : ''}" style="height:${(v / total) * 100}%"></div>` : ''
       chartEl.innerHTML =
         // First, so that the bars paint over its lines
@@ -410,5 +425,5 @@
     }
   }
 
-  window.TrendChartProto = { mount, mockDays, heading, watchScale, totalsFor, scaleHistory, modelRows }
+  window.TrendChartProto = { mount, mockDays, heading, watchScale, scale, countOf, gapOf, totalsFor, scaleHistory, modelRows }
 })()

@@ -601,8 +601,8 @@
   TrendChartProto.heading('ovscale')
   const ovTrend = TrendChartProto.mount(
     { chart: 'ovchart', xaxis: 'ovxaxis', legend: 'ovlegend', seg: 'ovseg' }, ovDays)
-  TrendChartProto.watchScale((scale) => {
-    Object.assign(OV_RANGES[3], scale)
+  TrendChartProto.watchScale(() => {
+    Object.assign(OV_RANGES[3], TrendChartProto.scale(ovDays))
     OV_RANGES.forEach(r => { r.side = TrendChartProto.totalsFor(ovDays, r.days ?? ovDays.length) })
     ovApply()
   })

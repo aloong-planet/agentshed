@@ -384,7 +384,7 @@
       <div class="dh-opts">
         <button type="button" class="dh-opt" data-h="week" aria-pressed="false">6 days</button>
         <button type="button" class="dh-opt" data-h="ten" aria-pressed="true">10 months</button>
-        <button type="button" class="dh-opt" data-h="long" aria-pressed="false">26 months</button>
+        <button type="button" class="dh-opt" data-h="long" aria-pressed="false">5 years</button>
       </div>
     </div>
     <div class="dh-group" id="demoCxmem" hidden>
@@ -747,6 +747,7 @@ function demoDays(){
 function applyRange(){
   if (window.__histories) {
     const days = demoDays();
+    Object.assign(RANGES[3], TrendChartProto.scale(days));   // 第四张卡的标签由 winLabel 按 unit / count 现取
     RANGES.forEach(r => { r.side = TrendChartProto.totalsFor(days, r.days ?? days.length) });
     const archived = days.filter(d => d.archived && Object.keys(d.by).length);
     const note = document.getElementById('archNote');
@@ -771,15 +772,12 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
   // with the other prototype pages)
   // 页头那排卡是时间筛选器,图只被动响应——控制器挂出来供 applyRange 调用
   const history = (days) => TrendChartProto.scaleHistory(
-    TrendChartProto.mockDays(11, { days: 800, history: days, scale: 9e7, withGoogle: true, archivedAfter: 60 }), LAST_30)
-  window.__histories = { week: history(6), ten: history(300), long: history(800) }
+    TrendChartProto.mockDays(11, { days: 1850, history: days, scale: 9e7, withGoogle: true, archivedAfter: 60 }), LAST_30)
+  window.__histories = { week: history(6), ten: history(300), long: history(1850) }
   TrendChartProto.heading('tscale')
   window.__trend = TrendChartProto.mount(
     { chart: 'chart', xaxis: 'txaxis', legend: 'tlegend', seg: 'tseg' }, demoDays())
-  TrendChartProto.watchScale((scale) => {
-    Object.assign(RANGES[3], scale)   // 第四张卡的标签由 winLabel 按 unit / count 现取
-    applyRange()
-  })
+  TrendChartProto.watchScale(applyRange)
 
   // ── The components: Subagents / Memory / Plugins ──
   // 界面文案在 T 里:flag / err 是 T 的 key,INH 是「继承」占位,渲染时按当前语言取词
@@ -1037,10 +1035,12 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
        <span class="num">${skLine(40,9,i*.12)}</span></div>`).join('');
   // 粒度与数量在骨架里照常显示、不可点;柱数与柱间距随它(柱间距由共享块按 data-trend-span 定)
   TrendChartProto.heading('skTscale', true);
-  TrendChartProto.watchScale((scale)=>{
-    skScale=scale; renderSkeleton();
-    $('skChart').dataset.trendSpan=scale.count;
-    $('skChart').innerHTML=Array.from({length:scale.count},(_,i)=>
+  // 选「全部」时根数要等首个快照才知道,骨架按没有历史时的根数画
+  TrendChartProto.watchScale(()=>{
+    skScale=TrendChartProto.scale([]); renderSkeleton();
+    const bars=TrendChartProto.countOf([]);
+    $('skChart').style.gap=TrendChartProto.gapOf(bars);
+    $('skChart').innerHTML=Array.from({length:bars},(_,i)=>
       `<span class="sk-ph-bar" style="height:${SK_BARS[i%SK_BARS.length]}%;animation-delay:${(i%8)*.1}s"></span>`).join('');
   });
   // 演示条「骨架」一档:骨架与正式内容在同一位置二选一

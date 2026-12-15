@@ -76,12 +76,7 @@
 .trend-span-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
 .trend-span-choice:disabled { cursor: default }
 .trend-span-separator { color: var(--text-2); user-select: none }
-.chart[data-trend-span='12'] { gap: 10px }
-.chart[data-trend-span='24'],
-.chart[data-trend-span='26'] { gap: 5px }
-.chart[data-trend-span='52'],
-.chart[data-trend-span='60'] { gap: 2px }
-.chart[data-trend-span='90'] { gap: 1px }
+/* The gap between bars is set by trend-chart.js from how many there are */
 /* A bar must not use overflow:hidden — it would clip the tooltip pseudo-element positioned outside it;
    the rounded corner is carried by the topmost segment instead */
 .col {

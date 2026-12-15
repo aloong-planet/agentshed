@@ -27,7 +27,8 @@ instruction files are named by file, not by side. The page answers the form of:
   window is in that state; a plan name with no reading; Grok and Antigravity showing none;
 - the tabs Token / 「指令」 / Skills / Subagents / Plugins / MCP / Memory and how each lays out the sides;
 - Token: the trend chart stacked by provider, with its Day / Week / Month switch, the inline count choice that follows
-  it (30 / 60 / 90 days, 12 / 26 / 52 weeks, 12 / 24 months) and its 「合计」 / per-side switch. A week runs Monday to
+  it (30 / 60 / 90 / 180 days, 13 / 26 / 52 / all weeks, 12 / 24 / 48 / all months; 「全部」 reaches back to the week or
+  month of the first recorded use, and never draws fewer bars than the smallest count) and its 「合计」 / per-side switch. A week runs Monday to
   Sunday and a month is a calendar month, the last bar being the current one so far; each unit keeps its own count. A
   bar is dimmed when none of its days is in the selected window, and the part of it that comes from archived days is
   hatched; the
@@ -99,7 +100,7 @@ descriptions, file contents) stay as written in every language.
   - 「用量」 — 有数据 / 本日无用量 / 全空, shown on every tab outside the skeleton: decided by the token usage recorded
     on this machine (whether any is recorded, whether today has any). The state reaches the trend chart as well
     as the cards and the model rows.
-  - 「Usage history」 — 6 days / 10 months / 26 months, on the Token tab only: how far back usage goes, decided by the
+  - 「Usage history」 — 6 days / 10 months / 5 years, on the Token tab only: how far back usage goes, decided by the
     session files and the local archive on this machine.
   - 「AGENTS.md files」 — two exist / all three / none, on the 「指令」 tab only: decided by which of
     `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` and `~/.gemini/config/AGENTS.md` exist.
