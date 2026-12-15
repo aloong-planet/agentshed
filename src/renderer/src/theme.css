@@ -2646,6 +2646,14 @@ mark {
 .gsearch .pane-head .sbar {
   margin-bottom: 12px;
 }
+/* The line over the results stays above the scrolling body, which then starts at the first heading: a heading is
+   pinned at the very place the first one stands before any scrolling */
+.gsearch > .shead {
+  margin: 16px 24px 4px;
+}
+.gsearch > .shead + .pane-body {
+  padding-top: 0;
+}
 /* A card row that takes the keyboard focus is scrolled clear of the pinned heading: the heading's height, and a
    little. On the rows rather than as the body's scroll padding, which would move the headings themselves too */
 .gsearch .grp .row-btn {
@@ -2655,8 +2663,8 @@ mark {
 .pg {
   margin-top: 14px;
 }
-.shead + .pg {
-  margin-top: -4px;
+.pg:first-child {
+  margin-top: 0;
 }
 /* Folded headings stand close together, so that many projects fit in view at once */
 .pg:has(> .ph[aria-expanded='false']) + .pg {
@@ -2664,12 +2672,11 @@ mark {
 }
 /* The heading is a button: the browser's own button look is reset here, and its width set, since a button
    shrinks to its content where the whole row is to take the click.
-   It is pinned while its project's cards scroll: the offset undoes .pane-body's top padding, which a sticky box
-   is otherwise held below, and the spacing around its text is padding on an opaque ground as wide as the
-   cards, so that no card shows above or beside it */
+   It is pinned while its project's cards scroll: the spacing around its text is padding on an opaque ground as
+   wide as the cards, so that no card shows above or beside it */
 .ph {
   position: sticky;
-  top: -16px;
+  top: 0;
   display: flex;
   align-items: center;
   gap: 6px;

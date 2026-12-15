@@ -1254,7 +1254,7 @@ test('Search Sessions… chosen while a hit\'s session is still on its way keeps
     await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true })
     await searchItem(win).click()
     await box(win).fill('notarize')
-    await expect(body(win).locator('.shead').first()).toContainText(NOTARIZE_HEADER, { timeout: 15000 })
+    await expect(win.locator('.gsearch .shead').first()).toContainText(NOTARIZE_HEADER, { timeout: 15000 })
     // Left alone, a hit's jump lands once its session page has arrived, past the delay; how long it took sets the
     // wait below
     const clicked = Date.now()

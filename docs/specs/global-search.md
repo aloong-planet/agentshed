@@ -61,6 +61,7 @@ so that I can find the session without guessing its project.
 - global-search::US-001/AC-08: With no hit, the results area says so on one line and points to a
   project's Sessions tab, switched to full text, for answers and tool output.
 - global-search::US-001/AC-09: Every hit is listed: there is no cap, pagination or "show more".
+- global-search::US-001/AC-10: Changing the sort shows the results from their beginning.
 
 ### global-search::US-002 Go from a hit straight to its session, inside its project
 
@@ -131,14 +132,15 @@ open the ones I choose, so that I reach a project's hits without scrolling past 
   changing the sort changes no fold.
 - global-search::US-005/AC-05: The folds are part of the page as it was left (global-search::US-003/AC-02,
   global-search::US-003/AC-05) and stay through a rescan (global-search::REQ-004/AC-01).
-- global-search::US-005/AC-06: While the results scroll through a project's cards, its heading stays at the top
-  edge of the results area, the cards passing under it, until the project's last card has gone by and the next
-  heading takes its place. The results' header line scrolls away with the results.
+- global-search::US-005/AC-06: The results' header line stays in view while the results scroll. Below it stays the
+  heading of the project whose cards are scrolled through, the cards passing under it, until the project's last
+  card has gone by and the next heading takes its place. Neither moves when scrolling begins.
 - global-search::US-005/AC-07: Folding or opening a project by its heading leaves that heading where it is on
-  screen, as far as the results left below it reach: a project folded from the top edge is followed there by the
+  screen, and folding or opening every project by the header line's control leaves the heading of the project at the
+  top where it is, as far as the results left below reach: a project folded from the top is followed there by the
   next project.
-- global-search::US-005/AC-08: A hit or session header that takes the keyboard focus is never under the heading at
-  the top edge.
+- global-search::US-005/AC-08: A hit or session header that takes the keyboard focus is never under the heading
+  that stays at the top.
 
 ## Functional Requirements
 

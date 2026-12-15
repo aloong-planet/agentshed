@@ -1,6 +1,6 @@
 // A session's search hits, drawn the same by a project's own session search and by global search (the
 // prototypes' shared session-hits piece): the card header naming the session, then one row per hit.
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AgentSide, ForkState } from '@shared/domain'
 import { useDisplayClock } from './DisplayClock'
 import { hitWindow } from './hit-window'
@@ -11,8 +11,9 @@ import { SIDE_BADGE } from './side-badge'
 import { GitFork } from './icons'
 
 /** Highlighting matched text (case-insensitive, at the text's own characters; split as plain text, never through
- *  HTML) */
-export function Highlight({ text, needle }: { text: string; needle: string }): JSX.Element {
+ *  HTML). Memoised: every card is drawn again each second by the display clock and on every fold, and a page can
+ *  hold thousands of rows */
+export const Highlight = memo(function Highlight({ text, needle }: { text: string; needle: string }): JSX.Element {
   if (needle === '') return <>{text}</>
   const parts: JSX.Element[] = []
   let from = 0
@@ -23,7 +24,7 @@ export function Highlight({ text, needle }: { text: string; needle: string }): J
   })
   parts.push(<span key="tail">{text.slice(from)}</span>)
   return <>{parts}</>
-}
+})
 
 /** The width of the line's ellipsis in this element's font, measured once per font. Measured on a probe laid out in
  *  the element itself: the computed `font` shorthand can be empty (a font-variant the shorthand cannot express
@@ -68,9 +69,10 @@ function HitText({ text, needle }: { text: string; needle: string }): JSX.Elemen
   const ref = useRef<HTMLSpanElement>(null)
   const [width, setWidth] = useState(0)
   const candidates = useMemo(() => hitWindow(text, needle), [text, needle])
-  const key = `${width}|${needle}|${text}`
-  const [judged, setJudged] = useState<{ key: string; start: Start; done: boolean }>({ key, start: 'full', done: false })
-  const current = judged.key === key ? judged : { key, start: 'full' as Start, done: false }
+  // Where judging starts from; `candidates` stands for the text and the keyword, of which it is made anew
+  const opening: Start = candidates.full === null ? 'before' : 'full'
+  const [judged, setJudged] = useState<{ width: number; of: typeof candidates; start: Start; done: boolean }>({ width, of: candidates, start: opening, done: false })
+  const current = judged.width === width && judged.of === candidates ? judged : { start: opening, done: false }
 
   // The row's width, read before its first paint and followed afterwards
   useLayoutEffect(() => {
@@ -90,15 +92,14 @@ function HitText({ text, needle }: { text: string; needle: string }): JSX.Elemen
       : current.start === 'full'
         ? candidates.before !== null ? 'before' : candidates.at !== null ? 'at' : null
         : current.start === 'before' && candidates.at !== null ? 'at' : null
-    setJudged(next === null ? { key, start: current.start, done: true } : { key, start: next, done: false })
+    setJudged({ width, of: candidates, start: next ?? current.start, done: next === null })
     // Each step changes the drawn text, so the next one runs after it is laid out; a new width, keyword or text
     // starts again from the beginning
-  }, [current.done, current.start, candidates, key])
+  }, [current.done, current.start, candidates, width])
 
-  const shown = current.start === 'before' ? candidates.before : current.start === 'at' ? candidates.at : text
   return (
     <span className="t" ref={ref}>
-      <Highlight text={shown ?? text} needle={needle} />
+      <Highlight text={candidates[current.start] ?? ''} needle={needle} />
     </span>
   )
 }

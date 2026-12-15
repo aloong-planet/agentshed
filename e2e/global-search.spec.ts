@@ -48,8 +48,8 @@ test('the global search page: the rail item, typing, results grouped by project,
 
     // As you type, no Enter (US-001/AC-02)
     await box(win).fill('notarize')
-    await expect(body(win).locator('.shead').first()).toHaveText(`${NOTARIZE_HEADER}Collapse allNewest firstOldest first`)
-    await expect(body(win).locator('.shead b')).toHaveText('10')
+    await expect(win.locator('.gsearch .shead').first()).toHaveText(`${NOTARIZE_HEADER}Collapse allNewest firstOldest first`)
+    await expect(win.locator('.gsearch .shead b')).toHaveText('10')
     // Grouped by project, newest first: the forks (1–2 days), the stale project (10), the twins (15, 16), the target (20)
     await expect(headings(win)).toHaveText(['fork-proj', 'stale-proj', 'twin', 'twin', 'target-proj'])
     // Each heading's chevron and folder icon
@@ -98,17 +98,17 @@ test('the global search page: the rail item, typing, results grouped by project,
     await expect(body(win).locator('.gs-note')).toContainText('Search what you asked')
     // No hit (US-001/AC-08)
     await box(win).fill('kubernetes')
-    await expect(body(win).locator('.shead')).toHaveText('No hits. Only questions are searched here — to search answers and tool output, open the project and switch its “Sessions” tab to “Full text”.')
+    await expect(win.locator('.gsearch .shead')).toHaveText('No hits. Only questions are searched here — to search answers and tool output, open the project and switch its “Sessions” tab to “Full text”.')
     // Over 200 characters the main process refuses the search: the failure line, never "no hits" (S4, REQ-003/AC-01);
     // changing the keyword searches again (REQ-003/AC-02)
     await box(win).fill('a'.repeat(201))
-    await expect(body(win).locator('.shead')).toHaveText('This search could not be completed. Change the keyword to try again.')
+    await expect(win.locator('.gsearch .shead')).toHaveText('This search could not be completed. Change the keyword to try again.')
     await box(win).fill('notarize')
-    await expect(body(win).locator('.shead').first()).toContainText(NOTARIZE_HEADER)
+    await expect(win.locator('.gsearch .shead').first()).toContainText(NOTARIZE_HEADER)
 
     // Every hit, no cap (US-001/AC-09)
     await box(win).fill('x')
-    await expect(body(win).locator('.shead').first()).toContainText('Found 150 hits · 1 session · 1 project')
+    await expect(win.locator('.gsearch .shead').first()).toContainText('Found 150 hits · 1 session · 1 project')
     await expect(body(win).locator('.hit')).toHaveCount(150)
     // The box stays in view while the results scroll (REQ-005)
     const before = await box(win).boundingBox()
@@ -132,7 +132,7 @@ test('the global search page: the rail item, typing, results grouped by project,
     await expect.poll(() => body(win).locator('.grp').first().evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(lightCard)
     await win.screenshot({ path: 'e2e-out/global-search-scrolled-dark.png' })
     await box(win).fill('notarize')
-    await expect(body(win).locator('.shead').first()).toContainText(NOTARIZE_HEADER)
+    await expect(win.locator('.gsearch .shead').first()).toContainText(NOTARIZE_HEADER)
     await body(win).evaluate((el) => { el.scrollTop = 0 })
     await win.screenshot({ path: 'e2e-out/global-search-results-dark.png' })
 
@@ -170,7 +170,7 @@ test('reading the question texts: the header hint while it runs, nothing in the 
     await expect(box(win)).toHaveValue('notarize')
     // Then the results for the latest keyword, and the hint gone
     await box(win).fill('stale')
-    await expect(body(win).locator('.shead').first()).toContainText('Found 1 hit · 1 session · 1 project', { timeout: 15000 })
+    await expect(win.locator('.gsearch .shead').first()).toContainText('Found 1 hit · 1 session · 1 project', { timeout: 15000 })
     await expect(hint).toHaveCount(0)
     expect(l.errors).toEqual([])
   } finally {
@@ -229,7 +229,7 @@ test('going to a hit: the search page holds, then Projects with the project sele
     // Two hits clicked before the first page arrives: the later click wins, the earlier page is kept (J9)
     await searchItem(win).click()
     await box(win).fill('notarize')
-    await expect(body(win).locator('.shead').first()).toContainText(NOTARIZE_HEADER)
+    await expect(win.locator('.gsearch .shead').first()).toContainText(NOTARIZE_HEADER)
     await body(win).locator('.hit', { hasText: 'Child asks to notarize the fork' }).click()
     await body(win).locator('.hit', { hasText: 'Notarize the stale build' }).click()
     await expect(win.locator('.pane-head .stitle')).toHaveText('Notarize the stale build', { timeout: 10000 })
@@ -317,7 +317,7 @@ test('folding the projects: one by its heading, all by the header control; kept 
     await expect(cards).toHaveCount(4)
     await expect(searchGroup(win, 'Child asks to notarize the fork')).toHaveCount(0)
     await expect(heading('fork-proj').locator('.pc')).toHaveText('2 sessions · 2 hits')
-    await expect(body(win).locator('.shead')).toContainText(NOTARIZE_HEADER)
+    await expect(win.locator('.gsearch .shead')).toContainText(NOTARIZE_HEADER)
     await expect.poll(chevrons).toEqual([RIGHT, DOWN, DOWN, DOWN, DOWN])
     await heading('fork-proj').click()
     await expect(cards).toHaveCount(6)
@@ -374,7 +374,7 @@ test('folding the projects: one by its heading, all by the header control; kept 
   }
 })
 
-test('the heading of the project being looked through stays at the top, until its last card has gone by; folded from there it keeps its place, and it hides no focused hit (US-005)', async () => {
+test('the results line and the heading of the project being looked through stay in place as the results scroll; folded from there, one or all, the heading keeps its place, and it hides no focused hit; another sort starts from the top (US-005, US-001/AC-10)', async () => {
   const { home } = mkHome()
   const l = await launch(home)
   const { win } = l
@@ -413,11 +413,15 @@ test('the heading of the project being looked through stays at the top, until it
     await expect(headings(win)).toHaveCount(24)
     await expect(headings(win).nth(0)).toHaveText('target-proj')
     await expect(headings(win).nth(1)).toHaveText('fork-proj')
-    const start = (await at('target-proj')).top
-    expect(start).toBeGreaterThan(0)
+    // Before any scrolling: the first heading already stands where it is pinned, under the results line
+    const line = win.locator('.gsearch .shead')
+    const rest = await line.boundingBox()
+    expect((await at('target-proj')).top).toBe(0)
 
     // Amid the long project: its heading at the top edge, no card above or beside it (AC-06)
     await scrollTo(1500)
+    expect(await line.boundingBox()).toEqual(rest)
+    await expect(line).toContainText('24 projects')
     expect((await at('target-proj')).top).toBe(0)
     expect(await topEdge()).toEqual(['target-proj', 'target-proj', 'target-proj'])
     // Opaque, so the cards passing under it do not show through: the window's own ground
@@ -472,6 +476,30 @@ test('the heading of the project being looked through stays at the top, until it
       (el.querySelector('.grp') as HTMLElement).getBoundingClientRect().top - (el.querySelector('.ph') as HTMLElement).getBoundingClientRect().bottom
     )
     expect(Math.round(first) + 0).toBe(0)
+
+    // Another sort is another list: from its beginning (US-001/AC-10)
+    await scrollTo(1500)
+    await line.locator('.seg button', { hasText: 'Newest first' }).click()
+    await expect(headings(win).last()).toHaveText('target-proj')
+    expect(await body(win).evaluate((el) => el.scrollTop)).toBe(0)
+
+    // Every project folded, and shown again, from amid the results: the project at the top keeps its place (AC-07). In the
+    // lowest window the app allows, low enough for the folded headings to scroll too
+    await l.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 520))
+    await expect.poll(() => win.evaluate(() => window.innerWidth)).toBe(800)
+    const control = line.locator('.lnk')
+    const fifth = (await headings(win).nth(4).textContent()) as string
+    await control.click()
+    await expect(body(win).locator('.grp')).toHaveCount(0)
+    await scrollTo((await at(fifth)).top)
+    expect((await at(fifth)).top).toBe(0)
+    await control.click()
+    await expect(body(win).locator('.grp')).toHaveCount(25)
+    await expect.poll(async () => (await at(fifth)).top).toBe(0)
+    expect(await body(win).evaluate((el) => el.scrollTop)).toBeGreaterThan(200)
+    await control.click()
+    await expect(body(win).locator('.grp')).toHaveCount(0)
+    await expect.poll(async () => (await at(fifth)).top).toBe(0)
     expect(l.errors).toEqual([])
   } finally {
     await close(l, home)
@@ -537,11 +565,11 @@ test('during the startup scan the search runs over the restored sessions, and th
   try {
     await searchItem(win).click()
     await box(win).fill('stale')
-    await expect(body(win).locator('.shead').first()).toContainText('Found 1 hit · 1 session · 1 project')
+    await expect(win.locator('.gsearch .shead').first()).toContainText('Found 1 hit · 1 session · 1 project')
     // The reading is done and the scan is still held: the hint slot is the startup hint's again
     await expect(win.locator('.gsearch .startup-display-hint')).toHaveAttribute('data-state', 'scanning')
     await expect(win.locator('.gsearch .startup-display-hint')).toHaveAttribute('data-state', 'ready', { timeout: 15000 })
-    await expect(body(win).locator('.shead').first()).toContainText('Found 1 hit · 1 session · 1 project')
+    await expect(win.locator('.gsearch .shead').first()).toContainText('Found 1 hit · 1 session · 1 project')
     expect(l.errors).toEqual([])
   } finally {
     await close(l, home)
@@ -658,7 +686,7 @@ test('leaving the session for the search page and coming back keeps it with its 
     // and "Back to search results" shows the new results
     await searchItem(win).click()
     await box(win).fill('stale')
-    await expect(body(win).locator('.shead').first()).toContainText('Found 1 hit · 1 session · 1 project')
+    await expect(win.locator('.gsearch .shead').first()).toContainText('Found 1 hit · 1 session · 1 project')
     await win.locator('.rail .ri').nth(1).click()
     await expect(win.locator('.pane-head .stitle')).toHaveText('How do I notarize the app?')
     await expect(exits(win)).toHaveText(['Back to search results', 'Go to target-proj · Sessions'])
@@ -823,7 +851,7 @@ test('⌘⇧F through the application menu: from settings, a session page and th
     // From settings, a keyword typed before: the page as left, its box focused (US-004/AC-01, J10)
     await searchItem(win).click()
     await box(win).fill('notarize')
-    await expect(body(win).locator('.shead').first()).toContainText(NOTARIZE_HEADER)
+    await expect(win.locator('.gsearch .shead').first()).toContainText(NOTARIZE_HEADER)
     await win.locator('.ri.set').click()
     await expect(win.locator('.app')).toHaveClass(/dim-settings/)
     await clickSearchSessions(app)
