@@ -1528,24 +1528,24 @@ body {
   font-size: 16px;
   margin: 0;
 }
-/* The path and its two buttons (project-detail::REQ-006). The margins give back what the buttons' box is taller than the
-   text, so the tabs stay where a path alone would leave them */
+/* The path and its two buttons (project-detail::REQ-006) */
 .det-path {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 11px;
   color: var(--text-2);
-  margin: 1px 0 6px;
+  margin: 4px 0 10px;
 }
 /* A long path wraps, anywhere if it must, so the buttons never leave the pane */
 .det-path-v {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* Beside the path, not at the row's far end as in a title row */
+/* Beside the path, not at the row's far end as in a title row. The buttons are taller than a line of the path; the negative
+   margins keep that out of the row's height, so the tabs stay where the path alone puts them */
 .det-path .sacts {
-  margin-left: 0;
+  margin: -6px 0;
 }
 /* The stale note page's card (spec project-detail S): the page's whole body, so it reads as body
    text (--text/13px), not as the footnote register the dashed border resembles */

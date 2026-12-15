@@ -11,6 +11,8 @@
 // - admitMemoryFile after readMemoryFile's delay: lifecycle's restored memory file replaced by a link.
 // - listedProject after getProjectDetail's wait for the first scan: project-detail's admission case, whose project only
 //   the restored snapshot lists.
+// - listedProject after openProjectDir's wait for the system's answer: project-detail's case whose project a scan drops
+//   while that answer is held.
 // - admitSkillPackage after listSkillFiles' delay: plugins-view's unregistered plugin root and skills-view's project
 //   whose page was never opened.
 // Not driven: the six listedSession rechecks after an await, which need a scan to drop the file from the allow-list

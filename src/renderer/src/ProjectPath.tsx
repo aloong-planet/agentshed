@@ -15,8 +15,8 @@ export function ProjectPath({ entry }: { entry: ProjectEntry }): JSX.Element {
     window.agentshed.openProjectDir(entry.path).catch((e: unknown) => toast('err', t.detail.openDirFailed(errorText(lang, e))))
   }
   return (
-    <div className="det-path mono">
-      <span className="det-path-v">{entry.path}</span>
+    <div className="det-path">
+      <span className="det-path-v mono">{entry.path}</span>
       <ActionButtons
         key={entry.path}
         actions={[

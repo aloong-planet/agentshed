@@ -796,7 +796,7 @@ test('the path in a project\'s header: copied as it reads, its directory opened 
   mainErrors.allow(/project-not-listed/)
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'agentshed-e2e-path-')))
   const [plain, bundle, link, replaced, stray, target] = ['plain', 'cal.app', 'link', 'replaced', 'stray', 'target.app'].map((n) => join(home, n))
-  const long = join(home, 'l'.repeat(200))
+  const long = join(home, 'W'.repeat(200))
   for (const dir of [plain, bundle, replaced, stray, target, long]) mkdirSync(dir)
   symlinkSync(target, link)
   writeFileSync(join(home, '.claude.json'), JSON.stringify({ projects: Object.fromEntries([plain, bundle, link, replaced, long].map((p) => [p, {}])) }))
@@ -847,8 +847,15 @@ test('the path in a project\'s header: copied as it reads, its directory opened 
     await open.click()
     await expect.poll(async () => (await asked()).slice(3)).toEqual([['shown', target]])
 
-    // A long path wraps and leaves its buttons inside the pane (AC-01)
+    // A long path wraps, so its text ends before the buttons, and they stay inside the pane (AC-01). The text is measured,
+    // not its element: a name that does not wrap runs out of an element that keeps its width
     await select(long)
+    const textRight = await path.evaluate((el) => {
+      const text = document.createRange()
+      text.selectNodeContents(el)
+      return text.getBoundingClientRect().right
+    })
+    expect(textRight).toBeLessThanOrEqual(await copy.evaluate((b) => b.getBoundingClientRect().left))
     const right = await open.evaluate((b) => b.getBoundingClientRect().right - (b.closest('.pane-head') as HTMLElement).getBoundingClientRect().right)
     expect(right).toBeLessThanOrEqual(0)
 
@@ -869,6 +876,51 @@ test('the path in a project\'s header: copied as it reads, its directory opened 
       try { await window.agentshed.openProjectDir(dir); return 'opened' } catch (e) { return (e as Error).message }
     }, stray)).toContain('project-not-listed')
     expect(await asked(), 'none of the three asked anything of the desktop').toHaveLength(4)
+  } finally {
+    await closeApp(app)
+    rmSync(userData, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+// project-detail::CON-002/AC-01's second judgement: the project is listed when the request arrives, and a scan drops it
+// while the handler waits for the system to say what opens the directory. The answer is held at the Electron boundary and,
+// once released, is the one an ordinary directory gets, so nothing but the recheck stands between it and Finder.
+test('a project dropped from the snapshot while the system is asked about its directory is neither opened nor shown', async () => {
+  mainErrors.allow(/project-not-listed/)
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'agentshed-e2e-dropped-')))
+  const [kept, dropped] = ['kept', 'dropped'].map((n) => join(home, n))
+  for (const dir of [kept, dropped]) mkdirSync(dir)
+  const register = (...paths: string[]): void =>
+    writeFileSync(join(home, '.claude.json'), JSON.stringify({ projects: Object.fromEntries(paths.map((p) => [p, {}])) }))
+  register(kept, dropped)
+  const userData = makeUserData()
+  const { app } = await startApp({ userData, home, errors: mainErrors.errors, env: { AGENTSHED_RESCAN_MS: '250' } })
+  try {
+    const win = await app.firstWindow()
+    const asked = await recordDesktop(app)
+    await app.evaluate(({ app: electronApp }) => {
+      const g = globalThis as unknown as { __waiting: number; __answer: () => void }
+      g.__waiting = 0
+      const held = new Promise<void>((resolve) => { g.__answer = resolve })
+      electronApp.getApplicationInfoForProtocol = async () => {
+        g.__waiting++
+        await held
+        return { path: 'the file manager' } as Electron.ApplicationInfoForProtocolReturnValue
+      }
+    })
+    await win.locator('.rail .ri').nth(1).click()
+    const row = win.locator('.side .row', { hasText: 'dropped' })
+    await expect(row).toHaveCount(1)
+    const outcome = win.evaluate(async (dir) => {
+      try { await window.agentshed.openProjectDir(dir); return 'opened' } catch (e) { return (e as Error).message }
+    }, dropped)
+    await expect.poll(() => app.evaluate(() => (globalThis as unknown as { __waiting: number }).__waiting), 'the request passed the guard and is waiting').toBeGreaterThan(0)
+    register(kept)
+    await expect(row).toHaveCount(0)
+    await app.evaluate(() => (globalThis as unknown as { __answer: () => void }).__answer())
+    expect(await outcome).toContain('project-not-listed')
+    expect(await asked()).toEqual([])
   } finally {
     await closeApp(app)
     rmSync(userData, { recursive: true, force: true })
