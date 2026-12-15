@@ -1,9 +1,9 @@
 // Where a hit row starts when its keyword would be out of view (session-view::REQ-002): a pure function seam, given
-// the question and the keyword → the text from 20 characters before the first occurrence, and the text from the
-// occurrence itself, each after an ellipsis. Which of them a row shows is decided by laying the row out, in the
-// e2e cases.
+// the question and the keyword → the text from the beginning, from 20 characters before the first occurrence, and from
+// the occurrence itself, the last two after an ellipsis, none longer than a row is given. Which of them a row shows is
+// decided by laying the row out, in the e2e cases.
 import { describe, expect, it } from 'vitest'
-import { hitWindow } from './hit-window'
+import { hitWindow, ROW_TEXT } from './hit-window'
 
 const THIRTY = '0123456789'.repeat(3)
 
@@ -17,13 +17,13 @@ describe('hitWindow', () => {
   })
 
   it('moves nothing when the keyword opens the question, or is not in it', () => {
-    expect(hitWindow('quokka first, then the rest', 'quokka')).toEqual({ before: null, at: null })
-    expect(hitWindow('no such word here', 'quokka')).toEqual({ before: null, at: null })
-    expect(hitWindow('anything', '')).toEqual({ before: null, at: null })
+    expect(hitWindow('quokka first, then the rest', 'quokka')).toMatchObject({ before: null, at: null })
+    expect(hitWindow('no such word here', 'quokka')).toMatchObject({ before: null, at: null })
+    expect(hitWindow('anything', '')).toMatchObject({ before: null, at: null })
   })
 
   it('has no 20-character window when the keyword lies within the first 20 characters, but can still start at it', () => {
-    expect(hitWindow('twelve chars quokka x', 'quokka')).toEqual({ before: null, at: '…quokka x' })
+    expect(hitWindow('twelve chars quokka x', 'quokka')).toMatchObject({ before: null, at: '…quokka x' })
   })
 
   it('counts a character outside the basic plane once and never cuts one in two', () => {
@@ -45,9 +45,30 @@ describe('hitWindow', () => {
 
   it('counts its characters in the text itself when a letter before the occurrence lowers to two units', () => {
     // İ (U+0130) lowers to two units: an offset found in the lowered text lands one character late in the text
-    expect(hitWindow(`İ${THIRTY}quokka and more`, 'quokka')).toEqual({
+    expect(hitWindow(`İ${THIRTY}quokka and more`, 'quokka')).toMatchObject({
       before: '…01234567890123456789quokka and more',
       at: '…quokka and more'
     })
+  })
+
+  it('gives a short question whole, and a long one only as much as a row is given, with an ellipsis for the rest', () => {
+    expect(hitWindow(`${THIRTY}quokka and more`, 'quokka').full).toBe(`${THIRTY}quokka and more`)
+    const long = `${THIRTY}quokka ${'x'.repeat(100_000)}`
+    const { full, before, at } = hitWindow(long, 'quokka')
+    expect(full).toBe(`${long.slice(0, ROW_TEXT)}…`)
+    expect(before).toBe(`…${long.slice(10, 10 + ROW_TEXT)}…`)
+    expect(at).toBe(`…${long.slice(30, 30 + ROW_TEXT)}…`)
+  })
+
+  it('has no text from the beginning when the first occurrence does not end within what a row is given', () => {
+    const before = (n: number): string => 'x'.repeat(n)
+    expect(hitWindow(`${before(ROW_TEXT - 6)}quokka`, 'quokka').full).toBe(`${before(ROW_TEXT - 6)}quokka`)
+    const past = hitWindow(`${before(ROW_TEXT - 5)}quokka`, 'quokka')
+    expect(past).toEqual({ full: null, before: `…${before(20)}quokka`, at: '…quokka' })
+  })
+
+  it('never cuts a character outside the basic plane in two at the end either', () => {
+    const smile = String.fromCodePoint(0x1f600)
+    expect(hitWindow(`x${smile.repeat(ROW_TEXT)}`, 'x').full).toBe(`x${smile.repeat(ROW_TEXT / 2 - 1)}…`)
   })
 })

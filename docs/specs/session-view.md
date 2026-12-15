@@ -813,7 +813,7 @@ Applies to: a conversation made by agy's `/fork`, or by switching the custom age
 ## Implementation Decisions
 
 - **Judging a hit row** (session-view::REQ-002): by laying the row out before it is painted — the
-  whole question first, then the 20-character window, then the keyword, each step after the previous
+  beginning first, then the 20-character window, then the keyword, each step after the previous
   one is laid out — and from the beginning again when the row's width, text or keyword changes.
 - **Restored answer identity** (ADR-0053): each displayed question carries a fingerprint of its
   source file identity, byte position and raw question record. Turn queries key by that fingerprint

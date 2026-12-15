@@ -911,7 +911,7 @@ test('arriving from a card with a hit still on its way: the jump never lands', a
   try {
     await searchItem(win).click()
     await box(win).fill('notarize')
-    await expect(body(win).locator('.shead').first()).toContainText(NOTARIZE_HEADER, { timeout: 15000 })
+    await expect(win.locator('.gsearch .shead').first()).toContainText(NOTARIZE_HEADER, { timeout: 15000 })
     // Left alone, a hit's jump lands once its session page has arrived; how long it took sets the wait below
     const clicked = Date.now()
     await body(win).locator('.hit', { hasText: 'Notarize the stale build' }).click()

@@ -1,7 +1,7 @@
 // The global search page (global-search spec): the questions of every listed session in every project,
 // searched as the user types, the hits grouped by project and then by session. The frame is the Agents page's
 // — a header holding the title, its hint slot and the search box, over a scrolling body.
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Snapshot } from '@shared/domain'
 import { StartupHint } from './StartupHint'
@@ -17,6 +17,7 @@ import {
   resultsArea,
   toggleAll,
   toggleFold,
+  type GroupedResults,
   type ProjectFolds,
   type SearchOrder
 } from './global-search-groups'
@@ -84,6 +85,22 @@ export function GlobalSearchPane({
   const sessions = projects.reduce((n, p) => n + p.sessionCount, 0)
   const searched = projects.filter((p) => p.sessionCount > 0).length
   const area = resultsArea({ searchable: sessions > 0, keyword, reading, data })
+  const grouped = useMemo(() => (data?.ok ? groupByProject(data.result.sessions, order) : null), [data, order])
+  const hits = area === 'hits' && data?.ok && grouped ? { grouped, needle: data.keyword } : null
+
+  /** Changes the folds with one heading staying where it is on screen (global-search::US-005/AC-07): folding takes
+   *  away cards scrolled past above it, so the same scroll position would show a later project */
+  const changeFolds = (next: ProjectFolds, heading: Element | undefined): void => {
+    const top = heading?.getBoundingClientRect().top ?? 0
+    flushSync(() => setFolds(next))
+    page.folds = next
+    if (heading) body.current?.scrollBy(0, heading.getBoundingClientRect().top - top)
+  }
+  /** The heading of the project at the top of the results */
+  const headingInView = (): Element | undefined => {
+    const edge = body.current?.getBoundingClientRect().top ?? 0
+    return [...(body.current?.querySelectorAll('.pg') ?? [])].find((g) => g.getBoundingClientRect().bottom > edge)?.querySelector('.ph') ?? undefined
+  }
 
   return (
     <div className="pane gsearch">
@@ -113,6 +130,22 @@ export function GlobalSearchPane({
           />
         </div>
       </header>
+      {/* Outside the scrolling body, so it stays in view (global-search::US-005/AC-06) */}
+      {hits && (
+        <ResultsHeader
+          grouped={hits.grouped}
+          order={order}
+          onOrder={(o) => {
+            if (o === order) return
+            setOrder(o)
+            page.order = o
+            // Another order is another list: from its beginning (global-search::US-001/AC-10)
+            if (body.current) body.current.scrollTop = 0
+          }}
+          folded={allFolded(folds, hits.grouped.groups)}
+          onToggleAll={() => changeFolds(toggleAll(folds, hits.grouped.groups), headingInView())}
+        />
+      )}
       <div
         className="pane-body"
         ref={body}
@@ -150,78 +183,71 @@ export function GlobalSearchPane({
             <span>{t.search.noHits(t.detail.tabSessions, t.detail.scopeFullText)}</span>
           </div>
         )}
-        {area === 'hits' && data?.ok && (
-          <Results
-            scroller={body}
-            data={data}
-            order={order}
-            onOrder={(o) => {
-              setOrder(o)
-              page.order = o
-            }}
-            folds={folds}
-            onFolds={(f) => {
-              setFolds(f)
-              page.folds = f
-            }}
-            onOpen={onOpen}
-          />
-        )}
+        {hits && <Results grouped={hits.grouped} needle={hits.needle} folds={folds} onFold={(path, heading) => changeFolds(toggleFold(folds, path), heading)} onOpen={onOpen} />}
       </div>
     </div>
   )
 }
 
-/** The header line, then each project's heading over its session cards (US-001/AC-04–AC-07), the cards left out
- *  while the project is folded (global-search::US-005) */
-function Results({
-  scroller,
-  data,
+/** The line over the results: the counts, the control that folds every project (global-search::US-005/AC-02) and the
+ *  sort (US-001/AC-07) */
+function ResultsHeader({
+  grouped,
   order,
   onOrder,
-  folds,
-  onFolds,
-  onOpen
+  folded,
+  onToggleAll
 }: {
-  /** The scrolling body the results are drawn in */
-  scroller: RefObject<HTMLDivElement>
-  data: Extract<GlobalSearchQueryResult, { ok: true }>
+  grouped: GroupedResults
   order: SearchOrder
   onOrder: (o: SearchOrder) => void
+  /** Every project is folded */
+  folded: boolean
+  onToggleAll: () => void
+}): JSX.Element {
+  const t = useDict()
+  return (
+    <div className="shead">
+      <span>
+        <RichText text={t.search.hitsFound(grouped.hits, grouped.sessions, grouped.groups.length)} />
+      </span>
+      <span className="qctl">
+        <button className="lnk" onClick={onToggleAll}>
+          {folded ? t.session.expandAll : t.session.collapseAll}
+        </button>
+        <span className="seg">
+          <button className={order === 'desc' ? 'on' : ''} onClick={() => onOrder('desc')}>
+            {t.detail.recentFirst}
+          </button>
+          <button className={order === 'asc' ? 'on' : ''} onClick={() => onOrder('asc')}>
+            {t.detail.oldestFirst}
+          </button>
+        </span>
+      </span>
+    </div>
+  )
+}
+
+/** Each project's heading over its session cards (US-001/AC-04–AC-06), the cards left out while the project is folded
+ *  (global-search::US-005) */
+function Results({
+  grouped,
+  needle,
+  folds,
+  onFold,
+  onOpen
+}: {
+  grouped: GroupedResults
+  /** The keyword these results answer */
+  needle: string
   folds: ProjectFolds
-  onFolds: (f: ProjectFolds) => void
+  onFold: (path: string, heading: HTMLElement) => void
   onOpen: (project: string, file: string, q: number | null) => void
 }): JSX.Element {
   const t = useDict()
-  const g = groupByProject(data.result.sessions, order)
-  // The heading clicked stays where it is on screen (global-search::US-005/AC-07): folding a project takes away the
-  // cards scrolled past under its pinned heading, so the same scroll position would show a later project
-  const toggleAt = (heading: HTMLElement, path: string): void => {
-    const top = heading.getBoundingClientRect().top
-    flushSync(() => onFolds(toggleFold(folds, path)))
-    scroller.current?.scrollBy(0, heading.getBoundingClientRect().top - top)
-  }
   return (
     <>
-      <div className="shead">
-        <span>
-          <RichText text={t.search.hitsFound(g.hits, g.sessions, g.groups.length)} />
-        </span>
-        <span className="qctl">
-          <button className="lnk" onClick={() => onFolds(toggleAll(folds, g.groups))}>
-            {allFolded(folds, g.groups) ? t.session.expandAll : t.session.collapseAll}
-          </button>
-          <span className="seg">
-            <button className={order === 'desc' ? 'on' : ''} onClick={() => onOrder('desc')}>
-              {t.detail.recentFirst}
-            </button>
-            <button className={order === 'asc' ? 'on' : ''} onClick={() => onOrder('asc')}>
-              {t.detail.oldestFirst}
-            </button>
-          </span>
-        </span>
-      </div>
-      {g.groups.map((gr) => {
+      {grouped.groups.map((gr) => {
         const folded = isFolded(folds, gr.project.path)
         return (
           // Its own box, so that the pinned heading leaves with its project's last card
@@ -231,7 +257,7 @@ function Results({
               className={`ph${gr.project.stale ? ' stale' : ''}`}
               title={gr.project.path}
               aria-expanded={!folded}
-              onClick={(e) => toggleAt(e.currentTarget, gr.project.path)}
+              onClick={(e) => onFold(gr.project.path, e.currentTarget)}
             >
               <i className="cv">
                 <ChevronRight size={11} />
@@ -249,7 +275,7 @@ function Results({
                   title={s.title}
                   forkState={s.forkState}
                   hits={s.hits}
-                  needle={data.keyword}
+                  needle={needle}
                   onOpen={() => onOpen(gr.project.path, s.file, null)}
                   onOpenHit={(i) => onOpen(gr.project.path, s.file, i)}
                 />
