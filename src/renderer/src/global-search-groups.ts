@@ -1,6 +1,6 @@
 // Global search's presentation (global-search US-001/AC-04, AC-07): the payload's sessions grouped by
-// project and put in order, and what the results area shows. Pure functions, so the order is tested
-// without the page.
+// project and put in order, which projects are folded, and what the results area shows. Pure functions, so
+// they are tested without the page.
 import type { GlobalSearchResult, GlobalSearchSession } from '@shared/domain'
 
 export type SearchOrder = 'desc' | 'asc'
@@ -39,6 +39,39 @@ export function groupByProject(sessions: readonly GlobalSearchSession[], order: 
   let list = [...groups.values()]
   if (order === 'asc') list = list.reverse().map((g) => ({ ...g, sessions: [...g.sessions].reverse() }))
   return { groups: list, hits: list.reduce((n, g) => n + g.hits, 0), sessions: sessions.length }
+}
+
+/**
+ * Which projects are folded to their heading (global-search::US-005): the state the header's control last set,
+ * and the projects, by path, whose own heading has since set them the other way. Held as a rule rather than as
+ * the folded paths because it also has to answer for a project that is not in the results yet.
+ */
+export interface ProjectFolds {
+  all: boolean
+  except: ReadonlySet<string>
+}
+
+export const NONE_FOLDED: ProjectFolds = { all: false, except: new Set() }
+
+export function isFolded(f: ProjectFolds, path: string): boolean {
+  return f.all !== f.except.has(path)
+}
+
+/** A project's heading: folds that project, or shows it again */
+export function toggleFold(f: ProjectFolds, path: string): ProjectFolds {
+  const except = new Set(f.except)
+  if (!except.delete(path)) except.add(path)
+  return { all: f.all, except }
+}
+
+/** Every project in the results is folded, so the header's control expands rather than collapses */
+export function allFolded(f: ProjectFolds, groups: readonly ProjectGroup[]): boolean {
+  return groups.every((g) => isFolded(f, g.project.path))
+}
+
+/** The header's control: folds every project, or, once all in the results are folded, shows every one */
+export function toggleAll(f: ProjectFolds, groups: readonly ProjectGroup[]): ProjectFolds {
+  return { all: !allFolded(f, groups), except: new Set() }
 }
 
 /** What the results area shows, in the order the prototype decides it */
