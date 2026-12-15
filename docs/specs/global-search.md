@@ -131,6 +131,14 @@ open the ones I choose, so that I reach a project's hits without scrolling past 
   changing the sort changes no fold.
 - global-search::US-005/AC-05: The folds are part of the page as it was left (global-search::US-003/AC-02,
   global-search::US-003/AC-05) and stay through a rescan (global-search::REQ-004/AC-01).
+- global-search::US-005/AC-06: While the results scroll through a project's cards, its heading stays at the top
+  edge of the results area, the cards passing under it, until the project's last card has gone by and the next
+  heading takes its place. The results' header line scrolls away with the results.
+- global-search::US-005/AC-07: Folding or opening a project by its heading leaves that heading where it is on
+  screen, as far as the results left below it reach: a project folded from the top edge is followed there by the
+  next project.
+- global-search::US-005/AC-08: A hit or session header that takes the keyboard focus is never under the heading at
+  the top edge.
 
 ## Functional Requirements
 
