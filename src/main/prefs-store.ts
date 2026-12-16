@@ -81,6 +81,12 @@ export class PrefsStore {
     return this.get()
   }
 
+  setClaudeUsageRefresh(claudeUsageRefresh: boolean): Prefs {
+    this.prefs = { ...this.prefs, claudeUsageRefresh }
+    this.persist()
+    return this.get()
+  }
+
   private load(): Prefs {
     let text: string
     try {
@@ -91,8 +97,8 @@ export class PrefsStore {
       this.unreadable = true
       // Off, unlike the other defaults: the default is on, and the app cannot know the user allowed them (AGENTS.md,
       // Product boundaries). Turning them on from here is the user asking, so that holds. The read of Codex's usage
-      // from OpenAI is off for the same reason (plan-usage::REQ-013/AC-02)
-      return { ...DEFAULT_PREFS, autoCheckUpdates: false, codexUsageOnline: false }
+      // from OpenAI and the refresh of Claude Code's are off for the same reason (plan-usage::REQ-013/AC-02)
+      return { ...DEFAULT_PREFS, autoCheckUpdates: false, codexUsageOnline: false, claudeUsageRefresh: false }
     }
     return this.parse(text)
   }
@@ -114,13 +120,15 @@ export class PrefsStore {
       const mode = r['mode']
       const autoCheckUpdates = r['autoCheckUpdates']
       const codexUsageOnline = r['codexUsageOnline']
+      const claudeUsageRefresh = r['claudeUsageRefresh']
       return {
         theme: isAppearanceTheme(theme) ? theme : DEFAULT_THEME,
         language: isLanguagePreference(language) ? language : DEFAULT_LANGUAGE_PREFERENCE,
         mode: isAppearanceMode(mode) ? mode : DEFAULT_MODE,
         ...readTrendChoice(r),
         autoCheckUpdates: typeof autoCheckUpdates === 'boolean' ? autoCheckUpdates : DEFAULT_PREFS.autoCheckUpdates,
-        codexUsageOnline: typeof codexUsageOnline === 'boolean' ? codexUsageOnline : DEFAULT_PREFS.codexUsageOnline
+        codexUsageOnline: typeof codexUsageOnline === 'boolean' ? codexUsageOnline : DEFAULT_PREFS.codexUsageOnline,
+        claudeUsageRefresh: typeof claudeUsageRefresh === 'boolean' ? claudeUsageRefresh : DEFAULT_PREFS.claudeUsageRefresh
       }
     } catch {
       return { ...DEFAULT_PREFS }

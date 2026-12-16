@@ -25,7 +25,7 @@ describe('PrefsStore', () => {
       theme: 'blue', language: 'en', mode: 'dark', trendSpan: 60
     }))
     expect(new PrefsStore(dir).get()).toEqual({
-      theme: 'blue', language: 'en', mode: 'dark', trendSpan: 60, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true
+      theme: 'blue', language: 'en', mode: 'dark', trendSpan: 60, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true
     })
   })
 
@@ -41,7 +41,7 @@ describe('PrefsStore', () => {
       theme: 'amber', language: 'zh', mode: 'dark', trendSpan
     }))
     expect(new PrefsStore(dir).get()).toEqual({
-      theme: 'amber', language: 'zh', mode: 'dark', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true
+      theme: 'amber', language: 'zh', mode: 'dark', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true
     })
   })
 
@@ -77,7 +77,7 @@ describe('PrefsStore', () => {
     expect(new PrefsStore(dir).get()).toEqual({
       theme: 'purple',
       language: 'system',
-      mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true
+      mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true
     })
   })
 
@@ -109,9 +109,9 @@ describe('PrefsStore', () => {
     const s = new PrefsStore(dir)
     s.setTheme('amber')
     s.setLanguage('en')
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'en', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'en', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
     s.setTheme('blue')
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'blue', language: 'en', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'blue', language: 'en', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
   })
 
   it('the two "follow system" settings, language and appearance mode, do not interfere', () => {
@@ -124,7 +124,7 @@ describe('PrefsStore', () => {
     const s = new PrefsStore(dir)
     s.setMode('dark')
     s.setLanguage('zh')
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'purple', language: 'zh', mode: 'dark', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'purple', language: 'zh', mode: 'dark', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
     // Changing the language leaves mode alone
     s.setLanguage('system')
     expect(new PrefsStore(dir).get().mode).toBe('dark')
@@ -142,12 +142,12 @@ describe('PrefsStore', () => {
       join(dir, 'prefs.json'),
       JSON.stringify({ theme: 'amber', language: 'ko', mode: 'dark' })
     )
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'system', mode: 'dark', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'system', mode: 'dark', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
     writeFileSync(
       join(dir, 'prefs.json'),
       JSON.stringify({ theme: 'neon', language: 'zh', mode: 'dark' })
     )
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'purple', language: 'zh', mode: 'dark', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'purple', language: 'zh', mode: 'dark', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
   })
 
   it('an invalid mode degrades only mode, with the language and theme still read correctly', () => {
@@ -158,14 +158,14 @@ describe('PrefsStore', () => {
       join(dir, 'prefs.json'),
       JSON.stringify({ theme: 'amber', language: 'en', mode: 'auto' })
     )
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'en', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'en', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
   })
 
   it.each(['fr', 'es', 'ru', 'ja'])('a stored removed language %s reads as follow system, the other fields kept (i18n::REQ-003)', (language) => {
     // French, Spanish, Russian and Japanese were removed before the first release (ADR-0035), so only a
     // development machine's file can still name one. The file has a real one's shape: all five fields
-    writeFileSync(join(dir, 'prefs.json'), JSON.stringify({ theme: 'blue', language, mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: true }))
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'blue', language: 'system', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: true })
+    writeFileSync(join(dir, 'prefs.json'), JSON.stringify({ theme: 'blue', language, mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: true, claudeUsageRefresh: true }))
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'blue', language: 'system', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: true, claudeUsageRefresh: true })
   })
 
   it('a file holding only theme: keeps it and fills in the language and mode defaults', () => {
@@ -177,14 +177,14 @@ describe('PrefsStore', () => {
     expect(new PrefsStore(dir).get()).toEqual({
       theme: 'blue',
       language: 'system',
-      mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true
+      mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true
     })
   })
 
   it('a file holding theme + language: keeps both and fills in the mode default', () => {
     // Same point as above: this is field-level defaulting, not cross-version key compatibility
     writeFileSync(join(dir, 'prefs.json'), JSON.stringify({ theme: 'amber', language: 'en' }))
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'en', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'en', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
   })
 
   it('setTheme persists and all three values read back', () => {
@@ -217,38 +217,39 @@ describe('PrefsStore', () => {
     const s = new PrefsStore(dir)
     s.setTheme('blue')
     const raw = JSON.parse(readFileSync(join(dir, 'prefs.json'), 'utf8')) as Record<string, string>
-    expect(raw).toEqual({ theme: 'blue', language: 'zh', mode: 'light', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(raw).toEqual({ theme: 'blue', language: 'zh', mode: 'light', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
   })
 
   it('the automatic-checks switch persists off and back on, leaving the other preferences alone (app-update::US-002/AC-02)', () => {
     const s = new PrefsStore(dir)
     s.setTheme('amber')
     s.setAutoCheckUpdates(false)
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'system', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'system', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: true, claudeUsageRefresh: true })
     s.setAutoCheckUpdates(true)
     expect(new PrefsStore(dir).get().autoCheckUpdates).toBe(true)
   })
 
-  it.each(['autoCheckUpdates', 'codexUsageOnline'].flatMap((field) => ['false', 0, null, 'off'].map((value) => [field, value] as const)))(
+  it.each(['autoCheckUpdates', 'codexUsageOnline', 'claudeUsageRefresh'].flatMap((field) => ['false', 0, null, 'off'].map((value) => [field, value] as const)))(
     'an invalid stored %s value %s falls back to on, alone (app-update::US-002/AC-02, plan-usage::REQ-013/AC-02)', (field, value) => {
-      const saved = { theme: 'blue', language: 'en', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: false } as const
+      const saved = { theme: 'blue', language: 'en', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: false, claudeUsageRefresh: false } as const
       writeFileSync(join(dir, 'prefs.json'), JSON.stringify({ ...saved, [field]: value }))
       expect(new PrefsStore(dir).get()).toEqual({ ...saved, [field]: true })
     })
 
-  it('the read of Codex usage from OpenAI persists off and back on, leaving the other preferences alone (plan-usage::REQ-013/AC-02)', () => {
-    const s = new PrefsStore(dir)
-    s.setTheme('amber')
-    s.setCodexUsageOnline(false)
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'system', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: false })
-    s.setCodexUsageOnline(true)
-    expect(new PrefsStore(dir).get().codexUsageOnline).toBe(true)
-  })
+  it.each([['setCodexUsageOnline', 'codexUsageOnline'], ['setClaudeUsageRefresh', 'claudeUsageRefresh']] as const)(
+    '%s persists off and back on, leaving the other preferences alone (plan-usage::REQ-013/AC-02)', (setter, field) => {
+      const s = new PrefsStore(dir)
+      s.setTheme('amber')
+      s[setter](false)
+      expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'system', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true, [field]: false })
+      s[setter](true)
+      expect(new PrefsStore(dir).get()[field]).toBe(true)
+    })
 
   // A preference file that exists and cannot be read (#367): before this, a read failure counted as a corrupt file, so
   // the next save wrote the defaults over the user's other choices
   describe.skipIf(process.getuid?.() === 0)('a file that cannot be read', () => {
-    const SAVED = JSON.stringify({ theme: 'blue', language: 'zh', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true }, null, 2)
+    const SAVED = JSON.stringify({ theme: 'blue', language: 'zh', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true }, null, 2)
     let file: string
     beforeEach(() => {
       file = join(dir, 'prefs.json')
@@ -274,7 +275,8 @@ describe('PrefsStore', () => {
       ['mode', (s: PrefsStore) => s.setMode('light'), { mode: 'light' }],
       ['trend choice', (s: PrefsStore) => s.setTrendChoice({ ...DEFAULT_TREND_CHOICE, trendUnit: 'week' }), { trendUnit: 'week' }],
       ['automatic checks', (s: PrefsStore) => s.setAutoCheckUpdates(true), { autoCheckUpdates: true }],
-      ['read of Codex usage from OpenAI', (s: PrefsStore) => s.setCodexUsageOnline(true), { codexUsageOnline: true }]
+      ['read of Codex usage from OpenAI', (s: PrefsStore) => s.setCodexUsageOnline(true), { codexUsageOnline: true }],
+      ['refresh of Claude Code usage', (s: PrefsStore) => s.setClaudeUsageRefresh(true), { claudeUsageRefresh: true }]
     ])('saving the %s fails with the code, keeps the file as it was and holds the choice in memory', (_name, save, held) => {
       const store = new PrefsStore(dir)
       expect(codeOf(() => save(store))).toBe('prefs-write-failed')
@@ -283,8 +285,8 @@ describe('PrefsStore', () => {
       expect(bytes()).toBe(SAVED)
     })
 
-    it('reads as the defaults with automatic checks and the read of Codex usage from OpenAI off: the app cannot know the user allowed them (plan-usage::REQ-013/AC-02)', () => {
-      expect(new PrefsStore(dir).get()).toEqual({ theme: 'purple', language: 'system', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: false })
+    it('reads as the defaults with automatic checks, the read of Codex usage from OpenAI and the refresh of Claude Code usage off: the app cannot know the user allowed them (plan-usage::REQ-013/AC-02)', () => {
+      expect(new PrefsStore(dir).get()).toEqual({ theme: 'purple', language: 'system', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: false, claudeUsageRefresh: false })
     })
 
     it('turning automatic checks on fails to save and is in effect for this run: the user asked for them', () => {
@@ -296,7 +298,7 @@ describe('PrefsStore', () => {
     it('once the file can be read, the next launch uses it, and the choice that failed to save is gone', () => {
       expect(codeOf(() => new PrefsStore(dir).setTheme('amber'))).toBe('prefs-write-failed')
       chmodSync(file, 0o644)
-      expect(new PrefsStore(dir).get()).toEqual({ theme: 'blue', language: 'zh', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true })
+      expect(new PrefsStore(dir).get()).toEqual({ theme: 'blue', language: 'zh', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
     })
 
     it('a file that becomes readable during the run stays blocked until the next launch: memory holds the defaults', () => {
@@ -317,17 +319,17 @@ describe('PrefsStore', () => {
 
   it.skipIf(process.getuid?.() === 0)('a file that stops being readable after launch is replaced from memory, which holds the whole record (token-stats C23\'s rule)', () => {
     const file = join(dir, 'prefs.json')
-    writeFileSync(file, JSON.stringify({ theme: 'blue', language: 'zh', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: true }))
+    writeFileSync(file, JSON.stringify({ theme: 'blue', language: 'zh', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: true, claudeUsageRefresh: true }))
     const store = new PrefsStore(dir)
     chmodSync(file, 0o000)
     store.setTheme('amber')
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'zh', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'amber', language: 'zh', mode: 'dark', trendSpan: 90, ...OTHER_UNITS, autoCheckUpdates: false, codexUsageOnline: true, claudeUsageRefresh: true })
   })
 
   it.each(['not-json', 'null'])('a file that reads and does not parse (%s) still degrades, keeps automatic checks on and is replaced on save', (content) => {
     writeFileSync(join(dir, 'prefs.json'), content)
     const store = new PrefsStore(dir)
-    expect(store.get()).toEqual({ theme: 'purple', language: 'system', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(store.get()).toEqual({ theme: 'purple', language: 'system', mode: 'system', trendSpan: 30, ...OTHER_UNITS, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
     store.setTheme('blue')
     expect(new PrefsStore(dir).get().theme).toBe('blue')
   })

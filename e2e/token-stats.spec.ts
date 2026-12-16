@@ -1302,7 +1302,7 @@ test('global span defaults an older or invalid preference without resetting vali
       // specified fallback, beside the rest
       await expect.poll(() => readPrefs(f.userData)).toEqual({
         theme: 'blue', language: 'en', mode: 'dark', trendUnit: 'day', trendSpan: 60, trendWeeks: 13, trendMonths: 12,
-        autoCheckUpdates: true, codexUsageOnline: true
+        autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true
       })
     } finally { await closeApp(app); cleanup(f) }
   }

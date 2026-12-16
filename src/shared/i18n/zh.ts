@@ -43,10 +43,12 @@ export const zh = {
     themePurple: '紫',
     themeBlue: '雾蓝',
     themeAmber: '琥珀褐',
-    // Reading Codex's usage from OpenAI (plan-usage::REQ-013/AC-01)
+    // Where the plan usage comes from (plan-usage::REQ-013/AC-01)
     sectionPlanUsage: '订阅用量',
+    claudeUsageRefresh: '后台更新 Claude Code 用量',
     codexUsageOnline: '从 OpenAI 读取 Codex 用量',
-    planUsageFoot: '使用这台电脑上 Codex 的登录信息；登录过期时，像 Codex 一样续期。',
+    planUsageFootClaude: 'Claude Code：在你用过它之后，运行它自己的用量命令，不消耗订阅用量。',
+    planUsageFootCodex: 'Codex：使用它在这台电脑上的登录信息；登录过期时，像 Codex 一样续期。',
     sectionUpdates: '更新',
     autoCheckUpdates: '自动检查更新',
     switchOn: '开',
@@ -100,6 +102,7 @@ export const zh = {
     saveLanguageFailed: '保存语言失败。当前选择在重启前有效，重启后恢复。',
     saveAutoCheckUpdatesFailed: '保存自动检查更新设置失败。当前选择在重启前有效，重启后恢复。',
     saveCodexUsageOnlineFailed: '保存「从 OpenAI 读取 Codex 用量」设置失败。当前选择在重启前有效，重启后恢复。',
+    saveClaudeUsageRefreshFailed: '保存「后台更新 Claude Code 用量」设置失败。当前选择在重启前有效，重启后恢复。',
     archiveFileFailed: '用量历史暂时无法保存，因为设置目录中的历史文件无法读取或写入。'
   },
 

@@ -236,6 +236,8 @@ const api = {
     checkedPrefs(await ipcRenderer.invoke(CMD.setAutoCheckUpdates, on)),
   setCodexUsageOnline: async (on: boolean): Promise<Prefs> =>
     checkedPrefs(await ipcRenderer.invoke(CMD.setCodexUsageOnline, on)),
+  setClaudeUsageRefresh: async (on: boolean): Promise<Prefs> =>
+    checkedPrefs(await ipcRenderer.invoke(CMD.setClaudeUsageRefresh, on)),
   /** The application menu's entry points into the app (ticket 13; global-search US-004): they behave
    * identically to the same-named operations in the UI */
   onMenuOpenSettings: (cb: () => void): (() => void) => {

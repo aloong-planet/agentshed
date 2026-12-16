@@ -14,12 +14,13 @@
 // launch takes.
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { settingsJson } from '../src/main/testing/agy-fixture'
 import { makeUserData, startApp } from './support/launch'
+import { claude as claudeSession } from './support/search-home'
 import { closeApp } from './close-app'
 
 const ACCOUNT = '5f0c2a8e-1b7d-4c39-9e61-0a4d3b2c1f88'
@@ -30,7 +31,8 @@ const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 
 interface Limit { kind: string; percent: number; resets: number | null; model?: string }
-interface Reading { plan?: string; limits?: Limit[] }
+/** `age`: how long before the writing the reading was taken, none unless given */
+interface Reading { plan?: string; limits?: Limit[]; age?: number }
 
 /** A reset time as Claude Code writes it: microseconds and `+00:00` */
 const iso = (ms: number): string => new Date(ms).toISOString().replace('Z', '123+00:00')
@@ -53,7 +55,7 @@ function mkPlanHome(reading: Reading): { home: string; write: (r: Reading) => vo
       },
       ...(r.limits === undefined ? {} : {
         cachedUsageUtilization: {
-          fetchedAtMs: Date.now(), accountUuid: ACCOUNT,
+          fetchedAtMs: Date.now() - (r.age ?? 0), accountUuid: ACCOUNT,
           utilization: {
             five_hour: null, seven_day: null, seven_day_opus: null,
             extra_usage: { is_enabled: false, monthly_limit: null, used_credits: null, utilization: null },
@@ -655,17 +657,17 @@ test('with the setting off no request is made while scans run; turned on in Sett
 
     await win.locator('.ri.set').click()
     const field = win.getByTestId('plan-usage-field')
-    await expect(field.locator('.flabel')).toHaveText('Read Codex usage from OpenAI')
-    await expect(win.getByTestId('plan-usage-foot')).toHaveText('Uses Codex’s sign-in on this computer, and renews it as Codex does when it expires.')
+    await expect(field.locator('.flabel')).toHaveText(['Refresh Claude Code usage in the background', 'Read Codex usage from OpenAI'])
+    await expect(win.getByTestId('plan-usage-foot')).toHaveText('Claude Code: runs its own usage command after you have used it; this uses none of your plan.\nCodex: uses its sign-in on this computer, and renews it as Codex does when it expires.', { useInnerText: true })
     // The section stands after the appearance section and before the updates section
     // As written in the dictionary: the headings are uppercase by style alone
     const order = await win.locator('.settings-sec-t').allTextContents()
     expect(order.slice(order.indexOf('Appearance'), order.indexOf('Appearance') + 3)).toEqual(['Appearance', 'Plan usage', 'Updates'])
     const seg = win.getByTestId('codex-usage-seg')
     await expect(seg.getByRole('radio')).toHaveText(['On', 'Off'])
-    await expect(seg.locator('[data-codex-usage-option="off"]')).toHaveAttribute('aria-checked', 'true')
-    await seg.locator('[data-codex-usage-option="on"]').click()
-    await expect(seg.locator('[data-codex-usage-option="on"]')).toHaveAttribute('aria-checked', 'true')
+    await expect(seg.locator('[data-usage-option="off"]')).toHaveAttribute('aria-checked', 'true')
+    await seg.locator('[data-usage-option="on"]').click()
+    await expect(seg.locator('[data-usage-option="on"]')).toHaveAttribute('aria-checked', 'true')
     await expect.poll(() => openai.seen.length).toBe(1)
     expect((JSON.parse(readFileSync(join(userData, 'prefs.json'), 'utf8')) as { codexUsageOnline: unknown }).codexUsageOnline).toBe(true)
 
@@ -826,19 +828,108 @@ test('the setting that cannot be saved says so with its own toast, and is in eff
   try {
     await win.locator('.ri.set').click()
     const seg = win.getByTestId('codex-usage-seg')
-    await expect(seg.locator('[data-codex-usage-option="off"]')).toHaveAttribute('aria-checked', 'true')
+    await expect(seg.locator('[data-usage-option="off"]')).toHaveAttribute('aria-checked', 'true')
     // Rescans run every 300 ms, and none reads while the setting is off
     await win.waitForTimeout(1000)
     expect(openai.seen).toEqual([])
-    await seg.locator('[data-codex-usage-option="on"]').click()
+    await seg.locator('[data-usage-option="on"]').click()
     await expect(win.locator('.toast.err')).toHaveText('Couldn’t save the setting for reading Codex usage from OpenAI. It stays in effect until the app restarts, then goes back.')
-    await expect(seg.locator('[data-codex-usage-option="on"]')).toHaveAttribute('aria-checked', 'true')
+    await expect(seg.locator('[data-usage-option="on"]')).toHaveAttribute('aria-checked', 'true')
     await expect.poll(() => openai.seen.length).toBe(1)
+
+    const other = win.getByTestId('claude-usage-seg')
+    await expect(other.locator('[data-usage-option="off"]')).toHaveAttribute('aria-checked', 'true')
+    await other.locator('[data-usage-option="on"]').click()
+    await expect(win.locator('.toast.err', { hasText: 'Claude Code' })).toHaveText('Couldn’t save the setting for refreshing Claude Code usage in the background. It stays in effect until the app restarts, then goes back.')
+    await expect(other.locator('[data-usage-option="on"]')).toHaveAttribute('aria-checked', 'true')
   } finally {
     await closeApp(l.app)
     chmodSync(file, 0o644)
     await openai.close()
     rmSync(home, { recursive: true, force: true })
     rmSync(userData, { recursive: true, force: true })
+  }
+})
+
+/**
+ * A stand-in for Claude Code's command over a home whose Claude Code reading is ten minutes old with use a minute ago:
+ * it notes its arguments and directory, waits `seconds`, then records 88% left as of the fixture's writing.
+ */
+function refreshHome(seconds = 0): { home: string; env: Record<string, string>; runs: () => string[]; recorded: () => boolean } {
+  const reset = Date.now() + 6 * DAY + 3 * HOUR + 30 * MIN
+  const reading = (percent: number, age: number): Reading => ({ plan: 'Max (20x)', age, limits: [{ kind: 'weekly_all', percent, resets: reset }] })
+  const { home, write } = mkPlanHome(reading(12, 0))
+  const config = join(home, '.claude.json')
+  const next = readFileSync(config, 'utf8')
+  writeFileSync(join(home, 'next.json'), next)
+  write(reading(5, 10 * MIN))
+  claudeSession(home, join(home, 'proj-a'), 'refresh', ['how much is left'], 0, () => new Date(Date.now() - MIN))
+  const command = join(home, 'claude-stand-in')
+  writeFileSync(command, `#!/bin/sh\necho "$*" >> '${home}/runs'\npwd >> '${home}/runs'\nsleep ${seconds}\ncp '${home}/next.json' '${config}'\n`, { mode: 0o755 })
+  return {
+    home, env: { AGENTSHED_CLAUDE_COMMAND: command, AGENTSHED_FOCUS_RESCAN_MS: '3600000' },
+    runs: () => existsSync(join(home, 'runs')) ? readFileSync(join(home, 'runs'), 'utf8').trimEnd().split('\n') : [],
+    recorded: () => readFileSync(config, 'utf8') === next
+  }
+}
+
+// plan-usage::REQ-014/AC-01 (wiring of the scan's activity and reading), AC-03 (wiring), AC-06. The launch's scan is the
+// only one: the timed rescan is five minutes away and the focus one an hour
+test('after use, Claude Code\'s usage command runs in the settings directory and the card shows what it recorded without another scan', async () => {
+  const f = refreshHome(1)
+  const l = await start(f.home, f.env)
+  try {
+    const pct = claude(l.win).locator('.quota-pct')
+    await expect(pct).toHaveText(['95%'])
+    await expect(pct).toHaveText(['88%'])
+    expect(f.runs()).toEqual(['-p /usage --output-format json --safe-mode --no-session-persistence', realpathSync(l.userData)])
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeApp(l.app)
+    rmSync(f.home, { recursive: true, force: true })
+    rmSync(l.userData, { recursive: true, force: true })
+  }
+})
+
+// plan-usage::REQ-013/AC-04 (wiring)
+test('with its setting off Claude Code\'s command is not run while scans go on; turned on in Settings, the next scan runs it', async () => {
+  const f = refreshHome()
+  const userData = makeUserData()
+  writeFileSync(join(userData, 'prefs.json'), JSON.stringify({ language: 'en', mode: 'light', claudeUsageRefresh: false }))
+  const l = await start(f.home, { ...f.env, AGENTSHED_RESCAN_MS: '300' }, { userData })
+  const { win } = l
+  try {
+    await expect(claude(win).locator('.quota-pct')).toHaveText(['95%'])
+    await win.waitForTimeout(1500)
+    expect(f.runs()).toEqual([])
+    await win.locator('.ri.set').click()
+    const seg = win.getByTestId('claude-usage-seg')
+    await expect(seg.locator('[data-usage-option="off"]')).toHaveAttribute('aria-checked', 'true')
+    await seg.locator('[data-usage-option="on"]').click()
+    await expect.poll(() => f.runs().length).toBe(2)
+    await win.locator('.rail .ri').first().click()
+    await expect(claude(win).locator('.quota-pct')).toHaveText(['88%'])
+    expect((JSON.parse(readFileSync(join(userData, 'prefs.json'), 'utf8')) as { claudeUsageRefresh: unknown }).claudeUsageRefresh).toBe(true)
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeApp(l.app)
+    rmSync(f.home, { recursive: true, force: true })
+    rmSync(userData, { recursive: true, force: true })
+  }
+})
+
+// plan-usage::REQ-014/AC-03 (the quit)
+test('quitting neither waits for a usage command under way nor stops it', async () => {
+  const f = refreshHome(4)
+  const l = await start(f.home, f.env)
+  try {
+    await expect.poll(() => f.runs().length).toBe(2)
+    await closeApp(l.app)
+    expect(f.recorded()).toBe(false)
+    await expect.poll(() => f.recorded(), { timeout: 10_000 }).toBe(true)
+  } finally {
+    await closeApp(l.app).catch(() => {})
+    rmSync(f.home, { recursive: true, force: true })
+    rmSync(l.userData, { recursive: true, force: true })
   }
 })

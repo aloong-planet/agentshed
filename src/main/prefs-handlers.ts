@@ -38,6 +38,7 @@ export interface PrefsHandlers {
   setTrendChoice: (choice: unknown) => Prefs
   setAutoCheckUpdates: (on: unknown) => Prefs
   setCodexUsageOnline: (on: unknown) => Prefs
+  setClaudeUsageRefresh: (on: unknown) => Prefs
 }
 
 export function createPrefsHandlers(deps: PrefsHandlerDeps): PrefsHandlers {
@@ -78,6 +79,11 @@ export function createPrefsHandlers(deps: PrefsHandlerDeps): PrefsHandlers {
     setCodexUsageOnline: (on) => {
       if (typeof on !== 'boolean') throw appError(ERR.invalidPref, { field: 'codexUsageOnline' })
       return required().setCodexUsageOnline(on)
+    },
+
+    setClaudeUsageRefresh: (on) => {
+      if (typeof on !== 'boolean') throw appError(ERR.invalidPref, { field: 'claudeUsageRefresh' })
+      return required().setClaudeUsageRefresh(on)
     },
 
     setMode: (mode) => {

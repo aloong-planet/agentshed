@@ -19,8 +19,8 @@ import {
   type SkillLibraryDirs,
   type ListSkillFilesResult
 } from '@shared/ipc'
-import type { CappedText, ProjectEntry, ProjectFigures, ProjectStats, SessionPage, SessionTurn, Snapshot } from '@shared/domain'
-import { assertSnapshot, assertProjectFigures, assertProjectDetail, assertSessionPage, assertSessionTurn, assertSearchResult, assertGlobalSearchResult } from '@shared/validate'
+import type { CappedText, EarlyPlanUsage, PlanUsage, ProjectEntry, ProjectFigures, ProjectStats, SessionPage, SessionTurn, Snapshot } from '@shared/domain'
+import { assertEarlyPlanUsage, assertSnapshot, assertProjectFigures, assertProjectDetail, assertSessionPage, assertSessionTurn, assertSearchResult, assertGlobalSearchResult } from '@shared/validate'
 import { mergeKey } from '@shared/path-key'
 import { searchProjectSessions } from './providers/search-sessions'
 import { QuestionCorpus, corpusProjects } from './providers/question-corpus'
@@ -32,7 +32,7 @@ import { startScans, type ScanClient } from './scan-client'
 import { scanCombination } from './scan-protocol'
 import { ENGINE_BUILD, engineModulePath, loadEngineModule, threadEngineModule } from './engine-module'
 import { settleForQuit } from './quit'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, homedir } from 'node:os'
 import { UsageArchive } from './providers/archive'
 import { installIntoListedProject, libraryDirs, skillHoldings, uninstallFromListedProject } from './providers/install'
 import { projectDirOpening, realDirectory } from './project-dir'
@@ -78,6 +78,8 @@ import { ERR, appError } from '@shared/errors'
 import { effectiveLanguage, type Language } from '@shared/i18n'
 import { changesPlanUsage, withEarlyPlanUsage } from '@shared/early-plan-usage'
 import { readPlanUsageAhead } from './plan-usage-ahead'
+import { ClaudeCommand } from './claude-usage/command'
+import { ClaudeRefresh, withLaterClaudeReading } from './claude-usage/refresh'
 import { CodexOnline, USAGE_URL } from './codex-usage/online'
 import { CodexReadings, withCodexPlanUsage } from './codex-usage/pick'
 import { TOKEN_URL } from './codex-usage/sign-in'
@@ -179,6 +181,9 @@ const firstLiveScan = new Promise<void>((resolve) => { liveScanReady = resolve }
 let current: Snapshot | null = null
 // Codex's plan usage from OpenAI (plan-usage::REQ-011): the controller, the two readings the card picks from
 // (plan-usage::REQ-001/AC-05), and whether OpenAI has refused Codex's sign-in for good (plan-usage::REQ-007/AC-04)
+let claudeRefresh: ClaudeRefresh | null = null
+/** The last reading a run of Claude Code's usage command brought (plan-usage::REQ-014/AC-06) */
+let refreshedClaude: PlanUsage | undefined
 let codexOnline: CodexOnline | null = null
 const codexReadings = new CodexReadings()
 let codexRefused = false
@@ -265,6 +270,30 @@ const TURN_KEEP_BYTES = turnKeepBytes(process.env[TURN_KEEP_SEAM])
  * at launch */
 const KEPT_TURNS = keptTurnsUnits(process.env[KEPT_TURNS_SEAM])
 
+/** Lays a reading taken outside a scan onto the snapshot held and sends it to the window; whether it changed anything */
+function showPlanUsage(read: EarlyPlanUsage): boolean {
+  // Codex's record goes through the pick, so that a newer provider reading is not replaced (plan-usage::REQ-001/AC-05)
+  const codex = read.codex === undefined ? undefined : codexReadings.recorded(read.codex)
+  const early = { ...read, ...(codex === undefined ? {} : { codex }) }
+  if (current) {
+    if (!changesPlanUsage(current, early)) return false
+    current = withEarlyPlanUsage(current, early)
+  }
+  mainWindow?.webContents.send(EVT.planUsage, early)
+  return true
+}
+
+/** Reads Claude Code's record once its usage command has run, and shows it (plan-usage::REQ-014/AC-06) */
+async function rereadClaudePlanUsage(): Promise<PlanUsage | undefined> {
+  if (!scans) throw appError(ERR.engineNotReady)
+  const read = await scans.planUsage(realRoots())
+  assertEarlyPlanUsage(read)
+  const claude = read.claude
+  refreshedClaude = claude
+  if (claude !== undefined && showPlanUsage({ claude })) persistDisplay()
+  return claude
+}
+
 async function doScan(): Promise<Snapshot> {
   if (inflight) return inflight
   const worker = scans
@@ -285,16 +314,7 @@ async function doScan(): Promise<Snapshot> {
       // display copy on its own: the scan's snapshot follows and is, and the next launch reads ahead again.
       // Codex's usage from OpenAI is read beside the scan, at most once a minute (plan-usage::REQ-011/AC-01)
       codexOnline?.start()
-      const ahead = readPlanUsageAhead(() => worker.planUsage(realRoots()), (read) => {
-        // Codex's record goes through the pick, so that a newer provider reading is not replaced (plan-usage::REQ-001/AC-05)
-        const codex = read.codex === undefined ? undefined : codexReadings.recorded(read.codex)
-        const early = { ...read, ...(codex === undefined ? {} : { codex }) }
-        if (current) {
-          if (!changesPlanUsage(current, early)) return
-          current = withEarlyPlanUsage(current, early)
-        }
-        mainWindow?.webContents.send(EVT.planUsage, early)
-      })
+      const ahead = readPlanUsageAhead(() => worker.planUsage(realRoots()), (read) => { showPlanUsage(read) })
       // The scan worker reads the agents' data (ADR-0043). The archive merge, the figures derived from its
       // effective rows and everything the window is told stay here
       const out = await worker.scan(realRoots(), holdMs)
@@ -302,7 +322,9 @@ async function doScan(): Promise<Snapshot> {
       const settled = settleScan(out, usage, { forceAccept: ARCHIVE_FORCE_ACCEPT })
       // After the merge, which writes the token figures into the scan's snapshot: the copy the Codex reading is laid onto
       // must carry them (plan-usage::REQ-001/AC-05)
-      const snap = withCodexPlanUsage(out.snapshot, codexReadings.recorded(out.snapshot.sides.codex.planUsage))
+      // A run of Claude Code's usage command that ended since this scan read the record keeps its reading
+      // (plan-usage::REQ-014/AC-06)
+      const snap = withLaterClaudeReading(withCodexPlanUsage(out.snapshot, codexReadings.recorded(out.snapshot.sides.codex.planUsage)), refreshedClaude)
       if (archiveNotice !== 'taken') archiveNotice = settled.fileFailed ? 'due' : 'none'
       assertSnapshot(snap)
       // Every project's figures go to the window beside the snapshot, so a page drawn from its copy shows this scan's
@@ -312,7 +334,11 @@ async function doScan(): Promise<Snapshot> {
       perProjectStats = settled.stats
       sessionWhitelist = out.sessionFiles
       const tokensByFile = new Map<string, number>()
-      for (const sessions of out.sessions.values()) for (const s of sessions) tokensByFile.set(s.file, s.tokens)
+      let claudeActivity: number | undefined
+      for (const sessions of out.sessions.values()) for (const s of sessions) {
+        tokensByFile.set(s.file, s.tokens)
+        if (s.side === 'claude' && s.at !== null && s.at > (claudeActivity ?? -Infinity)) claudeActivity = s.at
+      }
       sessionTokens = tokensByFile
       lastScanAt = Date.now() // The baseline for focus throttling (token-stats E1)
       readRegistry.replace({ owner: 'scan',
@@ -333,6 +359,7 @@ async function doScan(): Promise<Snapshot> {
       // (global-search REQ-004); a corpus never asked for is not built
       void questionCorpus?.refresh().catch((e: unknown) => console.error('[global-search] reading the question texts failed:', e))
       mainWindow?.webContents.send(EVT.snapshot, snap, figures)
+      claudeRefresh?.scanned(snap.sides.claude.planUsage, claudeActivity)
       return snap
     } catch (error) {
       if (!firstScanComplete) setStartupStatus('waiting')
@@ -634,6 +661,8 @@ handle(CMD.setAutoCheckUpdates, checkedByPrefsHandlers, (on) => prefsHandlers.se
 // Codex's plan usage from OpenAI (plan-usage::REQ-013, REQ-007/AC-04): turned off, the next scan starts no read; a read
 // under way finishes (CodexOnline)
 handle(CMD.setCodexUsageOnline, checkedByPrefsHandlers, (on) => prefsHandlers.setCodexUsageOnline(on))
+// The refresh of Claude Code's usage (plan-usage::REQ-013/AC-04): turned off, none starts; a run under way finishes
+handle(CMD.setClaudeUsageRefresh, checkedByPrefsHandlers, (on) => prefsHandlers.setClaudeUsageRefresh(on))
 handle(CMD.getCodexSignInRefused, noArgs, (): boolean => codexRefused)
 const PRELOAD = join(__dirname, '../preload/index.cjs')
 
@@ -826,6 +855,7 @@ void app.whenReady().then(() => {
       mainWindow?.webContents.send(EVT.codexSignInRefused, refused)
     }
   })
+  claudeRefresh = startClaudeRefresh()
   createWindow()
   applyMenu()
   void doScan().catch((error: unknown) => console.error('[startup] scan failed:', error))
@@ -854,6 +884,29 @@ void app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
+
+/**
+ * The refresh of Claude Code's usage (plan-usage::REQ-014), or null in a run over a fixture home: the real command would
+ * query with the developer's own sign-in and write the real ~/.claude.json. Such a run refreshes only with a stand-in for
+ * the command, named by a test seam that a packaged build refuses.
+ */
+function startClaudeRefresh(): ClaudeRefresh | null {
+  const standIn = process.env['AGENTSHED_CLAUDE_COMMAND']
+  if (process.env['AGENTSHED_HOME_OVERRIDE'] !== undefined && standIn === undefined) return null
+  const log = (line: string): void => console.error(`[plan-usage] ${line}`)
+  const command = new ClaudeCommand({ env: process.env, home: homedir(), cwd: app.getPath('userData'), log, command: standIn })
+  return new ClaudeRefresh({
+    enabled: () => prefsStore?.get().claudeUsageRefresh ?? false,
+    now: Date.now,
+    setTimer: (fn, ms) => {
+      const timer = setTimeout(fn, ms)
+      return () => clearTimeout(timer)
+    },
+    run: () => command.run(),
+    reread: rereadClaudePlanUsage,
+    log
+  })
+}
 
 /**
  * App updates (ADR-0032, as amended): one check at launch and one every 24 hours while the switch allows,

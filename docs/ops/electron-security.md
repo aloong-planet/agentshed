@@ -52,6 +52,13 @@ verified**.
   20: the preload's listener for the refusal event discards `IpcRendererEvent` and checks the value is a boolean
 - Partial re-pass: **2026-12-15**, item 28 added, and items 17 and 24 for one new IPC channel: a project page has the
   system open the project's directory, the first path a page gives that the app hands to `shell.openPath`
+- Partial re-pass: **2026-12-17**, for the refresh of Claude Code's plan usage (ADR-0059, plan-usage::REQ-014) — the first
+  processes the main process starts: the user's shell, asked for its environment, and the `claude` it finds; items 1, 17
+  and 21 re-checked. Both are started by file with a fixed argument list, the shell's one command line holding nothing but
+  a random mark, so no text from the page, a project or an agent's file reaches either; the shell is `SHELL` from
+  Agentshed's own environment and `claude` comes from that shell's `PATH` or a fixed folder, all the user's own. 1:
+  Agentshed itself makes no new request. 17: `setClaudeUsageRefresh` goes through `checkedByPrefsHandlers` like the other
+  preference setters. 21: the seam naming a stand-in command is an `AGENTSHED_` one, refused by a packaged build
 - When to redo: changing the main process's window / session / protocol / IPC configuration, the main process
   reading a new environment variable or switch, upgrading Electron's major version, introducing a new
   "render someone else's content" capability, or adding a packaging platform
