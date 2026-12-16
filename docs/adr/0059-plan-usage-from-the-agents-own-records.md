@@ -50,10 +50,11 @@ write-back follow Codex's own rules (plan-usage::REQ-012). Grok and Antigravity 
   looked for in, though no launch input (ADR-0042), can have Agentshed start its program, whose access macOS may count as
   Agentshed's (not measured).
 - Negative: Claude Code used on another device is not seen until it is next used on this machine, so the card can show more
-  left than there is; the card gives the reading's age on hover (plan-usage::REQ-007).
+  left than there is; mitigation: the reading's age (plan-usage::REQ-007).
 - Negative: Agentshed reads and writes another application's credentials, Codex's; a write-back lost after a successful
-  refresh would leave Codex to sign in again. Mitigation: the write-back of plan-usage::REQ-012.
-- Negative: OpenAI does not document the usage endpoint and can change it without notice.
+  refresh would leave Codex to sign in again. Mitigation: plan-usage::REQ-012.
+- Negative: OpenAI does not document the usage endpoint and can change it without notice; the card then shows the
+  record.
 - Negative: the app makes a second kind of outbound request, to OpenAI on the user's account, at most once a minute; the
   setting turns it off.
 - Negative: depends on Claude Code's `cachedUsageUtilization` key (read in 2.1.327) and on `claude -p /usage` refreshing it

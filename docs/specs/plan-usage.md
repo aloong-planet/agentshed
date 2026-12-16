@@ -222,8 +222,10 @@ Applies to: a limit window whose reset time is at or before the present.
   `/bin/zsh`) sets up as an interactive login shell, asked before the first run and kept for the runs after it. The shell
   starts with a plain environment: the account's home, name and shell, the system's `PATH`
   (`/usr/bin:/bin:/usr/sbin:/sbin`) and, from Agentshed's own environment, nothing but the proxy variables (`HTTP_PROXY`,
-  `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, in capitals or small letters); when the shell gives no environment within 10 s, the
-  plain one stands in. `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_USE_BEDROCK`,
+  `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, in capitals or small letters), with `DISABLE_AUTO_UPDATE=true`,
+  `ZSH_TMUX_AUTOSTARTED=true` and `ZSH_TMUX_AUTOSTART=false` added for the shell alone, which keep oh-my-zsh from offering to
+  update and from starting tmux; when the shell gives no environment within 10 s, the plain one stands in.
+  `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_USE_BEDROCK`,
   `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`,
   `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_PROFILE` are taken out of it: the command must ask for the sign-in whose plan
   the card shows and record where plan-usage::REQ-001/AC-01 reads.
@@ -333,8 +335,9 @@ request and writes its own record; it reads none of Claude Code's credentials, a
 - **Claude Code's usage command**: `claude -p /usage` asks the provider for the usage and writes the cache of
   plan-usage::REQ-001/AC-01, answering from the cache when it is under a minute old; it runs no model turn and spends no
   tokens. `--safe-mode` keeps the user's hooks, plugins and MCP servers from starting and `--no-session-persistence` a
-  session file from being written; the `env` of the user's Claude Code settings still applies, and so would an
-  `apiKeyHelper` of the directory's settings, a command it runs, without `--setting-sources user`. With `ANTHROPIC_API_KEY` set
+  session file from being written; the `env` of the user's Claude Code settings still applies. Safe mode still
+  reads the settings in `.claude` of the directory it runs in and runs their `apiKeyHelper`, a command;
+  `--setting-sources user` leaves those settings out. With `ANTHROPIC_API_KEY` set
   it asks for no plan usage. (Measured, 2.1.346.)
 - **The Codex reading across scans**: the scan keeps, for each rollout, its latest rate-limit record with the results
   it keeps between scans, so an unchanged rollout is not read again for it.
