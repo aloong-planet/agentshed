@@ -218,16 +218,17 @@ Applies to: a limit window whose reset time is at or before the present.
   nothing on its input and its output discarded, in Agentshed's own settings directory. One that takes longer than 60 s is
   stopped. Quitting Agentshed neither waits for it nor stops it.
 - plan-usage::REQ-014/AC-04: Its environment is the one the user's shell (`SHELL`, else `/bin/zsh`) sets up as an
-  interactive login shell, asked once while Agentshed runs, before the first run, and given up on after 10 s; then
-  Agentshed's own environment stands in. `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`,
-  `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_PROFILE`
-  are taken out of it, so that the command asks for the sign-in whose plan the card shows and records where
-  plan-usage::REQ-001/AC-01 reads.
+  interactive login shell, asked before the first run and kept for the runs after it; when the shell gives none within
+  10 s, Agentshed's own environment stands in. `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_USE_BEDROCK`,
+  `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`,
+  `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_PROFILE` are taken out of it: the command must ask for the sign-in whose plan
+  the card shows and record where plan-usage::REQ-001/AC-01 reads.
 - plan-usage::REQ-014/AC-05: `claude` is the first executable file of that name in the environment's `PATH`, then in
   `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin`. When there is none, a line in the app's log
   says so and nothing is tried again until Agentshed is launched again.
 - plan-usage::REQ-014/AC-06: When a run ends, Claude Code's record is read again (plan-usage::REQ-001/AC-01) and the card
-  shows it at once, without waiting for a scan; a scan under way then does not put the earlier reading back.
+  shows it at once, without waiting for a scan; a scan under way then does not put the earlier reading back
+  (plan-usage::REQ-009/AC-01).
 
 ## Constraints
 

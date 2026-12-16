@@ -4,7 +4,7 @@
 
 ## Context
 
-The agents page shows each side's plan usage: the plan name, how much of each limit window is left and when it resets.
+The agents page shows each side's plan usage (plan-usage).
 The providers hold the live figures behind their own sign-ins; Claude Code and Codex also write readings to their own files
 on this machine, Codex only at its turns and Claude Code only when its usage is asked for, so both can be far behind.
 Agentshed's own code otherwise makes no outbound request but the update check (ADR-0032).
@@ -23,13 +23,14 @@ Agentshed's own code otherwise makes no outbound request but the update check (A
 5. Claude Code's usage endpoint with the token in the keychain item "Claude Code-credentials" — rejected: reading that item
    prompts, and the endpoint's method and headers were seen in no source.
 6. A Codex sign-in kept in the keychain ("Codex Auth") — rejected by the owner: treated as not signed in.
-7. Antigravity through agy's own `agy usage`, and Codex credits — deferred by the owner.
+7. Antigravity through agy's own `agy usage` — deferred by the owner.
 8. A refresh button that runs the agents' own usage commands — rejected: the figure would still be old whenever nobody
    pressed it.
 9. Installing a status line command in an agent's configuration to receive its live readings — rejected: it writes to
    the agents' configuration.
-10. Either network reading always on, with no setting — rejected for the reason ADR-0032 rejects it for update checks; off
-   by default — rejected: most users would never turn it on.
+10. Either network reading always on, with no setting — rejected for the reason ADR-0032 rejects it for update checks.
+11. Either network reading off by default — rejected: most users would never turn it on.
+12. Codex credits — deferred by the owner.
 
 ## Decision
 
@@ -45,13 +46,14 @@ write-back follow Codex's own rules (plan-usage::REQ-012). Grok and Antigravity 
 - Positive: Claude Code's card follows its use within minutes, with no Claude Code credential read by Agentshed.
 - Negative: Agentshed starts another application's process, which reaches the network on the user's account, about every
   5 minutes while Claude Code is in use; the setting turns it off.
-- Negative: finding that process runs the user's shell start-up files once per launch, with whatever they do.
+- Negative: finding that process runs the user's shell start-up files, with whatever they do, at a launch's first run
+  and again once the `claude` found is gone.
 - Negative: Claude Code used on another device is not seen until it is next used on this machine, so the card can show more
   left than there is; the card gives the reading's age on hover (plan-usage::REQ-007).
 - Negative: Agentshed reads and writes another application's credentials, Codex's; a write-back lost after a successful
-  refresh would leave Codex to sign in again. Mitigation: plan-usage::REQ-012's lock, compare, retry and wait at quit.
+  refresh would leave Codex to sign in again. Mitigation: the write-back of plan-usage::REQ-012.
 - Negative: OpenAI does not document the usage endpoint and can change it without notice; the card then falls back to the
-  record, with a log line.
+  record.
 - Negative: the app makes a second kind of outbound request, to OpenAI on the user's account, at most once a minute; the
   setting turns it off.
 - Negative: depends on Claude Code's `cachedUsageUtilization` key (read in 2.1.327) and on `claude -p /usage` refreshing it
