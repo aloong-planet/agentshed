@@ -2,7 +2,6 @@
 
 > Related: ADR-0005 (aligned with ccusage) · ADR-0006 (Codex accounting) · ADR-0007 (usage archive) · ADR-0008 (provider segmentation) · ADR-0009 (x axis data days) · ADR-0019 (third side onboarding) · ADR-0020 (day usage keyed by side) · ADR-0021 (side colour) · ADR-0024 (composition colours) · ADR-0025 (usage rows as the one source) · ADR-0026 (archive retention by accounting stamp, liveness per (day, side)) · ADR-0027 (Codex usage records) · ADR-0037 (Antigravity CLI side) · ADR-0048 (Antigravity CLI usage) · ADR-0039 (an archive file that fails stops no scan) · ADR-0043 (a scan runs on a worker thread) · ADR-0044 (the token cache in a SQLite store, aggregated by de-duplication group) · ADR-0045 (the token engine as one Rust module) · ADR-0046 (the engine module in the app's own threads) · ADR-0047 (no fallback engine) · ADR-0052 (a project's search in the engine module)
 
-> Startup restoration uses the original page prototypes.
 > Successful display payloads persist independently of the accounting index (ADR-0053).
 
 ## Problem Statement
@@ -98,8 +97,7 @@ all of them.
   session file a scan reads line by line is held to it, failing under its side's rule for a read that fails
   (B12, F6; an Antigravity CLI transcript, session-view::REQ-004/AC-08), and so is the full-text search
   (session-view D2, D3). It keeps what one line costs below an allocation the process would refuse, which
-  ends the process where nothing can catch it; the longest line in this machine's agent data was 67.7 MB
-  (2026-11-17).
+  ends the process where nothing can catch it.
 - A11 A scan that cannot read Claude Code's registry — the file cannot be read, does not parse, or its
   `projects` is not an object ([agents-overview](agents-overview.md) A3) — takes no mapping from it
   (A2): a session whose file's signature is the one its stored entry holds keeps the project that entry
@@ -117,15 +115,10 @@ all of them.
   same figure the side reports for itself — and carries **no cache-creation term** (B5).
 - B5 Cache creation is **not collected** on this side; it reads as zero. The records do carry a
   cache-write field, but it has never held a non-zero value, and the side's own total is input +
-  output with no cache-write term — so there is no observed shape to validate a reading against.
-  Zero states the honest position ("this side does not report writes") and keeps the four fields
-  summing to the total. Adding the field to the total instead would double-count the moment it went
-  non-zero, if those tokens sit inside the reported input the way cached reads already do (ADR-0023).
+  output with no cache-write term (ADR-0023).
 - B6 A record whose per-field breakdown is entirely zero while its own total is not contributes
   nothing, because the total is derived from the fields rather than taken from the record. Such
-  records exist; the resulting under-count is known and accepted, because the alternative — trusting
-  a total no field can account for — would put tokens into the statistics that cannot be attributed
-  to a day, a model, or a bucket.
+  records exist; the resulting under-count is known and accepted.
 - B7 **A usage event can report the same turn more than once, and can also miss a response.** The
   side re-emits a usage event whose per-turn figure repeats while its running cumulative does not
   move; summing every event counts those turns twice. Before the usage boundary the discriminator is
@@ -138,11 +131,7 @@ all of them.
   rule sum below the records). That is why the usage records are the source from the boundary on —
   two records with one response id are one response (none observed) and nothing else is compared.
 - B8 A day's **four-field split is measured, not apportioned**. The per-turn events already carry
-  all four figures and a timestamp, so each day accumulates its own four buckets. Apportioning the
-  session's totals across its days by each day's share of the total would round four times per day
-  and the roundings do not cancel. The drift is negligible in magnitude and disqualifying in kind,
-  because "the segments sum to the total" is the whole reason those three buckets are the chosen cut
-  (G8).
+  all four figures and a timestamp, so each day accumulates its own four buckets.
 - B2 Sessions spanning midnight are apportioned to their respective dates by event timestamp (not
   piled onto the first day).
 - B3 Subagent sessions' tokens count toward the statistics but do not enter the session list.
@@ -150,10 +139,7 @@ all of them.
   next written.
 - B9 **The usage boundary is by line order.** The first usage record line in a rollout is the
   boundary: usage events after it are ignored whatever their timestamps, usage events before it
-  count under B7. Measured on every dual-source rollout, line order and timestamp select the same
-  events; line order is the rule because the writer appends in order and the migration preserves it,
-  so no tie or reordering rule is needed. A few rollouts carry usage events before their boundary:
-  they are why the events are not simply discarded once a record exists.
+  count under B7. A few rollouts carry usage events before their boundary.
 - B10 **A paginated fork or subagent thread carries no replayed usage**: Codex copies neither usage
   records nor, in paginated mode, usage events into a child thread, so the child's rollout holds
   only its own usage and the replay-prefix stripping finds nothing to strip. Legacy children still
@@ -182,9 +168,8 @@ all of them.
   file carrying the conversation and the tool calls — one file serves both metering and display.
 - F2 The accounting rule follows the Codex shape, not the Claude one: reported input **already
   includes** cached reads, so input is sanitised by subtracting cached, cached is recorded as cache
-  read, and the total is input + output — exactly the total the side reports for itself. Copying the
-  Claude four-field sum would double-count the cache. Cache creation is not collected here either:
-  B5's rule holds on this side unchanged, for the same reason (ADR-0023).
+  read, and the total is input + output — exactly the total the side reports for itself. Cache creation is
+  not collected here either: B5's rule holds on this side unchanged, for the same reason (ADR-0023).
 - F3 The model is taken from the per-turn usage record's own model key, which names the model that
   was actually billed. This is **exact**, unlike the Codex approximation, and it can differ from the
   model the session summary names — the billed name wins, and is not normalised into the summary's
@@ -266,8 +251,7 @@ all of them.
   **A new stamp accepts a decrease only if the figure moved.** A retained pair carries the observed
   value the old stamp recorded; if the first scan under a new stamp observes that same figure, our
   code produced the same number as before on the same data, nothing was corrected, and the pair
-  stays retained. Without this clause every release would re-apply an upstream loss that has
-  already been retained once.
+  stays retained.
 - C11 The scan's own day is exempt from C10: its rows are replaced on every scan and no superseded
   value is kept, because they change on every scan while a session is active. "Own day" is the
   local calendar day of the scan anchor; display windows use their separate current-time anchor (G2). The first scan after
@@ -311,8 +295,7 @@ all of them.
   C10's different-stamp branch, because no observed value exists yet to compare with. The loss is
   visible in the superseded values and recoverable through them; it is not prevented.
 - C19 The comparison is per (day, side), so a project's loss offset by another project's growth on
-  the same past day is accepted. The per-project comparison that would catch it was rejected in
-  ADR-0026 (a project key change would count the day twice).
+  the same past day is accepted.
 - C20 The own-day exemption follows the anchor even when the anchor's day moves backwards (a
   westward time-zone change late in the day): yesterday becomes the own day again and is replaced
   without superseded values. Accepted as a rare edge with no data at risk beyond that one day.
@@ -320,8 +303,7 @@ all of them.
   observes a figure that moved (the corrected rules produce a slightly different lower number), so
   C10's different-stamp branch takes it and the retained value becomes a superseded value. The
   restore is then re-applied by hand (C16), after which the observed value is recorded under the new
-  stamp and retention holds again. This is the price of C12's figure-moved clause being exact rather
-  than tolerant.
+  stamp and retention holds again.
 - C22 **While a write is blocked, the file is what counts as the archive** (ADR-0039). Within the run
   memory holds the effective rows: C10 retains a lower past figure, and writes that fail and are tried
   again keep one superseded value (C13). A restart reads the last good file and compares against that, so
@@ -335,9 +317,6 @@ all of them.
   while the app runs changes nothing, since the next write replaces it from memory, which holds its
   history. A directory at the file's path holds no history, so it is not an unreadable file, and writes
   fail as C4 says.
-- C24 Interface for C4, C8 and C22: the scan's result appears where it was stuck and the notice is a toast,
-  so no page, state form or control is added or changed, only one sentence in the existing toast form
-  (the prototype exemption, declared). A standing state for this would need a prototype.
 - C25 **A settings directory already read-only or full at launch never reaches a scan**: the runtime
   cannot create its single-instance lock there, so the application cannot start. It says so in a
   native dialog naming the directory and exits non-zero, with no window ([i18n](i18n.md), The launch
@@ -398,9 +377,6 @@ all of them.
   transfusion** (no "loading" flash, section local state preserved — the behaviour entry is in the
   project-detail spec).
 - E5 The throttle window and the backstop interval are injected from the environment.
-- E6 The overnight case is a corollary of E1: focus or the backstop triggers a rescan, the `scannedAt`
-  anchor moves forward, and today's data and the axis recover under D1's semantics — no special-casing
-  of "crossing midnight" is needed.
 
 **Sequence G: the time window and the composition**
 - G1 Four windows — all history / today / the last 7 days / the trend's span under
@@ -581,6 +557,56 @@ Applies to every Token trend chart.
   horizontal positions as a view with usage.
 - token-stats::REQ-007/AC-06: Under the conditions of token-stats::REQ-002/AC-06 no label overlaps another
   label or a bar, or leaves the chart.
+
+## Usage by model and by project
+
+### token-stats::REQ-009 See which projects the tokens went to
+
+Applies to: the Token section of the agents page. A project's own page keeps its model breakdown whole, with no
+by-project list.
+
+- token-stats::REQ-009/AC-01: Below the trend, two lists stand side by side at every supported window width: usage by
+  model on the left, usage by project on the right. A row has a name, a bar in proportion to the largest row of its
+  own list, and its tokens; the rows run from most tokens to fewest. Neither list shows a cost.
+- token-stats::REQ-009/AC-02: The by-project list has one row for each directory with usage in the selected window,
+  whether or not the directory is a project (CONTEXT.md, Project). Its figure is the directory's effective usage
+  (G6) in the window across every side, cache and subagent sessions included, so the rows of the list add up to the
+  window's total.
+- token-stats::REQ-009/AC-03: The usage whose directory is not known is one row, "Unregistered directories", placed
+  by its figure like any other. Its tooltip says that these sessions' directories are registered as no project, that
+  their records do not say which they are, and that they can only be counted together.
+- token-stats::REQ-009/AC-04: A row is named by the last part of its directory's path. Rows of the list that would
+  share a name, letter case aside, each add the two path parts above it, in the secondary text colour. The tooltip
+  gives the whole path, and on a directory that is not a project a second line, "Not in the project list". A project's
+  path is spelled as the project list spells it, any other directory's in lower case, the form a usage row holds.
+- token-stats::REQ-009/AC-05: Both lists and the window their headings name follow the selected window (G3), and not
+  the trend's side filter (G12). In a window without usage each list says so in a line of its own.
+- token-stats::REQ-009/AC-06: Each list shows its first ten rows and, under them, "N more", N being the number of rows
+  left out; a list of ten rows or fewer has no such control. The control opens its own list only. An opened list keeps
+  the height of ten rows and scrolls inside it: nothing else on the page moves, and no bar or figure of the list does.
+  The control stays where it was and reads "Show less", which brings back the first ten rows.
+- token-stats::REQ-009/AC-07: Selecting another totals card leaves an opened list open and takes it back to its first
+  row. A new snapshot or trend choice changes neither what is open nor how far it is scrolled. Leaving the Token
+  section closes both.
+- token-stats::REQ-009/AC-08: An opened list takes keyboard focus, shows it with a ring in the accent colour and
+  scrolls by the arrow keys; the control tells assistive technology whether its list is open.
+- token-stats::REQ-009/AC-09: A by-project bar is a tint of the theme's accent, 60% accent and 40% the separator-line
+  colour its track has, in every theme and both appearances. A model's bar keeps its provider's colour.
+
+### Failure modes and boundaries: usage by project
+
+- Two spellings of one directory, differing in letter case or a trailing slash, or one directory used on several
+  sides: one row.
+- A side's registry cannot be read ([agents-overview](agents-overview.md) A3): the figures stay. A directory only
+  that registry records reads as not in the project list until a scan reads it again, and Claude Code usage A11
+  credits to no project is in the "Unregistered directories" row.
+- A project leaves its registry: its Claude Code sessions move to the "Unregistered directories" row (A2) and other
+  sides' usage stays in the directory's row, now not in the project list. A past day the archive retains keeps its
+  rows as they were (A2).
+- A selected window in which an opened list has ten rows or fewer: the list shows them all with no control, and is
+  open again in a window with more.
+- Introduced content: model names and directory paths are shown as plain text, in the rows and in the tooltips. The
+  controls of token-stats::REQ-009/AC-06 are the only ones; a row does nothing when clicked.
 
 ## Restored-data time semantics
 
@@ -839,9 +865,6 @@ Applies to: an archive file whose format version is a whole number above the one
   starts a new archive in this build's format (C4).
 - An archive whose version is not a whole number, or a file that is not an archive at all: corrupt, C8
   applies.
-- Interface: no page, state, copy or control is added or changed — these rules decide which rows the
-  existing pages count (the prototype exemption, declared). No new point renders or loads external
-  content (G14 holds).
 
 ## Scans and the window
 
@@ -920,9 +943,6 @@ token-stats::QR-002/AC-01 (Failure modes and boundaries, below).
   dropped with its results. One it finishes first is a finished scan: its result is taken, and the
   display copy it leaves is on disk before the app exits. Anything else asked of the worker and not
   answered when it stops stays unanswered, and no failure is shown for it.
-- Interface: no page, state, copy or control is added or changed — these rules decide where a scan
-  runs and what it reads again, and the figures are the same (the prototype exemption, declared). No
-  new point renders or loads external content (G14 holds).
 
 ## The token store
 
@@ -985,7 +1005,6 @@ read with macOS `footprint`.
   nothing held below it — a first scan, or a build with no store — it gives nothing. The session walk's
   own lists keep only what it can list; of them, the projects list reads Codex's, Grok's and Antigravity
   CLI's ([projects-list](projects-list.md)).
-- Interface: unchanged (the prototype exemption, declared); G14 holds.
 
 ## Implementation Decisions
 
@@ -1011,13 +1030,9 @@ read with macOS `footprint`.
   colour (ADR-0021).
 - **Side badge colours**: the Claude badge takes the Anthropic hue (ADR-0021). The badge is a fill
   behind small bold text rather than the raw provider colour, so its pair is derived at the
-  lightness and chroma of the existing pairs rather than picked by eye; the resulting text-on-fill
-  contrast lands inside the range the other pairs already occupy. Side colours are
+  lightness and chroma of the existing pairs rather than picked by eye. Side colours are
   **appearance-varying, not theme-varying** (CONTEXT.md's variable classes): a colour scheme changes
   the interface, not the data.
-- **Usage rows are the one source every figure derives from** (ADR-0025). Windowing needs day × side
-  × project × model at four-field grain, which the archive persists. Deriving every figure from one
-  row set is also what makes G7 hold by construction.
 - **Cache version bumps**: the store keeps per-file parse output, and each group's combined result
   with the combination it came from (Cache, below). A *structure* change to what is stored must bump the
   version, and so must a change to how a per-file aggregate is computed: a current entry (Cache, below) is
@@ -1048,23 +1063,13 @@ read with macOS `footprint`.
   admitted from the build that adds it on. Rows outside it are held apart from the rows the conflict
   rule judges: they never enter the effective row set or the archived-only days, and every write
   puts them back as read; their pairs' stamps, observed and superseded values stay in the file,
-  since nothing this build does touches a pair it never sees live. The figure derivation is not made
-  to skip a side it has no bucket for: inside the process every row's side is typed, the archive
-  file is the one place a side enters the figures untyped, and a derivation that skipped silently
-  would hide a producer's mistake. A file of a newer format is held as not this build's to write:
-  the archive returns the live rows as the effective set and refuses every write until the file on
+  since nothing this build does touches a pair it never sees live. A file of a newer format is held as
+  not this build's to write: the archive returns the live rows as the effective set and refuses every write until the file on
   disk changes, judged again on the same re-read a restore relies on.
 - **An archive file that fails** (ADR-0039): the merge reports whether its file failed rather than
   throwing, and a restore still throws. Writing leaves the rows the merge moved in memory and the
   recorded signature as they were, which is what keeps the next merge from reading the file back and
-  lets it carry them to the next write. The notice crosses IPC as a command the main process answers
-  true once in a run: it holds that state because a reload is a new renderer in the same run, and
-  because the failure can come before the window subscribes, and each merge that succeeds before the
-  notice is taken withdraws it. The window asks at mount, with each snapshot and on focus, and asks
-  nothing while it has no focus. The notice stays out of the snapshot, which is saved with the
-  display copy and would restore a failure from an earlier run. The archive, the preferences and the last
-  run's version share one atomic write, which removes its temporary file
-  when it fails; the display copy's asynchronous write does the same.
+  lets it carry them to the next write.
 - **Codex usage sources**: see ADR-0027. The parser reads both sources in one pass and applies the
   usage boundary as it goes; the per-file aggregate keeps its list of per-event increments and the
   boundary index beside it, so that the replay stripping can stop at the legacy span — a shape change
@@ -1162,8 +1167,6 @@ read with macOS `footprint`.
   component reads, the token build — so a question-index read is answered while a scan waits for its
   parses and between two of its steps. After the worker has failed, the main process's own scanner
   starts from the store as the worker last left it.
-- **Automatic refresh**: the triggers (focus + timer) run in the main process, and the scan they
-  start on the scan worker; the cost of a rescan is absorbed by the incremental cache.
 - **Antigravity usage** (ADR-0048): the databases are opened by the engine module, under
   token-stats::CON-002. The records are decoded by field
   number against the descriptors embedded in agy 1.4.9, reading only the fields the side needs and

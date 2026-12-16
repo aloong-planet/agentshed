@@ -5,7 +5,6 @@
 > memory-view / plugins-view / token-stats / skill-install); this document covers only
 > **page-level** rules: which sections exist, the summary cards, and single-side degradation.
 
-> Startup restoration uses the original page prototypes.
 > Successful display payloads persist independently of the accounting index (ADR-0053), and are
 > written while the window has no focus (ADR-0044), by the engine module (ADR-0045).
 
@@ -58,7 +57,7 @@ see [appearance](appearance.md) (the rail's settings dimension).
   **skeleton**: the page's real structure with its static labels rendered (title, time-window card
   labels, side-card names, tab labels, trend title) and a placeholder block in every data slot — card
   values, side figures and their secondary rows, the trend chart with its axis and legend, the
-  per-model rows. A scanning hint (spinner + copy) sits **inline in the title row**.
+  rows by model and by project. A scanning hint (spinner + copy) sits **inline in the title row**.
 - A4a The skeleton is non-interactive: time-window cards, tabs and every other control under the
   page header refuse pointer input, and nothing shows a hover or selected affordance beyond a muted
   default-tab marker. The rail stays live — settings and the projects dimension both work. Changing
@@ -66,16 +65,15 @@ see [appearance](appearance.md) (the rail's settings dimension).
   the same dictionaries and its colours from the same theme tokens.
 - A4b Filling is in place: when the first snapshot arrives, data replaces placeholders with **no
   anchor moving**, the scanning hint leaving the title row. Two exceptions: the number of placeholder
-  model rows is nominal; and a machine whose sides report no usage at all collapses the usage-only
-  regions (composition bar, legend, model rows) on fill.
+  rows by model and by project is nominal; and a machine whose sides report no usage at all collapses
+  the usage-only regions (composition bar, legend, both lists' rows) on fill.
 - A4c The skeleton exists only while no live or restored snapshot is available. Later scans keep the previous
   data on screen and never fall back to the skeleton.
 - A4d First scan failure without a restored snapshot → the skeleton and hint stay as they are; recovery rides the automatic
-  rescan triggers (timer, window focus). A dedicated first-scan error state is out of scope. A usage archive that cannot
-  be written or read is not a scan failure: the first scan leaves the skeleton as usual
+  rescan triggers (timer, window focus). A usage archive that cannot be written or read is not a scan failure: the first scan leaves the skeleton as usual
   ([token-stats](token-stats.md) C4, C8).
 - A4e Once the first snapshot lands with no side detected, A1's whole-page empty state replaces the
-  skeleton — the two states never mix.
+  skeleton.
 
 **Sequence B: sections and accounting**
 - B1 The sections, in this order = Token / Instructions / Skills / Subagents / Plugins / MCP / Memory
@@ -96,8 +94,8 @@ see [appearance](appearance.md) (the rail's settings dimension).
   oversized files are truncated; the card keeps about half the window's height and its files scroll
   inside it.
 - B6 Token section (the default tab): a trend chart by day, week or month
-  ([token-stats::REQ-002](token-stats.md)), switchable between combined and a single side, and a cross-project model breakdown; the totals include stale
-  projects (B3).
+  ([token-stats::REQ-002](token-stats.md)), switchable between combined and a single side, and
+  the window's usage by model and by project ([token-stats::REQ-009](token-stats.md)).
 - B7 Skills section: every side's global library is merged into one column, with side badges showing
   which sides have each entry and symlinks marked; there is no cross-side content diff. On-disk
   skills expand to preview the package's files ([skills-view](skills-view.md)); global library
@@ -112,7 +110,6 @@ see [appearance](appearance.md) (the rail's settings dimension).
   is marked Disabled, and a plugin's server names the plugin it comes from.
 
 **Cross-cutting**
-- R1 Component-level boundaries live in each section's own spec and are not repeated here.
 - R2 The automatic scan is shared by both dimensions, and a trigger arriving while one is in flight is
   deduplicated (projects-list C4).
 - R3 Every restart opens Agents, and the global trend choice is remembered across
@@ -120,9 +117,8 @@ see [appearance](appearance.md) (the rail's settings dimension).
 
 **Sequence G: the Grok side**
 - G1 Grok's own global skills (its skills directory) list alongside the other sides'; what it
-  borrows from Claude Code's configuration at runtime never joins its lists — the exclusion is by
-  construction (only its own root is read), and the Skills section carries one line of copy saying
-  the borrowing happens (ADR-0019).
+  borrows from Claude Code's configuration at runtime never joins its lists, and the Skills section
+  carries one line of copy saying the borrowing happens (ADR-0019).
 - G2 Grok's agent definitions, plugins, memory and user-level MCP show as explicit empty states: no
   sample of them exists to read (AGENTS.md, Reading agent data).
 - G3 The third summary card follows A2/A3 like the others; installing a Grok skill into a project
