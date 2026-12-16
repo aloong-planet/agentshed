@@ -24,9 +24,10 @@ website has, it says so and opens nothing. A failed run keeps its clone and name
 
 ## The screenshots
 
-They are taken from the app by hand, at the same size as before (920×517pt at 2×), and never by the command. The
-overview, project, tokens and Chinese session cuts show the owner's own data, approved for publication on 2026-10-13;
-the memory, search and English session cuts show made-up data. The icon is the app's `build/icon.png`.
+They are taken from the app outside this command, at 920×517.5pt and 2×. Every cut shows made-up data, with the same
+projects in all of them, and none shows the owner's. What each cut holds is set by the website repository's spec
+(aloong-planet-home `agentshed-site::REQ-005`), and the window sizes are in its `apps/agentshed/README.md`. The icon is
+the app's `build/icon.png`.
 
 ## An evidence run
 
