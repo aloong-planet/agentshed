@@ -24,10 +24,21 @@ website has, it says so and opens nothing. A failed run keeps its clone and name
 
 ## The screenshots
 
-They are taken from the app outside this command, at 920×517.5pt and 2×. Every cut shows made-up data, with the same
-projects in all of them, and none shows the owner's. What each cut holds is set by the website repository's spec
-(aloong-planet-home `agentshed-site::REQ-005`), and the window sizes are in its `apps/agentshed/README.md`. The icon is
-the app's `build/icon.png`.
+```sh
+pnpm site:shots --out <directory>            # builds the app and takes all twelve
+pnpm site:shots --out <directory> search     # only the views named, in both languages
+```
+
+Run it on macOS from a checkout at the release the website shows. It builds the app, makes a made-up home at
+`/Users/Shared/demo` (the project page shows that path; the run refuses when it exists and removes the one it made), and
+takes each view in English and Chinese at 920×517.5pt and 2×. Every cut shows made-up data, with the same projects in all
+of them, and none shows the owner's. A run in the first hour after midnight labels some of the sessions "yesterday".
+
+What each cut holds is set by the website repository's spec (aloong-planet-home `agentshed-site::REQ-005`), and the
+window sizes are in its `apps/agentshed/README.md`. Nothing checks the pictures against it, so look at all twelve before
+sending them: no text cut at an edge, the bottom edge between two rows, the pane whole on the right. When a view's layout
+has changed, adjust its window size and starting point in `scripts/site-shots.mjs`. The icon is the app's
+`build/icon.png`.
 
 ## An evidence run
 
