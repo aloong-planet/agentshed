@@ -23,7 +23,7 @@ Agentshed's own code otherwise makes no outbound request but the update check (A
 5. Claude Code's usage endpoint with the token in the keychain item "Claude Code-credentials" — rejected: reading that item
    prompts, and the endpoint's method and headers were seen in no source.
 6. A Codex sign-in kept in the keychain ("Codex Auth") — rejected by the owner: treated as not signed in.
-7. Antigravity through agy's own `agy usage` — deferred by the owner.
+7. Antigravity through `agy usage` — deferred by the owner.
 8. A refresh button that runs the agents' own usage commands — rejected: the figure would still be old whenever nobody
    pressed it.
 9. Installing a status line command in an agent's configuration to receive its live readings — rejected: it writes to
@@ -44,8 +44,8 @@ write-back follow Codex's own rules (plan-usage::REQ-012). Grok and Antigravity 
 
 - Positive: Codex's card shows OpenAI's live figure, wherever Codex was used.
 - Positive: Claude Code's card follows its use within minutes, with no Claude Code credential read by Agentshed.
-- Negative: Agentshed starts another application's process, online on the user's account, every 5 minutes or so
-  while Claude Code is in use; the setting turns it off.
+- Negative: Agentshed starts another application's process, online on the user's account, about every 5
+  minutes of its use; the setting turns it off.
 - Negative: finding that process runs the user's shell start-up files. Whatever can write those, or a folder `claude` is
   looked for in, though no launch input (ADR-0042), can have Agentshed start its program, whose access macOS may count as
   Agentshed's (not measured).
