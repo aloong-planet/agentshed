@@ -891,6 +891,37 @@ test('after use, Claude Code\'s usage command runs in the settings directory and
   }
 })
 
+// plan-usage::REQ-014/AC-06 (the scan under way). Every scan stays open for 3 s after reading the record, and the next
+// begins at once: the one after the launch's reads the old record, then the command ends within it
+test('a scan that read the record before the usage command wrote it does not put the old reading back', async () => {
+  const f = refreshHome(1.5)
+  const l = await start(f.home, { ...f.env, AGENTSHED_SCAN_END_DELAY_MS: '3000', AGENTSHED_RESCAN_MS: '100' })
+  const { win } = l
+  try {
+    const pct = claude(win).locator('.quota-pct')
+    await expect(pct).toHaveText(['95%'])
+    await win.evaluate(() => {
+      const seen: string[] = []
+      Object.assign(window, { seen })
+      const note = (): void => {
+        const text = document.querySelector('.pane-head .stats .stat.side-claude .quota-pct')?.textContent ?? 'none'
+        if (seen.at(-1) !== text) seen.push(text)
+      }
+      note()
+      new MutationObserver(note).observe(document.body, { subtree: true, childList: true, characterData: true })
+    })
+    await expect(pct).toHaveText(['88%'], { timeout: 10_000 })
+    // Past the end of the scan under way and of the one after it
+    await win.waitForTimeout(6500)
+    expect(await win.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['95%', '88%'])
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeApp(l.app)
+    rmSync(f.home, { recursive: true, force: true })
+    rmSync(l.userData, { recursive: true, force: true })
+  }
+})
+
 // plan-usage::REQ-013/AC-04 (wiring)
 test('with its setting off Claude Code\'s command is not run while scans go on; turned on in Settings, the next scan runs it', async () => {
   const f = refreshHome()

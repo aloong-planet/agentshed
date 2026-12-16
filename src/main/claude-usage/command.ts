@@ -35,27 +35,31 @@ export interface ClaudeCommandOptions {
   runTimeoutMs?: number
 }
 
-/** The lines `env` printed between two marks; a line that starts no variable continues the value before it */
+/** What `env -0` printed between two marks, or what `env` printed where there is no `-0`: there a line that starts no
+ * variable continues the value before it. A name can be more than letters and digits: bash exports a function `f` as
+ * `BASH_FUNC_f%%` */
 export function parseEnvironment(output: string, mark: string): Env | null {
   const parts = output.split(mark)
   if (parts.length < 3) return null
   const env: Env = {}
   let last: string | null = null
-  for (const line of parts[1].replace(/^\r?\n/, '').replace(/\r?\n$/, '').split('\n')) {
-    const variable = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s.exec(line)
+  const printed = parts[1].replace(/^\r?\n/, '')
+  const whole = printed.includes('\0')
+  for (const line of whole ? printed.split('\0') : printed.replace(/\r?\n$/, '').split('\n')) {
+    const variable = /^([^\s=]+)=(.*)$/s.exec(line)
     if (variable) {
       last = variable[1]
       env[last] = variable[2]
-    } else if (last !== null) env[last] += `\n${line}`
+    } else if (!whole && last !== null) env[last] += `\n${line}`
   }
   return last === null ? null : env
 }
 
 /** Runs a program in a process group of its own, so that stopping it at its time limit stops what it started too, and a
  * terminal Agentshed was started from does not. Resolves to its output and exit code, the code null when it was stopped */
-function runToEnd(file: string, args: readonly string[], opts: { env: Env; cwd: string; timeoutMs: number; capture: boolean }): Promise<{ code: number | null; output: string }> {
+function runToEnd(file: string, args: readonly string[], opts: { env: Env; cwd: string; timeoutMs: number; capture: boolean; argv0?: string }): Promise<{ code: number | null; output: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { env: opts.env, cwd: opts.cwd, detached: true, stdio: ['ignore', opts.capture ? 'pipe' : 'ignore', 'ignore'] })
+    const child = spawn(file, args, { env: opts.env, cwd: opts.cwd, argv0: opts.argv0, detached: true, stdio: ['ignore', opts.capture ? 'pipe' : 'ignore', 'ignore'] })
     const chunks: Buffer[] = []
     child.stdout?.on('data', (b: Buffer) => chunks.push(b))
     let settled = false
@@ -77,6 +81,11 @@ function runToEnd(file: string, args: readonly string[], opts: { env: Env; cwd: 
     // A moment for output still in the pipe, when something else holds it open and 'close' does not come
     child.on('exit', (code) => setTimeout(() => finish(code), 200))
   })
+}
+
+/** Where the installers put the command (plan-usage::REQ-014/AC-05) */
+export function installerFolders(home: string): string[] {
+  return [join(home, '.local', 'bin'), join(home, '.claude', 'local'), '/opt/homebrew/bin', '/usr/local/bin']
 }
 
 async function executable(file: string): Promise<boolean> {
@@ -122,10 +131,12 @@ export class ClaudeCommand {
   private async askShell(): Promise<Env | null> {
     const shell = this.opts.env['SHELL'] || '/bin/zsh'
     const mark = `agentshed-${randomUUID()}`
-    // The commands every common shell reads alike. tcsh takes -l only alone, so it is asked interactively without it
-    const flags = ['tcsh', 'csh'].includes(basename(shell)) ? ['-i', '-c'] : ['-i', '-l', '-c']
+    // tcsh takes -l only alone, and is a login shell too when its own name is given with a dash before it
+    const csh = ['tcsh', 'csh'].includes(basename(shell))
+    const flags = csh ? ['-i', '-c'] : ['-i', '-l', '-c']
     try {
-      const { code, output } = await runToEnd(shell, [...flags, `echo ${mark}; /usr/bin/env; echo ${mark}`], {
+      const { code, output } = await runToEnd(shell, [...flags, `echo ${mark}; /usr/bin/env -0 || /usr/bin/env; echo ${mark}`], {
+        argv0: csh ? `-${basename(shell)}` : undefined,
         // Keeps oh-my-zsh from asking to update and its tmux plugin from starting one (as the shell-env package sets them)
         env: { ...this.opts.env, DISABLE_AUTO_UPDATE: 'true', ZSH_TMUX_AUTOSTARTED: 'true', ZSH_TMUX_AUTOSTART: 'false' },
         cwd: this.opts.home, timeoutMs: this.opts.shellTimeoutMs ?? SHELL_TIMEOUT_MS, capture: true
@@ -141,7 +152,7 @@ export class ClaudeCommand {
 
   private async find(env: Env): Promise<string | null> {
     if (this.opts.command !== undefined) return this.opts.command
-    const folders = this.opts.folders ?? [join(this.opts.home, '.local', 'bin'), join(this.opts.home, '.claude', 'local'), '/opt/homebrew/bin', '/usr/local/bin']
+    const folders = this.opts.folders ?? installerFolders(this.opts.home)
     for (const dir of [...(env['PATH'] ?? '').split(delimiter).filter((d) => isAbsolute(d)), ...folders]) {
       const file = join(dir, 'claude')
       if (await executable(file)) return file

@@ -207,11 +207,11 @@ Applies to: a limit window whose reset time is at or before the present.
 ### plan-usage::REQ-014 Having Claude Code refresh its record
 
 - plan-usage::REQ-014/AC-01: With the setting on (plan-usage::REQ-013), Agentshed runs Claude Code's usage command in the
-  background once all of these hold: the Claude Code card has a plan name or a limit window; the latest activity among the
-  Claude Code sessions the last scan listed is later than the reading's time, or the reading has no time; and 5 minutes have
-  passed since the later of the reading's time and the last run's start. The first two are judged at the end of each scan;
-  when only the 5 minutes are missing, the run starts when they are up. One run is under way at a time. A reading time later
-  than the present counts as none.
+  background once all of these hold: the Claude Code card has a plan name or a limit window; the last scan listed a Claude
+  Code session, and the latest activity among those it listed is later than the reading's time, when the reading has one; and
+  5 minutes have passed since the later of the reading's time and the last run's start. The first two are judged at the end
+  of each scan; when only the 5 minutes are missing, the run starts when they are up. One run is under way at a time. A
+  reading time later than the present counts as none.
 - plan-usage::REQ-014/AC-02: After a run that brought no reading with another time, the 5 minutes of
   plan-usage::REQ-014/AC-01 double for each such run in a row, up to an hour, until a reading with another time is read.
 - plan-usage::REQ-014/AC-03: The run is `claude -p /usage --output-format json --safe-mode --no-session-persistence`, with

@@ -25,12 +25,13 @@ export interface ClaudeRefreshDeps {
 }
 
 /**
- * A scan's snapshot with the reading the last run brought when that is later than the scan's own, which the scan read
- * before the run wrote it. A scan that found no reading keeps none: the account signed in has changed, or the record is gone.
+ * A scan's snapshot with the reading a run brought while the scan was under way, when the scan read the record before the
+ * run wrote it: its own reading is then earlier, or is none. `refreshed` is never from before the scan, whose own reading
+ * of none would mean that the account signed in has changed or the record is gone.
  */
 export function withLaterClaudeReading(snap: Snapshot, refreshed: PlanUsage | undefined): Snapshot {
   const at = snap.sides.claude.planUsage?.recordedAt
-  return at !== undefined && refreshed?.recordedAt !== undefined && refreshed.recordedAt > at ? withEarlyPlanUsage(snap, { claude: refreshed }) : snap
+  return refreshed?.recordedAt !== undefined && (at === undefined || refreshed.recordedAt > at) ? withEarlyPlanUsage(snap, { claude: refreshed }) : snap
 }
 
 export class ClaudeRefresh {

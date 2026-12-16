@@ -182,7 +182,7 @@ let current: Snapshot | null = null
 // Codex's plan usage from OpenAI (plan-usage::REQ-011): the controller, the two readings the card picks from
 // (plan-usage::REQ-001/AC-05), and whether OpenAI has refused Codex's sign-in for good (plan-usage::REQ-007/AC-04)
 let claudeRefresh: ClaudeRefresh | null = null
-/** The last reading a run of Claude Code's usage command brought (plan-usage::REQ-014/AC-06) */
+/** The reading a run of Claude Code's usage command brought since the last scan began (plan-usage::REQ-014/AC-06) */
 let refreshedClaude: PlanUsage | undefined
 let codexOnline: CodexOnline | null = null
 const codexReadings = new CodexReadings()
@@ -245,6 +245,9 @@ let lastScanAt: number | null = null
  * production — rescanIntervalMs falls back to it on unset/invalid input. */
 const SCAN_DELAY_MS = rescanIntervalMs(process.env['AGENTSHED_SCAN_DELAY_MS'], 0)
 let firstScanDelayed = false
+/** Test seam (the same family): holds every scan open once it has read the agents' data, so that e2e can have a reading
+ * arrive while a scan holds an earlier one (plan-usage::REQ-014/AC-06). 0 in production. */
+const SCAN_END_DELAY_MS = rescanIntervalMs(process.env['AGENTSHED_SCAN_END_DELAY_MS'], 0)
 // Fixture-only scan failure injection, paired with the existing delay/automatic retry seams.
 let scanFailures = rescanIntervalMs(process.env['AGENTSHED_SCAN_FAILURES'], 0)
 /** Developer override (spec C15): accept every live figure for the archive, even a same-stamp decrease on
@@ -307,6 +310,7 @@ async function doScan(): Promise<Snapshot> {
       // The seam's hold goes with the first scan's request, so that scan is under way on the worker while held
       const holdMs = firstScanDelayed ? 0 : SCAN_DELAY_MS
       firstScanDelayed = true
+      refreshedClaude = undefined
       // Plan usage is read on its own, ahead of the scan's other work, and goes to the window as soon as it is read
       // (plan-usage::REQ-009/AC-03): asked first, the worker answers it while the scan runs. Once this scan's snapshot is
       // out, its own reading stands and the early one is dropped.
@@ -318,6 +322,7 @@ async function doScan(): Promise<Snapshot> {
       // The scan worker reads the agents' data (ADR-0043). The archive merge, the figures derived from its
       // effective rows and everything the window is told stay here
       const out = await worker.scan(realRoots(), holdMs)
+      if (SCAN_END_DELAY_MS > 0) await new Promise((resolve) => setTimeout(resolve, SCAN_END_DELAY_MS))
       if (scanFailures > 0) { scanFailures--; throw new Error('Injected scan failure') }
       const settled = settleScan(out, usage, { forceAccept: ARCHIVE_FORCE_ACCEPT })
       // After the merge, which writes the token figures into the scan's snapshot: the copy the Codex reading is laid onto

@@ -1,11 +1,12 @@
 // Finding and running Claude Code's usage command (plan-usage::REQ-014/AC-03, AC-04, AC-05), with real processes: a shell
-// and a `claude` written as scripts in a directory of the test's, so the real ones are never run. Gaps: the user's own
-// shell and Claude Code itself, checked by hand.
+// and a `claude` written as scripts in a directory of the test's, so the user's are never run; bash, zsh and tcsh run over
+// start-up files in that directory, each where the machine has it. Gaps: the user's own start-up files and Claude Code
+// itself, checked by hand.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ClaudeCommand, parseEnvironment, type ClaudeCommandOptions } from './command'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ClaudeCommand, installerFolders, parseEnvironment, type ClaudeCommandOptions } from './command'
 
 let dir: string
 let log: string[]
@@ -13,7 +14,25 @@ beforeEach(() => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), 'agentshed-claude-command-')))
   log = []
 })
-afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+afterEach(() => {
+  vi.useRealTimers()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+/** Starts `c`'s run and has its time limit pass: it is still going a millisecond before `limit`, and over at it */
+async function runsOut(c: ClaudeCommand, limit: number): Promise<'ran' | 'missing'> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  let over = false
+  const run = c.run().finally(() => { over = true })
+  while (vi.getTimerCount() === 0) await new Promise((resolve) => setImmediate(resolve))
+  await vi.advanceTimersByTimeAsync(limit - 1)
+  await new Promise((resolve) => setImmediate(resolve))
+  expect(over).toBe(false)
+  expect(log).toEqual([])
+  await vi.advanceTimersByTimeAsync(1)
+  vi.useRealTimers()
+  return run
+}
 
 function script(path: string, body: string, mode = 0o755): string {
   mkdirSync(join(path, '..'), { recursive: true })
@@ -61,6 +80,33 @@ two' CLAUDE_CONFIG_DIR=x CLAUDE_CODE_USE_BEDROCK=x CLAUDE_CODE_USE_VERTEX=x CLAU
     expect(log).toEqual([expect.stringContaining(reason)])
   })
 
+  it('gives the shell 10 s', async () => {
+    claude('tool')
+    shell('sleep 30')
+    expect(await runsOut(command({ env: { SHELL: join(dir, 'shell'), PATH: `${dir}/tool:/usr/bin:/bin` } }), 10_000)).toBe('ran')
+    expect(log).toEqual([expect.stringContaining('did not end in time')])
+  })
+
+  // Each shell's own login file is the only place that names the folder `claude` is in
+  const loginShells: [string, string | undefined, string, (path: string) => string][] = [
+    ['bash, with a function exported', '/bin/bash', '.bash_profile', (path) => `export PATH='${path}' FROM_LOGIN=yes\nfoo() {\n  HOME=elsewhere\n}\nexport -f foo`],
+    ['tcsh', '/bin/tcsh', '.login', (path) => `setenv PATH '${path}'\nsetenv FROM_LOGIN yes`],
+    ['zsh when SHELL names none', undefined, '.zprofile', (path) => `export PATH='${path}' FROM_LOGIN=yes`]
+  ]
+  for (const [what, path, file, setup] of loginShells) it.skipIf(!existsSync(path ?? '/bin/zsh'))(`is a login shell's in ${what}`, async () => {
+    claude('tool')
+    writeFileSync(join(dir, file), setup(`${dir}/tool:/usr/bin:/bin`))
+    const env = { HOME: dir, PATH: '/usr/bin:/bin', ...(path === undefined ? {} : { SHELL: path }) }
+    expect(await command({ env }).run()).toBe('ran')
+    expect(envSeen().split('\n')).toEqual(expect.arrayContaining([`HOME=${dir}`, 'FROM_LOGIN=yes']))
+    expect(log).toEqual([])
+  })
+
+  it('is read from lines too, where env prints no NUL', () => {
+    expect(parseEnvironment('hello\nm\nHOME=/h\nBASH_FUNC_foo%%=() {  A=1\n}\nTWO=one\ntwo\nm\n', 'm'))
+      .toEqual({ HOME: '/h', 'BASH_FUNC_foo%%': '() {  A=1\n}', TWO: 'one\ntwo' })
+  })
+
   it('is Agentshed\'s own when there is no such shell', async () => {
     claude('tool')
     expect(await command({ env: { SHELL: join(dir, 'none'), PATH: `${dir}/tool:/usr/bin:/bin` } }).run()).toBe('ran')
@@ -102,7 +148,8 @@ describe('which claude (plan-usage::REQ-014/AC-05)', () => {
     expect(ran()[0]).toBe('installer')
   })
 
-  it('looks under the home by default', async () => {
+  it('looks in the four places the installers use by default', async () => {
+    expect(installerFolders('/h')).toEqual(['/h/.local/bin', '/h/.claude/local', '/opt/homebrew/bin', '/usr/local/bin'])
     claude('.local/bin')
     shell('')
     expect(await command({ folders: undefined }).run()).toBe('ran')
@@ -135,6 +182,11 @@ describe('the run (plan-usage::REQ-014/AC-03)', () => {
   it('logs an exit code other than 0', async () => {
     await command({ command: claude('tool', 'exit 1') }).run()
     expect(log).toEqual(['claude usage: the usage command exited with 1'])
+  })
+
+  it('has 60 s', async () => {
+    expect(await runsOut(command({ command: claude('tool', 'sleep 90') }), 60_000)).toBe('ran')
+    expect(log).toEqual(['claude usage: the usage command was stopped before it ended'])
   })
 
   it('is stopped with what it started once its time is up', async () => {

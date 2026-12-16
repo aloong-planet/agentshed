@@ -91,6 +91,7 @@ describe('when the usage command runs (plan-usage::REQ-014/AC-01)', () => {
   it.each<[string, PlanUsage | undefined, number | undefined]>([
     ['no use since the reading', reading(T0 - 60 * MIN), T0 - 60 * MIN],
     ['no Claude Code session', reading(T0 - 60 * MIN), undefined],
+    ['neither a Claude Code session nor a reading time', reading(), undefined],
     ['neither a plan nor a limit window', undefined, T0]
   ])('does not run with %s', async (_what, usage, activity) => {
     const s = setup()
@@ -162,7 +163,8 @@ it.each<[string, number | undefined, number | undefined, number | undefined]>([
   ['the run\'s reading over a scan\'s earlier one', T0, T0 + 1, T0 + 1],
   ['the scan\'s over an earlier run\'s', T0 + 1, T0, T0 + 1],
   ['the scan\'s when no run brought one', T0, undefined, T0],
-  ['none when the scan found none', undefined, T0, undefined]
+  ['the run\'s when the scan read the record before it had one', undefined, T0, T0],
+  ['none when neither has one', undefined, undefined, undefined]
 ])('a scan shows %s (plan-usage::REQ-014/AC-06)', (_what, scanned, refreshed, shown) => {
   const snap = { sides: { claude: { planUsage: reading(scanned) }, codex: {} } } as unknown as Snapshot
   const after = withLaterClaudeReading(snap, refreshed === undefined ? undefined : reading(refreshed))
