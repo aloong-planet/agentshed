@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { decodeAppError } from '@shared/errors'
+import { DEFAULT_TREND_CHOICE } from '@shared/trend'
 import { PrefsStore } from '../prefs-store'
 import { recordRunVersion } from '../run-version'
 import { UsageArchive } from './archive'
@@ -99,11 +100,11 @@ const prefs: Writer = {
     const s = new PrefsStore(store)
     const span = (n: number): 30 | 60 | 90 => (n === 1 ? 60 : n === 2 ? 90 : 30)
     return {
-      save: (n) => Promise.resolve(s.setTrendSpan(span(n))),
+      save: (n) => Promise.resolve(s.setTrendChoice({ ...DEFAULT_TREND_CHOICE, trendSpan: span(n) })),
       failedSave: (n) => {
         let thrown: unknown
         try {
-          s.setTrendSpan(span(n))
+          s.setTrendChoice({ ...DEFAULT_TREND_CHOICE, trendSpan: span(n) })
         } catch (error) {
           thrown = error
         }

@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { DEFAULT_PREFS } from '@shared/prefs'
 import { ERR, decodeAppError } from '@shared/errors'
+import { DEFAULT_TREND_CHOICE } from '@shared/trend'
 import { PrefsStore } from './prefs-store'
 import type { ThemeSourceTarget } from './appearance-mode'
 import { createPrefsHandlers } from './prefs-handlers'
@@ -31,6 +32,9 @@ function codeOf(fn: () => unknown): string | null {
   }
 }
 
+/** Every field away from its default, which a store reads back for one it cannot use */
+const CHOICE = { trendUnit: 'week', trendSpan: 90, trendWeeks: 'all', trendMonths: 24 } as const
+
 describe('the preference handlers', () => {
   let dir: string
   let store: PrefsStore
@@ -48,22 +52,20 @@ describe('the preference handlers', () => {
   const handlers = (): ReturnType<typeof createPrefsHandlers> =>
     createPrefsHandlers({ store: () => store, theme })
 
-  it('accepts only supported numeric spans and preserves unrelated fields on disk', () => {
+  it('accepts only a whole valid trend choice and preserves unrelated fields on disk', () => {
     const h = handlers()
     h.setTheme('amber')
     h.setLanguage('zh')
     h.setMode('dark')
-    for (const span of [60, 90, 30]) {
-      expect(h.setTrendSpan(span).trendSpan).toBe(span)
-      expect(new PrefsStore(dir).get().trendSpan).toBe(span)
-    }
-    for (const invalid of [0, 31, '60', null, NaN]) {
-      expect(codeOf(() => h.setTrendSpan(invalid))).toBe(ERR.invalidPref)
+    expect(h.setTrendChoice(CHOICE)).toMatchObject(CHOICE)
+    expect(new PrefsStore(dir).get()).toMatchObject(CHOICE)
+    for (const invalid of [60, null, {}, { ...CHOICE, trendSpan: 31 }, { ...CHOICE, trendUnit: 'all' }, { trendUnit: 'week' }]) {
+      expect(codeOf(() => h.setTrendChoice(invalid))).toBe(ERR.invalidPref)
     }
     expect(new PrefsStore(dir).get()).toEqual({
-      theme: 'amber', language: 'zh', mode: 'dark', trendSpan: 30, autoCheckUpdates: true, codexUsageOnline: true
+      theme: 'amber', language: 'zh', mode: 'dark', ...CHOICE, autoCheckUpdates: true, codexUsageOnline: true
     })
-    expect(codeOf(() => createPrefsHandlers({ store: () => null, theme }).setTrendSpan(60)))
+    expect(codeOf(() => createPrefsHandlers({ store: () => null, theme }).setTrendChoice(CHOICE)))
       .toBe(ERR.prefsStoreNotReady)
   })
 
@@ -120,7 +122,7 @@ describe('the preference handlers', () => {
     ['setTheme', 'blue', 'theme'],
     ['setLanguage', 'zh', 'language'],
     ['setMode', 'dark', 'mode'],
-    ['setTrendSpan', 60, 'trendSpan'],
+    ['setTrendChoice', CHOICE, null],
     ['setAutoCheckUpdates', false, 'autoCheckUpdates'],
     ['setCodexUsageOnline', false, 'codexUsageOnline']
   ] as const)('%s on a store that cannot write: throws the code, with the choice in effect in memory', (setter, value, field) => {
@@ -129,7 +131,7 @@ describe('the preference handlers', () => {
     const blocked = new PrefsStore(join(asFile, 'sub'))
     const h = createPrefsHandlers({ store: () => blocked, theme })
     expect(codeOf(() => h[setter](value))).toBe(ERR.prefsWriteFailed)
-    expect(blocked.get()[field]).toBe(value)
+    expect(blocked.get()).toMatchObject(field === null ? value : { [field]: value })
   })
 
   it('setMode: an invalid value throws, and **must not pass the invalid value to themeSource**', () => {
@@ -153,7 +155,7 @@ describe('the preference handlers', () => {
     // A removed language is an invalid value like any other (i18n::REQ-001/AC-03)
     for (const removed of ['fr', 'es', 'ru', 'ja']) expect(codeOf(() => handlers().setLanguage(removed)), removed).toBe(ERR.invalidPref)
     // An invalid call must leave no trace
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'blue', language: 'zh', mode: 'system', trendSpan: 30, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'blue', language: 'zh', mode: 'system', ...DEFAULT_TREND_CHOICE, autoCheckUpdates: true, codexUsageOnline: true })
   })
 
   // The page's value reaches these setters as sent (checkedByPrefsHandlers in ipc-guards.ts, #538), so each is what
@@ -162,7 +164,6 @@ describe('the preference handlers', () => {
     ['setTheme', 'theme', 'amber', 'blue'],
     ['setLanguage', 'language', 'zh', 'en'],
     ['setMode', 'mode', 'dark', 'light'],
-    ['setTrendSpan', 'trendSpan', 90, 60],
     ['setAutoCheckUpdates', 'autoCheckUpdates', false, true],
     ['setCodexUsageOnline', 'codexUsageOnline', false, true]
   ] as const)('%s refuses a value sent in an object or an array, and persists nothing', (setter, field, kept, wrapped) => {
@@ -171,6 +172,15 @@ describe('the preference handlers', () => {
     expect(codeOf(() => h[setter]({ [field]: wrapped }))).toBe(ERR.invalidPref)
     expect(codeOf(() => h[setter]([wrapped]))).toBe(ERR.invalidPref)
     expect(new PrefsStore(dir).get()[field]).toBe(kept)
+  })
+
+  it('setTrendChoice refuses a choice sent in an object or an array, and persists nothing', () => {
+    const h = handlers()
+    h.setTrendChoice(CHOICE)
+    const other = { ...CHOICE, trendUnit: 'day' }
+    expect(codeOf(() => h.setTrendChoice({ trendChoice: other }))).toBe(ERR.invalidPref)
+    expect(codeOf(() => h.setTrendChoice([other]))).toBe(ERR.invalidPref)
+    expect(new PrefsStore(dir).get()).toMatchObject(CHOICE)
   })
 
   it('neither setTheme nor setLanguage touches themeSource', () => {

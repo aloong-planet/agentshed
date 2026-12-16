@@ -1,20 +1,63 @@
 /* Shared: the provider-stacked trend chart (referenced by several prototype pages, so changing it here
    changes all of them).
-   对应真 app 的 TrendChart 组件 —— 原型与实现都保持"一份源、多处引用"。 */
+   It corresponds to the app's TrendChart component. */
 /* The provider colours (--p-*) are the app's tokens from _shared/theme.css, which every page using this
    block links; their light and dark values and the reasons behind them live in the app's theme.css. */
 .chart {
+  /* The vertical axis's room, fixed so that the bars stay put when the labels change or there are none */
+  --yaxis-room: 38px;
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 3px;
+  height: 110px;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 9px;
-  padding: 12px;
+  padding: 10px 10px 10px var(--yaxis-room);
 }
-/* The global span drives the fourth totals card and preserves the selected card and side. */
+/* The vertical axis lies exactly over the bars' area (the insets are .chart's padding), so a tick's
+   percentage and a bar's are of the same height. Out of flow: it is no flex item and takes no gap. */
+.yaxis {
+  position: absolute;
+  inset: 10px 10px 10px var(--yaxis-room);
+  pointer-events: none;
+}
+.ytick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-bottom: 1px dashed var(--line);
+}
+.ytick > span {
+  position: absolute;
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+  font-size: 9.5px;
+  line-height: 1;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+/* The choice of unit and count is global; it drives the fourth totals card and preserves the selected card
+   and side. */
 .trend-heading { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
 .trend-heading .seg { margin-left: auto }
+/* No box of its own: the switch, the counts and the note wrap with the side switch as one row of items */
+.trend-scale { display: contents }
+/* The unit switch has the side switch's form, and leads the heading rather than ending it */
+.trend-scale .trend-units { margin-left: 0 }
+.trend-heading .seg > * { font-size: 11px; padding: 3px 10px }
+.trend-units button {
+  font: inherit;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.trend-units button:not(.on):not(:disabled):hover { color: var(--text) }
+.trend-units button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600 }
+.trend-units button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.trend-units button:disabled { cursor: default }
 .trend-span-label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap }
 /* Numeric choices share one preference; only the chosen number carries the accent. */
 .trend-span-options { display: inline-flex; align-items: center; gap: 0 }
@@ -33,10 +76,9 @@
 .trend-span-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
 .trend-span-choice:disabled { cursor: default }
 .trend-span-separator { color: var(--text-2); user-select: none }
-.chart[data-trend-span='60'] { gap: 2px }
-.chart[data-trend-span='90'] { gap: 1px }
+/* The gap between bars is set by trend-chart.js from how many there are */
 /* A bar must not use overflow:hidden — it would clip the tooltip pseudo-element positioned outside it;
-   圆角改由最顶部那一段承担 */
+   the rounded corner is carried by the topmost segment instead */
 .col {
   flex: 1;
   display: flex;
@@ -65,7 +107,8 @@
 /* Days outside the selected totals-card window remain as dimmed context within the plotted span. */
 .col.out .sp { opacity: 0.16 }
 .col.out:hover .sp { opacity: 0.5 }
-.col.arch .sp {
+/* The part of a bar that comes from archived days; in a day's bar that is all of it */
+.sp.arch {
   background-image: repeating-linear-gradient(45deg, transparent, transparent 3px,
     rgba(255, 255, 255, 0.45) 3px, rgba(255, 255, 255, 0.45) 6px);
 }
@@ -87,9 +130,12 @@
   pointer-events: none;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
 }
+.col.tip-from-left[data-tip]:hover::after { left: 0; transform: none }
+.col.tip-from-right[data-tip]:hover::after { left: auto; right: 0; transform: none }
 /* The x axis: data days only, with labels absolutely positioned on bar centres (JS measures the DOM layout)
    and the ends clamped —
-   不能用 flex 等分格:格子会被压得比文字窄导致两侧裁字,且与柱区 padding 错位 */
+   equal flex cells cannot be used: a cell gets squeezed narrower than its text and clips both sides, and it
+   misaligns with the bar area's padding */
 .xaxis {
   position: relative;
   margin-top: 4px;
@@ -110,6 +156,7 @@
   font-size: 11.5px;
   color: var(--text-2);
 }
+.legend[hidden] { display: none }
 .legend .lg { display: flex; align-items: center; gap: 6px }
 .legend .sw { width: 10px; height: 10px; border-radius: 3px }
 .legend .sw.anthropic { background: var(--p-anthropic) }

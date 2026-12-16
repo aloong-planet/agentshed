@@ -104,6 +104,26 @@ export function monthDay(lang: Language, mon: number, dom: number): string {
   )
 }
 
+/** A month's name, for an axis label whose year is already known: "Dec" */
+export function monthName(lang: Language, mon: number): string {
+  if (!isFinite_(mon)) return DASH
+  return new Intl.DateTimeFormat(tag(lang), { month: 'short' }).format(new Date(2001, mon - 1, 1))
+}
+
+/** A month with its year: "Dec 2026" */
+export function monthYear(lang: Language, year: number, mon: number): string {
+  if (!isFinite_(year) || !isFinite_(mon)) return DASH
+  return new Intl.DateTimeFormat(tag(lang), { year: 'numeric', month: 'short' }).format(new Date(year, mon - 1, 1))
+}
+
+/** A date with its year, in figures: "12/22/2025" */
+export function fullDate(lang: Language, year: number, mon: number, dom: number): string {
+  if (!isFinite_(year) || !isFinite_(mon) || !isFinite_(dom)) return DASH
+  return new Intl.DateTimeFormat(tag(lang), { year: 'numeric', month: 'numeric', day: 'numeric' }).format(
+    new Date(year, mon - 1, dom)
+  )
+}
+
 /**
  * A moment as weekday, date and time — "Tuesday, Dec 15, 2:00 AM" — in the language's own order and clock, for a
  * limit window's reset (plan-usage::REQ-007/AC-01)

@@ -4,9 +4,9 @@
 
 ## Context
 
-The trend chart's bars show each day's total, and the reader also needs to see where it came from. A bar could be
-segmented by model, by agent side or by provider, and the wrong dimension either churns the colours or names something
-other than what the segment holds.
+The trend chart's bars each show the total of a day, a week or a month, and the reader also needs to see where it came
+from. A bar could be segmented by model, by agent side or by provider, and the wrong dimension either churns the
+colours or names something other than what the segment holds.
 
 ## Options
 
@@ -20,8 +20,8 @@ other than what the segment holds.
 
 ## Decision
 
-We adopt **option 1**. A bar's height is the day's total and each segment is one provider's share of it: Anthropic,
-OpenAI, Google, xAI and other, stacked and listed in that fixed order whatever the day's data. The legend lists only
+We adopt **option 1**. A bar's height is its total and each segment is one provider's share of it: Anthropic,
+OpenAI, Google, xAI and other, stacked and listed in that fixed order whatever the bar's data. The legend lists only
 the providers that appear within the window. In a single-side view the bar is one segment in that side's colour
 (ADR-0021). One module infers the provider from the model name, and a model that no rule matches counts as other.
 

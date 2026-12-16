@@ -569,7 +569,8 @@ body {
   border-color: var(--line);
   border-bottom-color: var(--bg);
 }
-.sk-page .seg button.on {
+/* The side switch only: the trend's unit is a saved choice, and shows as one before the first snapshot */
+.sk-page .seg:not(.trend-units) button.on {
   background: transparent;
   color: var(--text-2);
   font-weight: 400;
@@ -1639,8 +1640,13 @@ body {
   color: var(--accent);
   font-weight: 600;
 }
-/* The global span also drives the fourth totals card. Reuse the page's surface tokens. */
+/* The trend choice also drives the fourth totals card. Reuse the page's surface tokens. */
 .trend-heading { flex-wrap: wrap }
+/* The unit control leads the heading, in the form of the side switch at its end */
+.trend-units { margin-left: 0 }
+.trend-units button:not(.on):not(:disabled):hover { color: var(--text) }
+.trend-units button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.trend-units button:disabled { cursor: default }
 .trend-span-label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap }
 .trend-span-options { display: inline-flex; align-items: center; gap: 0 }
 .trend-span-choice {
@@ -1658,15 +1664,13 @@ body {
 .trend-span-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
 .trend-span-choice:disabled { cursor: default }
 .trend-span-separator { color: var(--text-2); user-select: none }
-.chart[data-trend-span='60'] { gap: 2px }
-.chart[data-trend-span='90'] { gap: 1px }
 .chart {
   /* The vertical axis's room, fixed so that the bars stay put when the labels change or there are none */
   --yaxis-room: 38px;
   position: relative;
   display: flex;
   align-items: flex-end;
-  gap: 3px;
+  /* The gap is set inline, from how many bars there are (barGap) */
   height: 110px;
   background: var(--card);
   border: 1px solid var(--line);
@@ -1702,9 +1706,7 @@ body {
   flex-direction: column-reverse;
   justify-content: flex-start;
   position: relative;
-  /* Must not use overflow:hidden — it would clip the tooltip pseudo-element positioned outside the bar;
-     the rounded corner is carried by the topmost segment instead */
-  overflow: visible;
+  /* The rounded corner is carried by the topmost segment */
   min-height: 2px;
 }
 .col .sp:last-child {
@@ -1714,7 +1716,7 @@ body {
   outline: 1px solid var(--accent);
   outline-offset: 1px;
 }
-/* Days outside the totals-card window are dimmed within the selected chart span. */
+/* Bars with no day inside the totals card's window are dimmed. */
 .col.out .sp {
   opacity: 0.16;
 }
@@ -2217,41 +2219,23 @@ body {
   border: 1px solid var(--err-fg);
 }
 
-/* An instant data tooltip: the native title has about a 1s delay, and a chart hover has to show numbers
-     immediately */
-.col[data-tip]:hover::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 7px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--tip-bg);
-  color: var(--tip-fg);
+/* What the trend chart's tooltip adds to the shared tooltip form (BarTip.tsx) */
+.bar-tip {
   font-size: 11px;
   line-height: 1.4;
-  padding: 5px 9px;
-  border-radius: 6px;
   white-space: pre;
-  z-index: 20;
-  pointer-events: none;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
-  text-align: left;
 }
-.col[data-tip]:hover::before {
-  content: '';
+.bar-tip > i {
   position: absolute;
-  bottom: calc(100% + 2px);
-  left: 50%;
+  top: 100%;
   transform: translateX(-50%);
   border: 5px solid transparent;
   border-top-color: var(--tip-bg);
-  z-index: 20;
-  pointer-events: none;
 }
 
-/* Archived spans: the values come from the local archive (the source session files were cleaned up by the
-     agent), distinguished from live data by hatching */
-.col.arch .sp {
+/* The part of a bar from archived days: the values come from the local archive (the source session files were
+     cleaned up by the agent), distinguished from live data by hatching */
+.sp.arch {
   background-image: repeating-linear-gradient(
     45deg,
     transparent,

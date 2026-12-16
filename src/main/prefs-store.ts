@@ -18,7 +18,7 @@ import {
 import { DEFAULT_PREFS, type Prefs } from '@shared/prefs'
 import { ERR, appError } from '@shared/errors'
 
-import { isTrendSpan, TREND_WINDOW_DAYS, type TrendSpan } from '@shared/trend'
+import { readTrendChoice, type TrendChoice } from '@shared/trend'
 import { writeFileAtomicSync } from './providers/atomic-write'
 import { isAbsent } from './providers/read-utils'
 
@@ -63,8 +63,8 @@ export class PrefsStore {
     return this.get()
   }
 
-  setTrendSpan(trendSpan: TrendSpan): Prefs {
-    this.prefs = { ...this.prefs, trendSpan }
+  setTrendChoice(choice: TrendChoice): Prefs {
+    this.prefs = { ...this.prefs, ...choice }
     this.persist()
     return this.get()
   }
@@ -112,14 +112,13 @@ export class PrefsStore {
       const theme = r['theme']
       const language = r['language']
       const mode = r['mode']
-      const trendSpan = r['trendSpan']
       const autoCheckUpdates = r['autoCheckUpdates']
       const codexUsageOnline = r['codexUsageOnline']
       return {
         theme: isAppearanceTheme(theme) ? theme : DEFAULT_THEME,
         language: isLanguagePreference(language) ? language : DEFAULT_LANGUAGE_PREFERENCE,
         mode: isAppearanceMode(mode) ? mode : DEFAULT_MODE,
-        trendSpan: isTrendSpan(trendSpan) ? trendSpan : TREND_WINDOW_DAYS,
+        ...readTrendChoice(r),
         autoCheckUpdates: typeof autoCheckUpdates === 'boolean' ? autoCheckUpdates : DEFAULT_PREFS.autoCheckUpdates,
         codexUsageOnline: typeof codexUsageOnline === 'boolean' ? codexUsageOnline : DEFAULT_PREFS.codexUsageOnline
       }

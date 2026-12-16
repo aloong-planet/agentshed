@@ -220,14 +220,13 @@ version — written on every archive row (ADR-0026).
 _Avoid_: version (bare — ambiguous between its two components and the archive file's own format version)
 
 **Time window**:
-The span a token figure is scoped to — all history, today, the last 7 days or the last N days, N being
-the trend span. It is cut against the
-trend's display-time anchor, so "today" is always the trend chart's last bar.
+The span a token figure is scoped to — all history, today, the last 7 days or the trend span. It is cut
+against the trend's display-time anchor, so "today" is always the last day the trend chart draws.
 _Avoid_: date range (suggests arbitrary endpoints), period (ambiguous between this and the chart's span)
 
 **Trend span**:
-The number of consecutive local calendar days the daily trend chart draws — 30, 60 or 90, ending on the
-current display day; it is also the N of the time window.
+The stretch the trend chart draws, from the first day of its first bar to the current display day: a count of
+local calendar days, of Monday-to-Sunday weeks or of calendar months.
 
 ### Plan usage
 

@@ -82,7 +82,8 @@ import { CodexOnline, USAGE_URL } from './codex-usage/online'
 import { CodexReadings, withCodexPlanUsage } from './codex-usage/pick'
 import { TOKEN_URL } from './codex-usage/sign-in'
 import { signInFile } from './codex-usage/write-back'
-import { APP_VERSION_ARG, KEPT_TURNS_ARG, LANG_ARG, SYS_LANGS_ARG, TREND_SPAN_ARG, UPDATES_ARG } from '@shared/ipc'
+import { APP_VERSION_ARG, KEPT_TURNS_ARG, LANG_ARG, SYS_LANGS_ARG, TREND_CHOICE_ARG, UPDATES_ARG } from '@shared/ipc'
+import { trendChoiceArg } from '@shared/trend'
 import { DEFAULT_PREFS } from '@shared/prefs'
 import { IDLE_UPDATE, parseSettingsCheck, parseUpdateNotice, parseUpdateState, type CheckOutcome, type SettingsCheck, type UpdateNotice, type UpdateState } from '@shared/update'
 import { UpdateController } from './update-controller'
@@ -620,7 +621,7 @@ handle(CMD.setLanguage, checkedByPrefsHandlers, (language) => {
     applyMenu()
   }
 })
-handle(CMD.setTrendSpan, checkedByPrefsHandlers, (span) => prefsHandlers.setTrendSpan(span))
+handle(CMD.setTrendChoice, checkedByPrefsHandlers, (choice) => prefsHandlers.setTrendChoice(choice))
 handle(CMD.setMode, checkedByPrefsHandlers, (mode) => prefsHandlers.setMode(mode))
 // App updates (app-update): the controller owns the lifecycle; these only read it and pass on the click
 handle(CMD.getUpdateState, noArgs, (): UpdateState => updates?.state() ?? IDLE_UPDATE)
@@ -694,7 +695,7 @@ function createWindow(): void {
       // a theme change is just a recolour and is hard to notice, whereas a language change moves
       // every word, and that has to be avoided.
       additionalArguments: [
-        `${TREND_SPAN_ARG}${prefsHandlers.getPrefs().trendSpan}`,
+        `${TREND_CHOICE_ARG}${trendChoiceArg(prefsHandlers.getPrefs())}`,
         `${KEPT_TURNS_ARG}${KEPT_TURNS}`,
         `${LANG_ARG}${initialLanguage()}`,
         `${SYS_LANGS_ARG}${systemPreferredLanguages().join(',')}`,

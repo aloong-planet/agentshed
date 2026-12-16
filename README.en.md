@@ -16,7 +16,7 @@ Website: [agentshed.aloongplanet.com](https://agentshed.aloongplanet.com)
 ### Every agent at a glance
 
 - The Agents page opens first: every agent side's global picture on one screen, with its token totals for
-  all history, today, the last 7 days and the last 30, 60 or 90 days.
+  all history, today, the last 7 days and the span its trend shows.
 - An agent that records its subscription usage on this machine, such as Claude Code or Codex, shows on its card
   the plan's name, how much of each limit window is left and when it resets. Claude Code's come from its own
   record; Codex's are the newer of OpenAI's reading and Codex's own record, and the reading from OpenAI can be turned
@@ -44,8 +44,8 @@ Website: [agentshed.aloongplanet.com](https://agentshed.aloongplanet.com)
 
 ### Token usage
 
-- Token consumption per project and across all of them, split by day, project and model, with a daily trend
-  over the last 30, 60 or 90 days.
+- Token consumption per project and across all of them, split by day, project and model, with a trend by
+  day, week or month; by week and by month it can reach back over everything recorded.
 - Each day's totals are archived, so the history survives an agent cleaning up or rewriting its own session
   files.
 

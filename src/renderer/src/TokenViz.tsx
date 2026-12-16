@@ -1,11 +1,12 @@
-// Shared token visualisation pieces: number formatting, the summary card, the daily trend bar chart, and
+// Shared token visualisation pieces: number formatting, the summary card, the trend bar chart, and
 // the model breakdown bars.
 // Shared by the project overview tab and the Agents page's Token section: the same data source, differing
 // only in the grouping key.
-import { useTrendSpan } from './TrendSpan'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { BarTip } from './BarTip'
+import { useTrendChoice } from './TrendChoice'
+import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { ModelUsage, TokenStats, UsageRow } from '@shared/domain'
-import { inWindow, sliceUsage, USAGE_WINDOWS, type UsageSlice, type UsageWindow } from '@shared/usage'
+import { sliceUsage, USAGE_WINDOWS, windowStart, type UsageSlice, type UsageWindow } from '@shared/usage'
 
 /**
  * Compact notation for token counts. **Deliberately not localised** (settled 2026-08-09): k / M / B are
@@ -34,9 +35,17 @@ export function fmtTok(n: number): string {
 /** The window's own label, so a caller can name the selected window outside the card row */
 export function useWindowLabel(): (w: UsageWindow) => string {
   const t = useDict()
-  const { span } = useTrendSpan()
+  const { choice } = useTrendChoice()
   return (w) =>
-    w === 'all' ? t.token.winAll : w === 'today' ? t.token.winToday : w === 'd7' ? t.token.winD7 : t.token.winDays(span)
+    w === 'all' ? t.token.winAll : w === 'today' ? t.token.winToday : w === 'd7' ? t.token.winD7 : spanLabel(choice, t)
+}
+
+/** What the trend charts span, as the fourth card names it */
+function spanLabel(choice: TrendChoice, t: Locale): string {
+  const { trendUnit, trendSpan, trendWeeks, trendMonths } = choice
+  if (trendUnit === 'week') return trendWeeks === 'all' ? t.token.winAllWeeks : t.token.winWeeks(trendWeeks)
+  if (trendUnit === 'month') return trendMonths === 'all' ? t.token.winAllMonths : t.token.winMonths(trendMonths)
+  return t.token.winDays(trendSpan)
 }
 
 export function TotalsCards({
@@ -55,12 +64,12 @@ export function TotalsCards({
 }): JSX.Element {
   const t = useDict()
   const label = useWindowLabel()
-  const { span } = useTrendSpan()
+  const { choice } = useTrendChoice()
   // Every window's own total, so a card can show it without being selected. Cheap on the measured
   // data (hundreds of rows), and it keeps "what does that window hold" answerable before clicking.
   const totals = useMemo(
-    () => Object.fromEntries(USAGE_WINDOWS.map((w) => [w, sliceUsage(rows, w, anchor, span).total])) as Record<UsageWindow, number>,
-    [rows, anchor, span]
+    () => Object.fromEntries(USAGE_WINDOWS.map((w) => [w, sliceUsage(rows, w, anchor, choice).total])) as Record<UsageWindow, number>,
+    [rows, anchor, choice]
   )
   const c = slice.composition
   const pct = (v: number): number => (slice.total ? (v / slice.total) * 100 : 0)
@@ -118,12 +127,23 @@ export function TotalsCards({
   )
 }
 
-import { buildTrendBars, TREND_MODE_LABEL, type TrendBar, type TrendMode, TREND_SPANS, type TrendSpan } from '@shared/trend'
+import {
+  buildTrendBars,
+  selectedCount,
+  TREND_COUNTS,
+  TREND_MODE_LABEL,
+  TREND_UNITS,
+  withCount,
+  type TrendBar,
+  type TrendChoice,
+  type TrendMode
+} from '@shared/trend'
+import { axisText, barTip } from '@shared/trend-labels'
 import { layoutAxisLabels } from '@shared/axis'
 import { valueTicks } from '@shared/value-axis'
 import { PROVIDER_ORDER, PROVIDER_LABEL, providerOf } from '@shared/provider'
-import type { Language, Locale } from '@shared/i18n'
-import { monthDay } from '@shared/format'
+import type { Locale } from '@shared/i18n'
+import { localDay } from '@shared/format'
 import { useDict, useLanguage } from './language'
 
 /** provider → a CSS class suffix (the colours are in theme.css) */
@@ -135,55 +155,90 @@ const PROVIDER_CLASS: Record<string, string> = {
   other: 'other'
 }
 
-/** Shared geometry for live charts and the disabled startup placeholder. */
-export function TrendSpanControl({ span, onSpan, disabled = false }: {
-  span: TrendSpan
-  onSpan?: (span: TrendSpan) => void
+/**
+ * The heading's choice of what the chart draws: the unit, the count of it, and how a bar is cut. Shared
+ * geometry for live charts and the disabled startup placeholder.
+ */
+export function TrendChoiceControl({ choice, onChoice, disabled = false }: {
+  choice: TrendChoice
+  onChoice?: (choice: TrendChoice) => void
   disabled?: boolean
 }): JSX.Element {
   const t = useDict()
+  const unit = choice.trendUnit
   return (
-    <span className="trend-span-label">
-      {t.token.trendPrefix}
-      <span className="trend-span-options" role="group" aria-label={t.token.trendDays}>
-        {TREND_SPANS.map((days, i) => (
-          <Fragment key={days}>
-            {i > 0 && <span className="trend-span-separator" aria-hidden="true">/</span>}
-            <button type="button" className="trend-span-choice" aria-pressed={span === days}
-              disabled={disabled} onClick={() => onSpan?.(days)}>{days}</button>
-          </Fragment>
+    <>
+      <span className="seg trend-units" role="group" aria-label={t.token.trendUnits}>
+        {TREND_UNITS.map((u) => (
+          <button key={u} type="button" className={u === unit ? 'on' : ''} aria-pressed={u === unit}
+            disabled={disabled} onClick={() => onChoice?.({ ...choice, trendUnit: u })}>{t.token.trendUnit[u]}</button>
         ))}
       </span>
-      {t.token.trendSuffix}
-    </span>
+      <span className="trend-span-label">
+        {t.token.trendPrefix}
+        <span className="trend-span-options" role="group" aria-label={t.token.trendCounts[unit]}>
+          {TREND_COUNTS[unit].map((count, i) => (
+            // By position, so that the focus stays where it was when another unit's counts take the places
+            <Fragment key={i}>
+              {i > 0 && <span className="trend-span-separator" aria-hidden="true">/</span>}
+              <button type="button" className="trend-span-choice" aria-pressed={count === selectedCount(choice)}
+                disabled={disabled} onClick={() => onChoice?.(withCount(choice, count))}>
+                {count === 'all' ? t.token.trendAll : count}
+              </button>
+            </Fragment>
+          ))}
+        </span>
+        {t.token.trendSuffix[unit]}
+      </span>
+      <span>{t.token.trendContext[unit]}</span>
+    </>
   )
 }
 
-/** A selected calendar span anchored on the common display clock; combined mode stacks providers. */
+/** The gap between bars closes as they grow many. `All` can draw hundreds, whose gaps may take a fifth of the
+ * chart at most: a whole pixel each would leave the bars no width at all. */
+export function barGap(count: number): string {
+  if (count <= 13) return '10px'
+  if (count <= 26) return '5px'
+  if (count <= 30) return '3px'
+  if (count <= 60) return '2px'
+  return `min(1px, ${20 / count}%)`
+}
+
+/** The chosen days, weeks or months up to the common display clock; combined mode stacks providers. */
 export function TrendChart({
   stats,
   anchor,
   archivedDays = [],
   window: win = 'all',
-  span,
-  onSpan
+  choice,
+  onChoice
 }: {
   stats: TokenStats
   anchor: number
   /** Days whose source session files the agent cleaned up, with values from the local archive */
   archivedDays?: string[]
-  /** Days outside the totals window are dimmed within the independently selected chart span. */
+  /** Bars with no day inside the totals window are dimmed. */
   window?: UsageWindow
-  span: TrendSpan
-  onSpan: (span: TrendSpan) => void
+  choice: TrendChoice
+  onChoice: (choice: TrendChoice) => void
 }): JSX.Element {
   const lang = useLanguage()
   const t = useDict()
   const [mode, setMode] = useState<TrendMode>('total')
   const bars = useMemo(
-    () => buildTrendBars(stats.byDay, anchor, mode, archivedDays, span),
-    [stats, anchor, mode, archivedDays, span]
+    () => buildTrendBars(stats.byDay, anchor, mode, archivedDays, choice),
+    [stats, anchor, mode, archivedDays, choice]
   )
+  const unit = choice.trendUnit
+  const today = localDay(anchor)
+  const tips = new Map(bars.map((b) => [b.from, barTip(b, unit, today, lang, fmtTok)]))
+  // The hovered bar, by its first day; a scan or another choice can take the bar away under the pointer
+  const [hovered, setHovered] = useState<string | null>(null)
+  const tip = hovered === null ? undefined : tips.get(hovered)
+  const point = (e: MouseEvent): void =>
+    setHovered((e.target as Element).closest<HTMLElement>('.col')?.dataset['day'] ?? null)
+  const start = windowStart(win, anchor, choice)
   const largest = Math.max(...bars.map((b) => b.total))
   // A view with no usage has nothing to scale: 1 only keeps the division below defined
   const max = largest || 1
@@ -195,20 +250,21 @@ export function TrendChart({
     const chart = chartRef.current
     const axis = axisRef.current
     if (!chart || !axis) return
-    const relayout = (): void => renderAxisInto(axis, chart, bars, lang)
+    const relayout = (): void => {
+      renderAxisInto(axis, chart, bars, (day, prev) => axisText(unit, lang, today, day, prev))
+    }
     relayout()
     const ro = new ResizeObserver(relayout)
     ro.observe(chart)
     return () => ro.disconnect()
-  }, [bars, lang])
+  }, [bars, lang, unit, today])
   // The legend lists only providers that actually appear within the window (in the fixed order)
   const usedProviders = PROVIDER_ORDER.filter((p) => bars.some((b) => b.segments.some((s) => s.provider === p)))
 
   return (
     <div>
       <div className="grp-t trend-heading">
-        <TrendSpanControl span={span} onSpan={onSpan} />
-        <span>{t.token.trendContext}</span>
+        <TrendChoiceControl choice={choice} onChoice={onChoice} />
         <span className="seg">
           {/* Derived from the label Record rather than written out, so the mode bar is complete by
               construction — a new mode lands in TREND_MODE_LABEL (typecheck-forced) and appears here */}
@@ -219,7 +275,15 @@ export function TrendChart({
           ))}
         </span>
       </div>
-      <div className="chart" ref={chartRef} data-trend-span={span}>
+      <div
+        className="chart"
+        ref={chartRef}
+        style={{ gap: barGap(bars.length) }}
+        // Over: the bars changing under a resting pointer. Move: the tooltip again, after a scroll took it away.
+        onMouseOver={point}
+        onMouseMove={point}
+        onMouseLeave={() => setHovered(null)}
+      >
         {/* First, so that the bars paint over its lines */}
         <div className="yaxis">
           {valueTicks(largest).map((tick) => (
@@ -230,23 +294,34 @@ export function TrendChart({
         </div>
         {bars.map((b) => (
           <div
-            key={b.day}
-            className={`col ${b.archived ? 'arch' : ''} ${inWindow(b.day, win, anchor, span) ? '' : 'out'}`}
+            key={b.from}
+            className={`col ${start !== null && b.to < start ? 'out' : ''}`}
             style={{ height: `${Math.max(1.5, Math.round((b.total / max) * 100))}%` }}
-            data-tip={tipOf(b, t.label.providerOther, t)}
-            data-day={b.day}
+            data-tip={tips.get(b.from)}
+            data-day={b.from}
           >
-            {b.segments.map((sg) => (
-              <div
-                key={sg.provider}
-                className={`sp ${PROVIDER_CLASS[sg.provider] ?? 'other'}`}
-                style={{ height: `${b.total ? (sg.value / b.total) * 100 : 0}%` }}
-              />
-            ))}
+            {/* From the bottom up: within a provider, the archived part lies below the rest */}
+            {b.segments.flatMap((sg) =>
+              [
+                { amount: sg.archived, hatched: true },
+                { amount: sg.value - sg.archived, hatched: false }
+              ]
+                .filter((part) => part.amount > 0)
+                .map((part) => (
+                  <div
+                    key={`${sg.provider}${part.hatched}`}
+                    className={`sp ${PROVIDER_CLASS[sg.provider] ?? 'other'} ${part.hatched ? 'arch' : ''}`}
+                    style={{ height: `${(part.amount / b.total) * 100}%` }}
+                  />
+                ))
+            )}
           </div>
         ))}
       </div>
       <div className="xaxis" ref={axisRef} />
+      {hovered !== null && tip !== undefined && (
+        <BarTip key={hovered} chart={chartRef} bars={bars} day={hovered} text={tip} onDismiss={() => setHovered(null)} />
+      )}
       {mode === 'total' && usedProviders.length > 0 && (
         <div className="legend">
           {usedProviders.map((p) => (
@@ -256,8 +331,8 @@ export function TrendChart({
             </span>
           ))}
           <span className="lg-note">
-            {t.token.legendNote}
-            {win !== 'all' && t.token.legendDimNote}
+            {t.token.legendNote[unit]}
+            {win !== 'all' && t.token.legendDimNote[unit]}
           </span>
         </div>
       )}
@@ -283,7 +358,7 @@ function renderAxisInto(
   axis: HTMLElement,
   chart: HTMLElement,
   bars: TrendBar[],
-  lang: Language
+  textOf: (day: string, prev: string | null) => string
 ): void {
   const width = axis.clientWidth
   const cols = Array.from(chart.querySelectorAll<HTMLElement>('.col'))
@@ -295,28 +370,16 @@ function renderAxisInto(
     const r = c.getBoundingClientRect()
     return r.left + r.width / 2 - axisLeft
   })
-  const labels = layoutAxisLabels(bars, centers, width, axisMeasurer(axis), (mon, dom) =>
-    monthDay(lang, mon, dom)
+  const labels = layoutAxisLabels(
+    bars.map((b) => ({ day: b.from, total: b.total })),
+    centers,
+    width,
+    axisMeasurer(axis),
+    textOf
   )
   axis.innerHTML = labels
-    .map((l) => `<span style="left:${l.left.toFixed(1)}px" data-day="${bars[l.index].day}">${l.text}</span>`)
+    .map((l) => `<span style="left:${l.left.toFixed(1)}px" data-day="${bars[l.index].from}">${l.text}</span>`)
     .join('')
-}
-
-/** The hover breakdown: that day's total plus each side's value and share (multi-line, rendered by CSS
- * with white-space:pre) */
-function tipOf(
-  b: ReturnType<typeof buildTrendBars>[number],
-  otherLabel: string,
-  t: Locale
-): string {
-  const head = `${t.token.tipTotal(b.label, fmtTok(b.total))}${b.archived ? t.token.tipArchived : ''}`
-  if (b.total === 0) return `${head}\n${t.token.tipNoUsage}`
-  const lines = b.segments.map(
-    (s) =>
-      `${PROVIDER_LABEL[s.provider] ?? otherLabel}  ${fmtTok(s.value)}  ${Math.round((s.value / b.total) * 100)}%`
-  )
-  return [head, ...lines].join('\n')
 }
 
 /** Takes the models of whichever window is selected, not the whole-history projection (G3) */

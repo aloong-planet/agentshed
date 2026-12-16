@@ -1,4 +1,4 @@
-import { useTrendSpan } from './TrendSpan'
+import { useTrendChoice } from './TrendChoice'
 import { StartupHint } from './StartupHint'
 import { useDisplayClock } from './DisplayClock'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -51,10 +51,10 @@ export function AgentsPane({ snap, onOpenSide }: { snap: Snapshot; onOpenSide: (
   // The selected time window lives **above the tab switch**, so it survives moving between tabs (G11)
   // — and above the side cards, whose figures it governs on every tab, not only this one.
   const [win, setWin] = useState<UsageWindow>('all')
-  const { span: trendSpan, onSpan: setTrendSpan } = useTrendSpan()
+  const { choice, onChoice } = useTrendChoice()
   const winLabel = useWindowLabel()
   const codexSignInRefused = useCodexSignInRefused()
-  const slice = useMemo(() => sliceUsage(snap.tokens.rows, win, now, trendSpan), [snap.tokens.rows, win, now, trendSpan])
+  const slice = useMemo(() => sliceUsage(snap.tokens.rows, win, now, choice), [snap.tokens.rows, win, now, choice])
   // The card row maps over SIDE_ORDER, so a new side gets its card (and its project count) by construction
   const sideProjects = (side: AgentSide): number => snap.projects.filter((p) => p.sides.includes(side)).length
 
@@ -113,8 +113,8 @@ export function AgentsPane({ snap, onOpenSide }: { snap: Snapshot; onOpenSide: (
           <div>
             <TrendChart
               stats={snap.tokens}
-              span={trendSpan}
-              onSpan={setTrendSpan}
+              choice={choice}
+              onChoice={onChoice}
               anchor={now}
               archivedDays={snap.archivedDays}
               window={win}

@@ -40,7 +40,10 @@ export function backfillPrefs(
     theme: touched.has('theme') ? local.theme : incoming.theme,
     language: touched.has('language') ? local.language : incoming.language,
     mode: touched.has('mode') ? local.mode : incoming.mode,
+    trendUnit: touched.has('trendUnit') ? local.trendUnit : incoming.trendUnit,
     trendSpan: touched.has('trendSpan') ? local.trendSpan : incoming.trendSpan,
+    trendWeeks: touched.has('trendWeeks') ? local.trendWeeks : incoming.trendWeeks,
+    trendMonths: touched.has('trendMonths') ? local.trendMonths : incoming.trendMonths,
     autoCheckUpdates: touched.has('autoCheckUpdates') ? local.autoCheckUpdates : incoming.autoCheckUpdates,
     codexUsageOnline: touched.has('codexUsageOnline') ? local.codexUsageOnline : incoming.codexUsageOnline
   }

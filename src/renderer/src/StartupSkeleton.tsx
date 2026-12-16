@@ -1,12 +1,12 @@
 import { useDict } from './language'
 import { ChevronDown, RefreshCw, Search } from './icons'
-import { useTrendSpan } from './TrendSpan'
-import { useWindowLabel, TrendSpanControl } from './TokenViz'
+import { useTrendChoice } from './TrendChoice'
+import { barGap, useWindowLabel, TrendChoiceControl } from './TokenViz'
 import { SIDE_BADGE, SIDE_CHIP_LABEL, SIDE_ORDER } from './side-badge'
 import { agentTabs } from './AgentsPane'
 import type { AgentSide } from '@shared/domain'
 import { USAGE_WINDOWS } from '@shared/usage'
-import { TREND_MODE_LABEL, type TrendMode } from '@shared/trend'
+import { selectedCount, TREND_COUNTS, TREND_MODE_LABEL, type TrendMode } from '@shared/trend'
 
 /**
  * The startup skeleton (specs agents-overview A4 family, projects-list A10–A13): what each dimension
@@ -136,7 +136,10 @@ export function ProjectsSkeleton(): JSX.Element {
 export function AgentsSkeleton(): JSX.Element {
   const t = useDict()
   const label = useWindowLabel()
-  const { span } = useTrendSpan()
+  const { choice } = useTrendChoice()
+  const selected = selectedCount(choice)
+  // How far back `all` reaches is unknown until the scan lands
+  const bars = selected === 'all' ? TREND_COUNTS[choice.trendUnit][0] : selected
   return (
     <div className="pane sk-page" aria-hidden="true">
       <header className="pane-head">
@@ -220,8 +223,7 @@ export function AgentsSkeleton(): JSX.Element {
       </header>
       <div className="pane-body">
         <div className="grp-t trend-heading">
-          <TrendSpanControl span={span} disabled />
-          <span>{t.token.trendContext}</span>
+          <TrendChoiceControl choice={choice} disabled />
           <span className="seg">
             {(Object.keys(TREND_MODE_LABEL) as TrendMode[]).map((m, i) => (
               <button key={m} type="button" className={i === 0 ? 'on' : ''} tabIndex={-1}>
@@ -230,7 +232,7 @@ export function AgentsSkeleton(): JSX.Element {
             ))}
           </span>
         </div>
-        <div className="chart" data-trend-span={span}>
+        <div className="chart" style={{ gap: barGap(bars) }}>
           {/* Nominal heights: which amounts are labelled is unknown until the scan lands */}
           <div className="yaxis">
             {[0, 50, 100].map((at) => (
@@ -241,7 +243,7 @@ export function AgentsSkeleton(): JSX.Element {
               </div>
             ))}
           </div>
-          {Array.from({ length: span }, (_, i) => (
+          {Array.from({ length: bars }, (_, i) => (
             <span
               key={i}
               className="sk-ph-bar"

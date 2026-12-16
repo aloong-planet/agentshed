@@ -95,8 +95,8 @@ see [appearance](appearance.md) (the rail's settings dimension).
 - B5 Instructions section: an entry with no file shows "None" in its card rather than an error;
   oversized files are truncated; the card keeps about half the window's height and its files scroll
   inside it.
-- B6 Token section (the default tab): a daily trend chart over 30 / 60 / 90 days, switchable between
-  combined and a single side, and a cross-project model breakdown; the totals include stale
+- B6 Token section (the default tab): a trend chart by day, week or month
+  ([token-stats::REQ-002](token-stats.md)), switchable between combined and a single side, and a cross-project model breakdown; the totals include stale
   projects (B3).
 - B7 Skills section: every side's global library is merged into one column, with side badges showing
   which sides have each entry and symlinks marked; there is no cross-side content diff. On-disk
@@ -115,7 +115,7 @@ see [appearance](appearance.md) (the rail's settings dimension).
 - R1 Component-level boundaries live in each section's own spec and are not repeated here.
 - R2 The automatic scan is shared by both dimensions, and a trigger arriving while one is in flight is
   deduplicated (projects-list C4).
-- R3 Every restart opens Agents, and the global 30/60/90-day trend choice is remembered across
+- R3 Every restart opens Agents, and the global trend choice is remembered across
   restarts ([token-stats](token-stats.md)); the other choices are not (agents-overview::CON-003).
 
 **Sequence G: the Grok side**

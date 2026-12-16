@@ -16,9 +16,10 @@ import {
 } from './appearance'
 import { DEFAULT_LANGUAGE_PREFERENCE, isLanguagePreference, type LanguagePreference } from './i18n'
 
-import { isTrendSpan, TREND_WINDOW_DAYS, type TrendSpan } from './trend'
+import { DEFAULT_TREND_CHOICE, parseTrendChoice, type TrendChoice } from './trend'
 
-export interface Prefs {
+/** The trend choice's fields lie flat among the others, as the file holds them */
+export interface Prefs extends TrendChoice {
   theme: AppearanceTheme
   /** What is persisted is **the preference** (which may be "follow system"), not the resolved effective
    * language */
@@ -26,7 +27,6 @@ export interface Prefs {
   /** As above: what is persisted is the policy (which may be "follow system"), not the effective
    * light/dark evaluated at that moment */
   mode: AppearanceMode
-  trendSpan: TrendSpan
   /** Whether automatic update checks run (app-update::US-002); on in a fresh installation */
   autoCheckUpdates: boolean
   /** Whether Codex's usage is read from OpenAI (plan-usage::REQ-013); on in a fresh installation */
@@ -37,7 +37,7 @@ export const DEFAULT_PREFS: Prefs = {
   theme: DEFAULT_THEME,
   language: DEFAULT_LANGUAGE_PREFERENCE,
   mode: DEFAULT_MODE,
-  trendSpan: TREND_WINDOW_DAYS,
+  ...DEFAULT_TREND_CHOICE,
   autoCheckUpdates: true,
   codexUsageOnline: true
 }
@@ -58,14 +58,14 @@ export function parsePrefs(raw: unknown): Prefs | null {
   const theme = r['theme']
   const language = r['language']
   const mode = r['mode']
-  const trendSpan = r['trendSpan']
+  const trend = parseTrendChoice(r)
   const autoCheckUpdates = r['autoCheckUpdates']
   const codexUsageOnline = r['codexUsageOnline']
   if (!isAppearanceTheme(theme)) return null
   if (!isLanguagePreference(language)) return null
   if (!isAppearanceMode(mode)) return null
-  if (!isTrendSpan(trendSpan)) return null
+  if (!trend) return null
   if (typeof autoCheckUpdates !== 'boolean') return null
   if (typeof codexUsageOnline !== 'boolean') return null
-  return { theme, language, mode, trendSpan, autoCheckUpdates, codexUsageOnline }
+  return { theme, language, mode, ...trend, autoCheckUpdates, codexUsageOnline }
 }

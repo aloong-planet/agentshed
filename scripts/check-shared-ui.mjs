@@ -16,7 +16,7 @@
 // goes in BLOCK_CONTRACTS.
 //
 // It also carries checks on the app's own code: the copy rules, hard-coded colours, the side chips, and the
-// app side of the shared blocks' style invariants and required props. Every check runs every time. None
+// app side of the shared blocks' required props. Every check runs every time. None
 // compares the prototypes with the app (ADR-0033): the app is the interface's baseline, and a prototype that
 // awaits its change, or that the app has moved past, differs from it as a matter of course.
 //
@@ -42,10 +42,11 @@ const BLOCK_CONTRACTS = {
   'trend-chart': {
     /** Mount points a page declaring it must have (appearing as an id attribute) */
     containers: ['xaxis', 'legend'],
-    /** That block's style invariants: selector → declarations that must not appear (with the reason) */
+    /** That block's style invariants: selector → declarations that must not appear (with the reason). The app's own bars
+     * are not bound by it: their tooltip is a layer of its own (src/renderer/src/BarTip.tsx). */
     cssInvariants: [
       {
-        files: ['docs/prototypes/_shared/trend-chart.css', 'src/renderer/src/theme.css'],
+        files: ['docs/prototypes/_shared/trend-chart.css'],
         selector: '.col',
         forbid: /overflow:\s*hidden/,
         why: 'clipping the bar cuts off the tooltip pseudo-element positioned outside it'
@@ -1038,7 +1039,7 @@ function checkBlock(block) {
     }
   }
 
-  // (2) Style invariants, on the prototype side and the app side alike
+  // (2) Style invariants, in the files each names
   for (const inv of block.cssInvariants ?? []) {
     for (const f of inv.files) {
       const css = read(f)

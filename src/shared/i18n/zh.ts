@@ -94,7 +94,7 @@ export const zh = {
     languageFollowSystem: (name: string) => `已设为跟随系统 · 当前为 ${name}`,
     /** The preference failed to persist (the UI has already switched; a restart reverts it). Whole sentences: the
      * system's own error never joins them */
-    saveTrendSpanFailed: '保存趋势天数失败。当前选择在重启前有效，重启后恢复。',
+    saveTrendSpanFailed: '保存趋势跨度失败。当前选择在重启前有效，重启后恢复。',
     saveThemeFailed: '保存主题失败。当前选择在重启前有效，重启后恢复。',
     saveModeFailed: '保存外观模式失败。当前选择在重启前有效，重启后恢复。',
     saveLanguageFailed: '保存语言失败。当前选择在重启前有效，重启后恢复。',
@@ -521,10 +521,13 @@ export const zh = {
     winToday: '本日',
     winD7: '近 7 天',
     winDays: (days: number) => `近 ${days} 天`,
-    winD30: '近 30 天',
-    /* "last 7 / 30 days" rather than "last week / month": the window is a rolling N days, while
-       "a month" sits ambiguously between a calendar month and 30 days. Naming the days tells no lie
-       and matches the trend chart's own span. */
+    winWeeks: (weeks: number) => `近 ${weeks} 周`,
+    winMonths: (months: number) => `近 ${months} 个月`,
+    winAllWeeks: '全部周',
+    winAllMonths: '全部月',
+    /* "last 7 days" rather than "last week": that window is a rolling 7 days, while the weeks and months
+       the fourth card names are whole Monday-to-Sunday weeks and calendar months, as the trend chart
+       draws them. */
     /** The composition: the three buckets that carry one meaning on every side and sum to the total */
     compCacheRead: 'cache 读',
     compUncached: '未命中输入',
@@ -538,16 +541,30 @@ export const zh = {
      *  different caveats in that title, so it is passed in rather than written here */
     byModelIn: (title: string, win: string) => `${title} · ${win}`,
     noUsageInWindow: '选中的时间窗口内没有用量',
-    trendTitle: '近 30 天趋势(本地时区 · 日粒度)',
+    /** The unit switch, then "Last 13/26/52/all weeks' trend" around the count choices, then how a bar is cut */
+    trendUnits: '趋势粒度',
+    trendUnit: { day: '日', week: '周', month: '月' },
     trendPrefix: '近',
-    trendSuffix: '天趋势',
-    trendContext: '(本地时区 · 日粒度)',
-    trendDays: '趋势天数',
-    legendNote: '柱高=当日总量,分段=各 provider 占比',
+    trendAll: '全部',
+    trendSuffix: { day: '天趋势', week: '周趋势', month: '个月趋势' },
+    trendCounts: { day: '趋势天数', week: '趋势周数', month: '趋势月数' },
+    trendContext: { day: '(本地时区)', week: '(周一至周日)', month: '(自然月)' },
+    legendNote: {
+      day: '柱高=当日总量,分段=各 provider 占比',
+      week: '柱高=当周总量,分段=各 provider 占比',
+      month: '柱高=当月总量,分段=各 provider 占比'
+    },
     /** Appended to the legend note when a window narrower than the chart is selected */
-    legendDimNote: ';压暗段=选中窗口之外',
+    legendDimNote: {
+      day: ';压暗段=选中窗口之外',
+      week: ';压暗段=整周在选中窗口之外',
+      month: ';压暗段=整月在选中窗口之外'
+    },
     tipTotal: (label: string, total: string) => `${label} · 合计 ${total}`,
+    /** Appended to the name of the week or month that is still running */
+    tipSoFar: { week: '(本周至今)', month: '(本月至今)' },
     tipArchived: ' · 归档(源文件已清理)',
+    tipArchivedDays: (days: number) => `其中 ${days} 天为归档(源文件已清理)`,
     tipNoUsage: '无用量',
     noModelData: '暂无模型数据'
   },

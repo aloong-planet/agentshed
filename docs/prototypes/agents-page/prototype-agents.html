@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../_shared/app-rail.css">
 <!-- The trend chart is a shared piece: changing _shared/trend-chart.{css,js} affects every prototype that
      references it -->
-<link rel="stylesheet" href="../_shared/trend-chart.css?v=linked-span-total">
+<link rel="stylesheet" href="../_shared/trend-chart.css?v=trend-scale">
 <link rel="stylesheet" href="../_shared/totals-card.css">
 <!-- The startup skeleton's placeholders (shared) -->
 <link rel="stylesheet" href="../_shared/startup-skeleton.css">
@@ -109,7 +109,8 @@
     padding-top:12px;border-top:1px solid var(--line)}
   .md .instructions-path:first-child{margin-top:0;padding-top:0;border-top:0}
   .none{color:var(--text-2);padding:16px;text-align:center;font-size:12px}
-  .chart{height:130px}
+  .arch-note{font-size:11px;color:var(--text-2);margin:0 0 12px;padding:6px 10px;border:1px dashed var(--line-strong);border-radius:7px}
+  .arch-note[hidden]{display:none}
   .seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:7px;overflow:hidden;margin-left:auto}
   .seg span{padding:4px 11px;font-size:11.5px;color:var(--text-2);cursor:pointer}
   .seg span.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -189,12 +190,13 @@
     </div>
     <div class="body">
       <div data-p="token">
-        <!-- Global span: inline choices, remembered across prototype pages and reloads. -->
-        <div class="grp-t trend-heading"><span class="trend-span-label"><span data-i18n="trendPrefix">近</span> <span class="trend-span-options" id="tspan" role="group" aria-label="趋势天数" data-i18n-aria="trendDays"></span> <span data-i18n="trendSuffix">天趋势</span></span><span data-i18n="trendContext">(本地时区 · 日粒度 · 跨全部项目)</span>
+        <!-- The unit and the count: one global choice, remembered across prototype pages and reloads -->
+        <div class="grp-t trend-heading"><span class="trend-scale" id="tscale"></span>
           <span class="seg" id="tseg"><span class="on" data-i18n="trendTotal">合计</span><span>Claude</span><span>Codex</span><span>Grok</span><span>Antigravity</span></span></div>
         <div class="chart" id="chart" data-shared-block="trend-chart"></div>
         <div class="xaxis" id="txaxis"></div>
         <div class="legend" id="tlegend"></div>
+        <div class="arch-note" id="archNote"></div>
         <!-- Grok 侧记的是每轮实际计费的模型名(带 -build 后缀),与它在会话摘要里自称的 grok-4.5 并不是
              同一个字符串——这里照记录里的写,不做美化。 -->
         <div class="grp-t" style="margin-top:18px" id="mTitle"></div>
@@ -316,7 +318,7 @@
       </div>
     </div>
     <div class="body">
-      <div class="grp-t trend-heading"><span class="trend-span-label"><span data-i18n="trendPrefix">近</span> <span class="trend-span-options" id="skTspan" role="group" aria-label="趋势天数" data-i18n-aria="trendDays"></span> <span data-i18n="trendSuffix">天趋势</span></span><span data-i18n="trendContext">(本地时区 · 日粒度 · 跨全部项目)</span>
+      <div class="grp-t trend-heading"><span class="trend-scale" id="skTscale"></span>
         <span class="seg"><span class="on" data-i18n="trendTotal">合计</span><span>Claude</span><span>Codex</span><span>Grok</span><span>Antigravity</span></span></div>
       <!-- 灰柱直接是图表容器的子项,与真实的柱子同样排布 -->
       <div class="chart" id="skChart" data-shared-block="trend-chart"></div>
@@ -377,6 +379,14 @@
         <button type="button" class="dh-opt" data-e="none" aria-pressed="false">全空</button>
       </div>
     </div>
+    <div class="dh-group" id="demoHistory">
+      <span class="dh-title">Usage history</span>
+      <div class="dh-opts">
+        <button type="button" class="dh-opt" data-h="week" aria-pressed="false">6 days</button>
+        <button type="button" class="dh-opt" data-h="ten" aria-pressed="true">10 months</button>
+        <button type="button" class="dh-opt" data-h="long" aria-pressed="false">5 years</button>
+      </div>
+    </div>
     <div class="dh-group" id="demoCxmem" hidden>
       <span class="dh-title">Codex 记忆</span>
       <div class="dh-opts">
@@ -401,6 +411,7 @@
     <p class="dh-note" id="demoPlanUsageNote">Plan usage comes from what each agent recorded itself — Claude Code's cached usage reading and plan name, and the rate limits in Codex's latest session event; the reading's age and each window's reset are measured against the clock. The app has no such switch.</p>
     <p class="dh-note" id="demoAgentsMdNote" hidden>Which AGENTS.md files show depends on which of ~/.codex/AGENTS.md, ~/.gemini/AGENTS.md and ~/.gemini/config/AGENTS.md exist. The app has no such switch.</p>
     <p class="dh-note" id="demoUsageNote">用量三态在 app 里由本机记下的 token 用量决定(有没有记录、本日有没有用量);app 内没有这个开关。</p>
+    <p class="dh-note" id="demoHistoryNote">How far back usage goes is decided by the session files and the local archive on this machine. The app has no such switch.</p>
     <p class="dh-note" id="demoMfReadNote" hidden>The memory file read states come from reading the file the drawer opens; they apply to every file here. The app has no such switch.</p>
     <p class="dh-note" id="demoCxmemNote" hidden>Codex 记忆四态在 app 里由 Codex 的 config.toml features.memories 与记忆目录里的文件决定;app 内没有这个开关。</p>
   </div>
@@ -413,7 +424,7 @@ const hm = (d) => `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes
 const T = {
   zh: { ...SharedCopy.zh,
     winAll:'累计总量 · 全部历史', winToday:'本日', winD7:'近 7 天',
-    winDays:(n)=>`近 ${n} 天`,
+    archivedNote:(n,first)=>`其中 ${n} 天(最早 ${first})源会话文件已被 agent 自动清理,数值来自本地归档(斜纹柱)`,
     undetected:'未检测到',
     readAgo:{ now:'刚刚', m:(n)=>`${n} 分钟前`, h:(n)=>`${n} 小时前`, d:(n)=>`${n} 天前` },
     // Time to a reset, in its two largest units
@@ -428,7 +439,6 @@ const T = {
     sideProjects:(p)=>`${p} 项目`,
     byModel:'按模型拆分(跨项目;条形同用 provider 色)', byModelIn:(title,win)=>`${title} · ${win}`,
     noModelUsage:'该窗口内没有模型用量',
-    trendContext:'(本地时区 · 日粒度 · 跨全部项目)',
     skillsHint:'合并单列 · 徽标=该侧是否存在 · 来源:全局库(可装卸)/ 插件(只读)',
     sidesDiffer:'各侧有差异',
     subagentsHint:'各侧合并单列 · 同名一行(格式异构,不做内容 diff) · 点条目开抽屉看完整定义',
@@ -460,7 +470,7 @@ const T = {
   },
   en: { ...SharedCopy.en,
     winAll:'Total · all history', winToday:'Today', winD7:'Last 7 days',
-    winDays:(n)=>`Last ${n} days`,
+    archivedNote:(n,first)=>`For ${n} of those days (earliest ${first}) the source session files have already been auto-cleaned by the agent, so the numbers come from the local archive (hatched bars)`,
     undetected:'Not detected',
     readAgo:{ now:'just now', m:(n)=>`${n} min ago`, h:(n)=>`${n} h ago`, d:(n)=>`${n} ${plural(n,'day','days')} ago` },
     dur:{ d:(d,h)=>`${d}d${h?' '+h+'h':''}`, h:(h,m)=>`${h}h${m?' '+m+'m':''}`, m:(m)=>`${m}m` },
@@ -474,7 +484,6 @@ const T = {
     sideProjects:(p)=>`${p} ${plural(p,'project','projects')}`,
     byModel:'By model (across projects; bars use the provider colours)', byModelIn:(title,win)=>`${title} · ${win}`,
     noModelUsage:'No model usage in this window',
-    trendContext:'(local time zone · daily · across all projects)',
     skillsHint:'Merged into one list · badge = present on that side · source: global library (installable) / plugin (read-only)',
     sidesDiffer:'Sides differ',
     subagentsHint:'Sides merged into one list · same name on one row (formats differ; no content diff) · click a row to open its full definition in a drawer',
@@ -516,8 +525,8 @@ function applyI18n(){
   document.querySelectorAll('[data-i18n-aria]').forEach(el=>el.setAttribute('aria-label', tr()[el.dataset.i18nAria]));
 }
 
-// ── mock:其余三个窗口按全部历史一列的形状缩放编造。
-//    形态要评判的是「同一份数据切成四个窗口后,各侧与各模型的**占比会变**」——所以四列不是等比缩放。
+// ── mock: every window's figures are summed from the one daily history the chart draws, so a card and the bars
+//    under it always agree; the model shares differ by window, so that switching windows shows them change.
 //    projects = 侧卡第三行的项目数,等于共享项目栏 mock 里该侧的行数
 const SIDES = [
   { id:'cl', key:'claude',      cls:'c', name:'CLAUDE CODE', on:true, projects:6 },
@@ -528,12 +537,15 @@ const SIDES = [
 // The demo's Grok project count (the harness sets it): zero draws the count as plain text
 let GROK_PROJECTS = 4;
 // 四个时间窗口 = 四张卡 = 时间筛选器本身。days 同时喂给趋势图(压暗窗口外的日子);null=不压暗
+// side 由 applyRange 按日数据求和填入;第四个窗口的 unit / count / days 随趋势图的选择
 const RANGES = [
-  { id:'all', days:null, side:[9191526594,2441689686,694099983,386400000] },
-  { id:'d1',  days:1,    side:[  61400000,  14200000,   3900000,  9800000] },
-  { id:'d7',  days:7,    side:[ 372400000,  96300000,  31200000, 41200000] },
-  { id:'d30', days:30,   side:[1523400000, 402100000, 118600000, 96500000] }
+  { id:'all', days:null, side:[0,0,0,0] },
+  { id:'d1',  days:1,    side:[0,0,0,0] },
+  { id:'d7',  days:7,    side:[0,0,0,0] },
+  { id:'dn',  days:30, unit:'day', count:30, side:[0,0,0,0] }
 ];
+// 最近 30 天各侧的总量:日数据按它定标
+const LAST_30 = [1523400000, 402100000, 118600000, 96500000];
 // The demo's count of Antigravity conversations the scan could not read (the harness sets it)
 let UNREAD = 0;
 // Plan usage: what each agent recorded itself — the plan name, and per usage window the used percentage and the
@@ -564,13 +576,13 @@ const PLAN_USAGE_STATES = {
 // The instructions tab's open entry, and which global AGENTS.md files the demo says exist (two = Codex's and
 // agy's config one; the root one is missing). Declared here because the harness syncs before the tab is drawn.
 let INSTRUCTION_ENTRY = 'claude', AGMD = 'two';
-/** 窗口卡的标签;第四张随全局趋势天数(30 / 60 / 90)变 */
+/** 窗口卡的标签;第四张随趋势图选的粒度与数量变 */
 const winLabel = (ri) => {
   const r = RANGES[ri];
-  return r.id === 'all' ? tr().winAll : r.id === 'd1' ? tr().winToday : r.id === 'd7' ? tr().winD7 : tr().winDays(r.days);
+  return r.id === 'all' ? tr().winAll : r.id === 'd1' ? tr().winToday : r.id === 'd7' ? tr().winD7 : tr().winLast[r.unit](r.count);
 };
 // 逐窗口的模型拆分。顺序对齐 RANGES;刻意让占比随窗口变(近期 fable 起量、haiku 本日无量)。
-// **每一列都与 RANGES 的 side 恰好对得上**——同侧各模型之和 = 该侧在该窗口的总量。
+// 每一列只作同侧各模型之间的占比用:渲染时按该侧在该窗口的总量折算,同侧各模型之和因此等于该侧的总量。
 const MODELS = [
   { nm:'claude-fable-5',   cls:'anthropic', v:[5100000000, 37200000, 220000000, 820000000] },
   { nm:'claude-opus-5',    cls:'anthropic', v:[3400000000, 24200000, 148000000, 560000000] },
@@ -600,7 +612,7 @@ let DEMO = 'full';   // 'full' | 'idle'(本日无用量) | 'none'(一条记录�
 /** 该窗口在当前演示状态下是否读作 0 */
 const zeroed = r => DEMO === 'none' || (DEMO === 'idle' && RANGES[r].id === 'd1');
 
-const fmt = n => n>=1e9 ? (n/1e9).toFixed(2)+'B' : n>=1e6 ? (n/1e6).toFixed(1)+'M' : n>=1e3 ? Math.round(n/1e3)+'k' : String(n);
+const fmt = n => n>=1e9 ? (n/1e9).toFixed(1)+'B' : n>=1e6 ? (n/1e6).toFixed(1)+'M' : n>=1e3 ? Math.round(n/1e3)+'k' : String(n);
 const sideOf = (r,i) => zeroed(r) ? 0 : RANGES[r].side[i];
 const totOf  = r => SIDES.reduce((a,_,i)=>a+sideOf(r,i), 0);
 
@@ -708,7 +720,7 @@ function quotaWindow(w, ago, side, ownReset){
 }
 
 function renderModels(){
-  const rows = zeroed(RANGE) ? [] : MODELS.map(m=>({nm:m.nm, cls:m.cls, v:m.v[RANGE]})).filter(m=>m.v>0);
+  const rows = zeroed(RANGE) || !window.TrendChartProto ? [] : TrendChartProto.modelRows(MODELS, RANGE, RANGES[RANGE].side);
   const max = Math.max(1, ...rows.map(m=>m.v));
   document.getElementById('mTitle').textContent =
     tr().byModelIn(tr().byModel, RANGES[RANGE].id === 'all' ? tr().winAllShort : winLabel(RANGE));
@@ -719,17 +731,32 @@ function renderModels(){
     : `<div class="none">${tr().noModelUsage}</div>`;
 }
 
+const isoDay = d => [d.getFullYear(), d.getMonth()+1, d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+// The demo's length of recorded history (the harness sets it), a key of window.__histories
+let HISTORY = 'ten';
+/** The daily history in the demo's state: the cards and the chart both read it, so they cannot disagree */
+function demoDays(){
+  const base = window.__histories[HISTORY];
+  const blank = d => ({ ...d, by: {}, archived: false });
+  return DEMO === 'none' ? base.map(blank)
+    : DEMO === 'idle' ? base.map((d,i)=> i === base.length-1 ? blank(d) : d)
+    : base;
+}
+
 /** 选中窗口一变,页头卡、各侧拆解、趋势图压暗段、模型拆分四处同时跟着变 */
 function applyRange(){
+  if (window.__histories) {
+    const days = demoDays();
+    Object.assign(RANGES[3], TrendChartProto.scale(days));   // 第四张卡的标签由 winLabel 按 unit / count 现取
+    RANGES.forEach(r => { r.side = TrendChartProto.totalsFor(days, r.days ?? days.length) });
+    const archived = days.filter(d => d.archived && Object.keys(d.by).length);
+    const note = document.getElementById('archNote');
+    note.hidden = !archived.length;
+    if (archived.length) note.textContent = tr().archivedNote(archived.length, isoDay(archived[0].at));
+  }
   renderTotals(); renderModels();
   if (!window.__trend) return;
-  // 演示状态也要作用到图上,否则会出现「卡说本日 0、图上今天那根柱却有高度」的自相矛盾
-  const base = window.__trendDays;
-  const blank = d => ({ ...d, by: {} });
-  window.__trend.setDays(
-    DEMO === 'none' ? base.map(blank)
-    : DEMO === 'idle' ? base.map((d,i)=> i === base.length-1 ? blank(d) : d)
-    : base);
+  window.__trend.setDays(demoDays());
   window.__trend.setRange(RANGES[RANGE].days);
 }
 document.getElementById('totWrap').addEventListener('click', e=>{
@@ -738,25 +765,19 @@ document.getElementById('totWrap').addEventListener('click', e=>{
 });
 renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条画出来
 </script>
-<script src="../_shared/trend-chart.js?v=linked-span-total"></script>
+<script src="../_shared/trend-chart.js?v=trend-scale"></script>
 <script>
 
   // The trend chart: rendered by the shared piece (its logic and styles are in _shared/trend-chart.*, shared
   // with the other prototype pages)
   // 页头那排卡是时间筛选器,图只被动响应——控制器挂出来供 applyRange 调用
-  window.__trendDays = TrendChartProto.scaleHistory(
-    TrendChartProto.mockDays(11, { days: 90, scale: 9e7, withGoogle: true, archivedFirst: 4 }), RANGES[3].side)
+  const history = (days) => TrendChartProto.scaleHistory(
+    TrendChartProto.mockDays(11, { days: 1850, history: days, scale: 9e7, withGoogle: true, archivedAfter: 60 }), LAST_30)
+  window.__histories = { week: history(6), ten: history(300), long: history(1850) }
+  TrendChartProto.heading('tscale')
   window.__trend = TrendChartProto.mount(
-    { chart: 'chart', xaxis: 'txaxis', legend: 'tlegend', seg: 'tseg', span: 'tspan' },
-    window.__trendDays
-  )
-  const spanModelShares = MODELS.map(m => m.v[3] / RANGES[3].side[{anthropic:0, openai:1, xai:2, google:3}[m.cls]])
-  TrendChartProto.watchSpan(span => {
-    RANGES[3].days = span   // 第四张卡的标签由 winLabel 按 days 现取
-    RANGES[3].side = TrendChartProto.totalsFor(window.__trendDays, span)
-    MODELS.forEach((m, i) => { m.v[3] = RANGES[3].side[{anthropic:0, openai:1, xai:2, google:3}[m.cls]] * spanModelShares[i] })
-    applyRange()
-  })
+    { chart: 'chart', xaxis: 'txaxis', legend: 'tlegend', seg: 'tseg' }, demoDays())
+  TrendChartProto.watchScale(applyRange)
 
   // ── The components: Subagents / Memory / Plugins ──
   // 界面文案在 T 里:flag / err 是 T 的 key,INH 是「继承」占位,渲染时按当前语言取词
@@ -949,6 +970,8 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
   function syncHarness(){
     const on=document.querySelector('#tabs .tab.on')?.dataset.t, sk=!$('skMain').hidden;
     $('demoUsage').hidden=$('demoUsageNote').hidden=sk;
+    $('demoHistory').hidden=$('demoHistoryNote').hidden=sk||on!=='token';
+    $('harness').querySelectorAll('[data-h]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===HISTORY)));
     $('demoUnread').hidden=$('demoUnreadNote').hidden=sk;
     $('demoNoProj').hidden=$('demoNoProjNote').hidden=sk;
     $('demoPlanUsage').hidden=$('demoPlanUsageNote').hidden=sk;
@@ -972,6 +995,8 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
     if(pu!==undefined){ PLAN_USAGE=pu; renderTotals(); syncHarness(); return }
     const am=e.target.closest('[data-am]')?.dataset.am;
     if(am!==undefined){ AGMD=am; renderInstructions(); syncHarness(); return }
+    const hi=e.target.closest('[data-h]')?.dataset.h;
+    if(hi!==undefined){ HISTORY=hi; applyRange(); syncHarness(); return }
     const em=e.target.closest('[data-e]')?.dataset.e;
     if(em!==undefined){ DEMO = em; applyRange(); syncHarness(); return }
     const r=e.target.closest('[data-r]')?.dataset.r;
@@ -985,10 +1010,10 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
   const skPh=(w,h,d)=>`<span class="sk-ph" style="width:${w}px;height:${h}px${d===undefined?'':`;animation-delay:${d}s`}"></span>`;
   const skLine=(w,h,d)=>`<span class="sk-line">\u200B${skPh(w,h,d)}</span>`;
   const SK_BARS=[18,32,24,46,38,58,42,66,50,74,60,84,68,90,72,62,78,54,70,44,58,36,48,28,40,52,64,46,34,26];
-  let skSpan=30;
+  let skScale={ unit:'day', count:30 };
   function renderSkeleton(){
-    // 窗口卡标签与正式内容同源;第四张随全局趋势天数变
-    $('skTot').innerHTML=[tr().winAll,tr().winToday,tr().winD7,tr().winDays(skSpan)].map((k,i)=>
+    // 窗口卡标签与正式内容同源;第四张随趋势图选的粒度与数量变
+    $('skTot').innerHTML=[tr().winAll,tr().winToday,tr().winD7,tr().winLast[skScale.unit](skScale.count)].map((k,i)=>
       `<button type="button" class="tot-c" tabindex="-1"><div class="tot-k">${k}</div><div class="tot-v">${skLine([64,44,52,52][i],18)}</div></button>`).join('');
     // The sides that record plan usage hold its rings — as many as on this machine, a nominal count — so the card
     // row keeps its height on fill
@@ -1008,13 +1033,16 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
     `<div class="m"><span class="nm2">${skLine(w,9,i*.12)}</span>
        <span class="tr"><span class="sk-ph sk-ph-deep" style="display:block;height:100%;width:${[88,64,42,20,12][i]}%;border-radius:4px;animation-delay:${i*.12}s"></span></span>
        <span class="num">${skLine(40,9,i*.12)}</span></div>`).join('');
-  // 趋势天数在骨架里照常显示、置灰不可点;柱数与柱间距随它(柱间距由共享块按 data-trend-span 定)
-  TrendChartProto.bindSpan('skTspan', (span)=>{
-    skSpan=span; renderSkeleton();
-    $('skChart').dataset.trendSpan=span;
-    $('skChart').innerHTML=Array.from({length:span},(_,i)=>
+  // 粒度与数量在骨架里照常显示、不可点;柱数与柱间距随它(柱间距由共享块按 data-trend-span 定)
+  TrendChartProto.heading('skTscale', true);
+  // 选「全部」时根数要等首个快照才知道,骨架按没有历史时的根数画
+  TrendChartProto.watchScale(()=>{
+    skScale=TrendChartProto.scale([]); renderSkeleton();
+    const bars=TrendChartProto.countOf([]);
+    $('skChart').style.gap=TrendChartProto.gapOf(bars);
+    $('skChart').innerHTML=Array.from({length:bars},(_,i)=>
       `<span class="sk-ph-bar" style="height:${SK_BARS[i%SK_BARS.length]}%;animation-delay:${(i%8)*.1}s"></span>`).join('');
-  }, true);
+  });
   // 演示条「骨架」一档:骨架与正式内容在同一位置二选一
   function showSkeleton(state){
     const sk=state==='skeleton';
@@ -1081,7 +1109,7 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
   DemoDimensions.on('language', (v) => {
     LANG = v;
     document.documentElement.lang = v === 'zh' ? 'zh-CN' : 'en';
-    applyI18n(); renderTotals(); renderModels(); renderSubagents(); renderMemory(); renderPlugins(); renderSkeleton();
+    applyI18n(); applyRange(); renderSubagents(); renderMemory(); renderPlugins(); renderSkeleton();
     renderInstructions();
     if (SA !== null) drawer.innerHTML = saDrawerHtml();
     else if (MF !== null) { paintMfChrome(); mfCtl.set({}) }
