@@ -32,7 +32,7 @@ import { startScans, type ScanClient } from './scan-client'
 import { scanCombination } from './scan-protocol'
 import { ENGINE_BUILD, engineModulePath, loadEngineModule, threadEngineModule } from './engine-module'
 import { settleForQuit } from './quit'
-import { availableParallelism, homedir } from 'node:os'
+import { availableParallelism, userInfo } from 'node:os'
 import { UsageArchive } from './providers/archive'
 import { installIntoListedProject, libraryDirs, skillHoldings, uninstallFromListedProject } from './providers/install'
 import { projectDirOpening, realDirectory } from './project-dir'
@@ -899,7 +899,7 @@ function startClaudeRefresh(): ClaudeRefresh | null {
   const standIn = process.env['AGENTSHED_CLAUDE_COMMAND']
   if (process.env['AGENTSHED_HOME_OVERRIDE'] !== undefined && standIn === undefined) return null
   const log = (line: string): void => console.error(`[plan-usage] ${line}`)
-  const command = new ClaudeCommand({ env: process.env, home: homedir(), cwd: app.getPath('userData'), log, command: standIn })
+  const command = new ClaudeCommand({ env: process.env, user: userInfo, cwd: app.getPath('userData'), log, command: standIn })
   return new ClaudeRefresh({
     enabled: () => prefsStore?.get().claudeUsageRefresh ?? false,
     now: Date.now,

@@ -208,18 +208,22 @@ Applies to: a limit window whose reset time is at or before the present.
 
 - plan-usage::REQ-014/AC-01: With the setting on (plan-usage::REQ-013), Agentshed runs Claude Code's usage command in the
   background once all of these hold: the Claude Code card has a plan name or a limit window; the last scan listed a Claude
-  Code session, and the latest activity among those it listed is later than the reading's time, when the reading has one; and
-  5 minutes have passed since the later of the reading's time and the last run's start. The first two are judged at the end
+  Code session with a time, and the latest such time is later than the reading's, when the reading has one; and 5 minutes
+  have passed since the later of the reading's time and the last run's start. The first two are judged at the end
   of each scan; when only the 5 minutes are missing, the run starts when they are up. One run is under way at a time. A
   reading time later than the present counts as none.
 - plan-usage::REQ-014/AC-02: After a run that brought no reading with another time, the 5 minutes of
   plan-usage::REQ-014/AC-01 double for each such run in a row, up to an hour, until a reading with another time is read.
-- plan-usage::REQ-014/AC-03: The run is `claude -p /usage --output-format json --safe-mode --no-session-persistence`, with
-  nothing on its input and its output discarded, in Agentshed's own settings directory. One that takes longer than 60 s is
+- plan-usage::REQ-014/AC-03: The run is
+  `claude -p /usage --output-format json --safe-mode --no-session-persistence --setting-sources user`, with nothing on its
+  input and its output discarded, in Agentshed's own settings directory. One that takes longer than 60 s is
   stopped. Quitting Agentshed neither waits for it nor stops it.
-- plan-usage::REQ-014/AC-04: Its environment is the one the user's shell (`SHELL`, else `/bin/zsh`) sets up as an
-  interactive login shell, asked before the first run and kept for the runs after it; when the shell gives none within
-  10 s, Agentshed's own environment stands in. `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_USE_BEDROCK`,
+- plan-usage::REQ-014/AC-04: Its environment is the one the user's login shell (the account's on this Mac, else
+  `/bin/zsh`) sets up as an interactive login shell, asked before the first run and kept for the runs after it. The shell
+  starts with a plain environment: the account's home, name and shell, the system's `PATH`
+  (`/usr/bin:/bin:/usr/sbin:/sbin`) and, from Agentshed's own environment, nothing but the proxy variables (`HTTP_PROXY`,
+  `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, in capitals or small letters); when the shell gives no environment within 10 s, the
+  plain one stands in. `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_USE_BEDROCK`,
   `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`,
   `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_PROFILE` are taken out of it: the command must ask for the sign-in whose plan
   the card shows and record where plan-usage::REQ-001/AC-01 reads.
@@ -329,7 +333,8 @@ request and writes its own record; it reads none of Claude Code's credentials, a
 - **Claude Code's usage command**: `claude -p /usage` asks the provider for the usage and writes the cache of
   plan-usage::REQ-001/AC-01, answering from the cache when it is under a minute old; it runs no model turn and spends no
   tokens. `--safe-mode` keeps the user's hooks, plugins and MCP servers from starting and `--no-session-persistence` a
-  session file from being written; the `env` of the user's Claude Code settings still applies. With `ANTHROPIC_API_KEY` set
+  session file from being written; the `env` of the user's Claude Code settings still applies, and so would an
+  `apiKeyHelper` of the directory's settings, a command it runs, without `--setting-sources user`. With `ANTHROPIC_API_KEY` set
   it asks for no plan usage. (Measured, 2.1.346.)
 - **The Codex reading across scans**: the scan keeps, for each rollout, its latest rate-limit record with the results
   it keeps between scans, so an unchanged rollout is not read again for it.

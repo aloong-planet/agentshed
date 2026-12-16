@@ -44,23 +44,23 @@ write-back follow Codex's own rules (plan-usage::REQ-012). Grok and Antigravity 
 
 - Positive: Codex's card shows OpenAI's live figure, wherever Codex was used.
 - Positive: Claude Code's card follows its use within minutes, with no Claude Code credential read by Agentshed.
-- Negative: Agentshed starts another application's process, which reaches the network on the user's account, about every
-  5 minutes while Claude Code is in use; the setting turns it off.
-- Negative: finding that process runs the user's shell start-up files, with whatever they do, at a launch's first run
-  and again once the `claude` found is gone.
+- Negative: Agentshed starts another application's process, online on the user's account, every 5 minutes or so
+  while Claude Code is in use; the setting turns it off.
+- Negative: finding that process runs the user's shell start-up files. Whatever can write those, or a folder `claude` is
+  looked for in, though no launch input (ADR-0042), can have Agentshed start its program, whose access macOS may count as
+  Agentshed's (not measured).
 - Negative: Claude Code used on another device is not seen until it is next used on this machine, so the card can show more
   left than there is; the card gives the reading's age on hover (plan-usage::REQ-007).
 - Negative: Agentshed reads and writes another application's credentials, Codex's; a write-back lost after a successful
   refresh would leave Codex to sign in again. Mitigation: the write-back of plan-usage::REQ-012.
-- Negative: OpenAI does not document the usage endpoint and can change it without notice; the card then falls back to the
-  record.
+- Negative: OpenAI does not document the usage endpoint and can change it without notice.
 - Negative: the app makes a second kind of outbound request, to OpenAI on the user's account, at most once a minute; the
   setting turns it off.
 - Negative: depends on Claude Code's `cachedUsageUtilization` key (read in 2.1.327) and on `claude -p /usage` refreshing it
-  (measured on 2.1.346), neither documented; if either changes the card silently loses its limit windows or goes stale.
+  (measured on 2.1.346), neither documented; a change leaves the card stale or without its limit windows.
 - Negative: not yet verified: how often the provider lets the usage be asked for before it refuses.
-- Negative: not yet verified: that a Claude Code limit window starts timing at its first use after a reset, as Codex's
-  weekly limit windows were seen to; plan-usage::REQ-005 assumes it for both sides.
+- Negative: not yet verified: that a Claude Code limit window starts timing at its first use after a reset, as
+  plan-usage::REQ-005 assumes and Codex's weekly ones were seen to.
 - Negative: a used-up Codex window shows 0 % left even while credits let Codex go on.
 - Neutral: Grok's card shows no plan usage, as Grok records none.
 

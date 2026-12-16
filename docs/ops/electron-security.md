@@ -55,8 +55,11 @@ verified**.
 - Partial re-pass: **2026-12-17**, for the refresh of Claude Code's plan usage (ADR-0059, plan-usage::REQ-014) — the first
   processes the main process starts: the user's shell, asked for its environment, and the `claude` it finds; items 1, 17
   and 21 re-checked. Both are started by file with a fixed argument list, the shell's one command line holding nothing but
-  a random mark, so no text from the page, a project or an agent's file reaches either; the shell is `SHELL` from
-  Agentshed's own environment and `claude` comes from that shell's `PATH` or a fixed folder, all the user's own. 1:
+  a random mark, so no text from the page, a project or an agent's file reaches either; the shell and
+  the home are the account record's and `claude` comes from that shell's `PATH` or a fixed folder. Of Agentshed's own
+  environment only the proxy variables reach them, and `claude` reads no settings of the directory it runs in, which
+  `--user-data-dir` can name, so no launch input chooses a program. A program that can write the user's start-up files or
+  those folders can still have Agentshed start what it put there (ADR-0059, Consequences). 1:
   Agentshed itself makes no new request. 17: `setClaudeUsageRefresh` goes through `checkedByPrefsHandlers` like the other
   preference setters. 21: the seam naming a stand-in command is an `AGENTSHED_` one, refused by a packaged build
 - When to redo: changing the main process's window / session / protocol / IPC configuration, the main process

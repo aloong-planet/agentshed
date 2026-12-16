@@ -1,6 +1,10 @@
 // Finding and running Claude Code's usage command (plan-usage::REQ-014/AC-03, AC-04, AC-05). An app opened from Finder has
 // neither the PATH nor the proxy variables of the user's terminal, so the user's shell is asked for its environment, as VS
 // Code asks it: interactive and login, since nvm and its like are set up in the interactive start-up files.
+//
+// What a launch of Agentshed is given never chooses the program it starts (ADR-0042): which shell, home and folders come
+// from the user's account record and from here, not from Agentshed's environment, and Claude Code reads no settings of the
+// directory it runs in, which --user-data-dir can name and whose `apiKeyHelper` it would run, safe mode or not (2.1.346).
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
@@ -9,7 +13,12 @@ import { basename, delimiter, isAbsolute, join } from 'node:path'
 
 export const SHELL_TIMEOUT_MS = 10_000
 export const RUN_TIMEOUT_MS = 60_000
-export const USAGE_ARGS = ['-p', '/usage', '--output-format', 'json', '--safe-mode', '--no-session-persistence'] as const
+export const USAGE_ARGS = ['-p', '/usage', '--output-format', 'json', '--safe-mode', '--no-session-persistence', '--setting-sources', 'user'] as const
+
+/** The PATH of an app opened from Finder */
+const SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
+/** All that is taken over from Agentshed's own environment: how to reach the network */
+const TAKEN_OVER = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy']
 
 /** What would have the command use another sign-in than the one whose plan the card shows, or record its reading in
  * another file than the one the card reads (plan-usage::REQ-014/AC-04) */
@@ -23,7 +32,8 @@ export type Env = Record<string, string | undefined>
 export interface ClaudeCommandOptions {
   /** Agentshed's own environment */
   env: Env
-  home: string
+  /** The user's account record, as `userInfo` gives it */
+  user(): { username: string; homedir: string; shell: string | null }
   /** Where the command runs: a directory of Agentshed's, so no project's configuration applies */
   cwd: string
   log(line: string): void
@@ -121,15 +131,17 @@ export class ClaudeCommand {
     return 'ran'
   }
 
-  /** The environment of the user's terminal, or Agentshed's own when the shell does not give it */
+  /** The environment of the user's terminal, or the plain one the shell was started with when the shell does not give it */
   private async ask(): Promise<Env> {
-    const own = this.opts.env
-    const env = (this.opts.command === undefined ? await this.askShell() : null) ?? own
+    const { username, homedir, shell } = this.opts.user()
+    const plain: Env & { HOME: string; SHELL: string } = { HOME: homedir, USER: username, LOGNAME: username, SHELL: shell || '/bin/zsh', PATH: SYSTEM_PATH }
+    for (const name of TAKEN_OVER) if (this.opts.env[name] !== undefined) plain[name] = this.opts.env[name]
+    const env = (this.opts.command === undefined ? await this.askShell(plain) : null) ?? plain
     return Object.fromEntries(Object.entries(env).filter(([name]) => !TAKEN_OUT.includes(name)))
   }
 
-  private async askShell(): Promise<Env | null> {
-    const shell = this.opts.env['SHELL'] || '/bin/zsh'
+  private async askShell(plain: Env & { HOME: string; SHELL: string }): Promise<Env | null> {
+    const shell = plain.SHELL
     const mark = `agentshed-${randomUUID()}`
     // tcsh takes -l only alone, and is a login shell too when its own name is given with a dash before it
     const csh = ['tcsh', 'csh'].includes(basename(shell))
@@ -138,21 +150,21 @@ export class ClaudeCommand {
       const { code, output } = await runToEnd(shell, [...flags, `echo ${mark}; /usr/bin/env -0 || /usr/bin/env; echo ${mark}`], {
         argv0: csh ? `-${basename(shell)}` : undefined,
         // Keeps oh-my-zsh from asking to update and its tmux plugin from starting one (as the shell-env package sets them)
-        env: { ...this.opts.env, DISABLE_AUTO_UPDATE: 'true', ZSH_TMUX_AUTOSTARTED: 'true', ZSH_TMUX_AUTOSTART: 'false' },
-        cwd: this.opts.home, timeoutMs: this.opts.shellTimeoutMs ?? SHELL_TIMEOUT_MS, capture: true
+        env: { ...plain, DISABLE_AUTO_UPDATE: 'true', ZSH_TMUX_AUTOSTARTED: 'true', ZSH_TMUX_AUTOSTART: 'false' },
+        cwd: plain.HOME, timeoutMs: this.opts.shellTimeoutMs ?? SHELL_TIMEOUT_MS, capture: true
       })
       const env = parseEnvironment(output, mark)
-      if (env === null) this.opts.log(`claude usage: the shell gave no environment (${code === null ? 'it did not end in time' : `exit code ${code}`}), so Agentshed's own is used`)
+      if (env === null) this.opts.log(`claude usage: the shell gave no environment (${code === null ? 'it did not end in time' : `exit code ${code}`}), so a plain one is used`)
       return env
     } catch (e) {
-      this.opts.log(`claude usage: the shell could not be asked for its environment, so Agentshed's own is used: ${e instanceof Error ? e.message : String(e)}`)
+      this.opts.log(`claude usage: the shell could not be asked for its environment, so a plain one is used: ${e instanceof Error ? e.message : String(e)}`)
       return null
     }
   }
 
   private async find(env: Env): Promise<string | null> {
     if (this.opts.command !== undefined) return this.opts.command
-    const folders = this.opts.folders ?? installerFolders(this.opts.home)
+    const folders = this.opts.folders ?? installerFolders(this.opts.user().homedir)
     for (const dir of [...(env['PATH'] ?? '').split(delimiter).filter((d) => isAbsolute(d)), ...folders]) {
       const file = join(dir, 'claude')
       if (await executable(file)) return file

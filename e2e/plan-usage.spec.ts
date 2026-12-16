@@ -882,7 +882,7 @@ test('after use, Claude Code\'s usage command runs in the settings directory and
     const pct = claude(l.win).locator('.quota-pct')
     await expect(pct).toHaveText(['95%'])
     await expect(pct).toHaveText(['88%'])
-    expect(f.runs()).toEqual(['-p /usage --output-format json --safe-mode --no-session-persistence', realpathSync(l.userData)])
+    expect(f.runs()).toEqual(['-p /usage --output-format json --safe-mode --no-session-persistence --setting-sources user', realpathSync(l.userData)])
     expect(l.errors).toEqual([])
   } finally {
     await closeApp(l.app)

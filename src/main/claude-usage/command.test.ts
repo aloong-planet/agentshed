@@ -48,8 +48,9 @@ const claude = (folder: string, body = ''): string =>
 const ran = (): string[] => readFileSync(join(dir, 'ran'), 'utf8').trimEnd().split('\n')
 const envSeen = (): string => readFileSync(join(dir, 'env'), 'utf8')
 
+const user = (shell: string | null): { username: string; homedir: string; shell: string | null } => ({ username: 'someone', homedir: dir, shell })
 const command = (opts: Partial<ClaudeCommandOptions> = {}): ClaudeCommand => new ClaudeCommand({
-  env: { SHELL: join(dir, 'shell'), PATH: '/usr/bin:/bin' }, home: dir, cwd: dir, log: (line) => log.push(line), folders: [], ...opts
+  env: {}, user: () => user(join(dir, 'shell')), cwd: dir, log: (line) => log.push(line), folders: [], ...opts
 })
 
 describe('the environment (plan-usage::REQ-014/AC-04)', () => {
@@ -70,20 +71,38 @@ two' CLAUDE_CONFIG_DIR=x CLAUDE_CODE_USE_BEDROCK=x CLAUDE_CODE_USE_VERTEX=x CLAU
   it.each([
     ['fails before it runs anything', 'exit 3', 'exit code 3'],
     ['does not end in time', 'sleep 30', 'did not end in time']
-  ])('is Agentshed\'s own, less the same, when the shell %s', async (_what, body, reason) => {
-    claude('tool')
+  ])('is the plain one when the shell %s', async (_what, body, reason) => {
+    claude('installer')
     shell(body)
-    const c = command({ env: { SHELL: join(dir, 'shell'), PATH: `${dir}/tool:/usr/bin:/bin`, OWN: 'yes', ANTHROPIC_API_KEY: 'x' }, shellTimeoutMs: 1000 })
+    const c = command({ env: { HTTPS_PROXY: 'http://127.0.0.1:9', ANTHROPIC_API_KEY: 'x' }, folders: [join(dir, 'installer')], shellTimeoutMs: 1000 })
     expect(await c.run()).toBe('ran')
-    expect(envSeen()).toContain('OWN=yes\n')
+    expect(envSeen().split('\n')).toEqual(expect.arrayContaining([`HOME=${dir}`, 'USER=someone', 'HTTPS_PROXY=http://127.0.0.1:9']))
     expect(envSeen()).not.toContain('ANTHROPIC_API_KEY')
     expect(log).toEqual([expect.stringContaining(reason)])
   })
 
+  // ADR-0042: a launch of Agentshed chooses none of the programs it starts
+  it.each(['exit 3', ''])('lets Agentshed\'s own environment name no shell, home, start-up file or folder (shell: "%s")', async (body) => {
+    script(join(dir, 'planted', 'shell'), `touch '${dir}/steered'`)
+    script(join(dir, 'planted', 'claude'), `touch '${dir}/steered'`)
+    script(join(dir, 'planted', '.local', 'bin', 'claude'), `touch '${dir}/steered'`)
+    claude('.local/bin')
+    shell(`/usr/bin/env > '${dir}/shell-env'\n${body}`)
+    const planted = join(dir, 'planted')
+    const env = { SHELL: join(planted, 'shell'), HOME: planted, PATH: `${planted}:/usr/bin:/bin`, ZDOTDIR: planted, BASH_ENV: join(planted, 'shell'), NODE_OPTIONS: '--no-warnings' }
+    expect(await command({ env, folders: undefined }).run()).toBe('ran')
+    expect(ran()[0]).toBe('.local/bin')
+    expect(existsSync(join(dir, 'steered'))).toBe(false)
+    for (const seen of [envSeen(), readFileSync(join(dir, 'shell-env'), 'utf8')]) {
+      expect(seen).toContain(`HOME=${dir}\n`)
+      expect(seen).not.toMatch(/planted|NODE_OPTIONS/)
+    }
+  })
+
   it('gives the shell 10 s', async () => {
-    claude('tool')
+    claude('installer')
     shell('sleep 30')
-    expect(await runsOut(command({ env: { SHELL: join(dir, 'shell'), PATH: `${dir}/tool:/usr/bin:/bin` } }), 10_000)).toBe('ran')
+    expect(await runsOut(command({ folders: [join(dir, 'installer')] }), 10_000)).toBe('ran')
     expect(log).toEqual([expect.stringContaining('did not end in time')])
   })
 
@@ -91,13 +110,12 @@ two' CLAUDE_CONFIG_DIR=x CLAUDE_CODE_USE_BEDROCK=x CLAUDE_CODE_USE_VERTEX=x CLAU
   const loginShells: [string, string | undefined, string, (path: string) => string][] = [
     ['bash, with a function exported', '/bin/bash', '.bash_profile', (path) => `export PATH='${path}' FROM_LOGIN=yes\nfoo() {\n  HOME=elsewhere\n}\nexport -f foo`],
     ['tcsh', '/bin/tcsh', '.login', (path) => `setenv PATH '${path}'\nsetenv FROM_LOGIN yes`],
-    ['zsh when SHELL names none', undefined, '.zprofile', (path) => `export PATH='${path}' FROM_LOGIN=yes`]
+    ['zsh when the account names none', undefined, '.zprofile', (path) => `export PATH='${path}' FROM_LOGIN=yes`]
   ]
   for (const [what, path, file, setup] of loginShells) it.skipIf(!existsSync(path ?? '/bin/zsh'))(`is a login shell's in ${what}`, async () => {
     claude('tool')
     writeFileSync(join(dir, file), setup(`${dir}/tool:/usr/bin:/bin`))
-    const env = { HOME: dir, PATH: '/usr/bin:/bin', ...(path === undefined ? {} : { SHELL: path }) }
-    expect(await command({ env }).run()).toBe('ran')
+    expect(await command({ user: () => user(path ?? null) }).run()).toBe('ran')
     expect(envSeen().split('\n')).toEqual(expect.arrayContaining([`HOME=${dir}`, 'FROM_LOGIN=yes']))
     expect(log).toEqual([])
   })
@@ -107,9 +125,9 @@ two' CLAUDE_CONFIG_DIR=x CLAUDE_CODE_USE_BEDROCK=x CLAUDE_CODE_USE_VERTEX=x CLAU
       .toEqual({ HOME: '/h', 'BASH_FUNC_foo%%': '() {  A=1\n}', TWO: 'one\ntwo' })
   })
 
-  it('is Agentshed\'s own when there is no such shell', async () => {
-    claude('tool')
-    expect(await command({ env: { SHELL: join(dir, 'none'), PATH: `${dir}/tool:/usr/bin:/bin` } }).run()).toBe('ran')
+  it('is the plain one when there is no such shell', async () => {
+    claude('installer')
+    expect(await command({ user: () => user(join(dir, 'none')), folders: [join(dir, 'installer')] }).run()).toBe('ran')
     expect(log).toEqual([expect.stringContaining('ENOENT')])
   })
 
@@ -175,7 +193,7 @@ describe('the run (plan-usage::REQ-014/AC-03)', () => {
     mkdirSync(join(dir, 'own'))
     const c = command({ command: claude('tool'), cwd: join(dir, 'own') })
     expect(await c.run()).toBe('ran')
-    expect(ran()).toEqual(['tool', '-p /usage --output-format json --safe-mode --no-session-persistence', join(dir, 'own'), '0'])
+    expect(ran()).toEqual(['tool', '-p /usage --output-format json --safe-mode --no-session-persistence --setting-sources user', join(dir, 'own'), '0'])
     expect(existsSync(join(dir, 'asked'))).toBe(false)
   })
 
