@@ -106,7 +106,7 @@ descriptions, file contents) stay as written in every language.
     nothing for Codex. The page's clock is fixed at 8 December 22:40.
   - 「用量」 — 有数据 / 本日无用量 / 全空, shown on every tab outside the skeleton: decided by the token usage recorded
     on this machine (whether any is recorded, whether today has any). The state reaches the trend chart as well
-    as the cards and the model rows.
+    as the cards and the model and project rows.
   - 「Usage history」 — 6 days / 10 months / 5 years, on the Token tab only: how far back usage goes, decided by the
     session files and the local archive on this machine.
   - 「AGENTS.md files」 — two exist / all three / none, on the 「指令」 tab only: decided by which of
@@ -151,6 +151,9 @@ descriptions, file contents) stay as written in every language.
 - The Memory tab's 「已隐藏」 pill on the practice-vpn row, and 「已隐藏」 in the tab's hint line: cannot be
   trusted. Authoritative: ADR-0022 (there is no manual hiding) and the memory view spec (a stale project keeps its
   「失效」 badge).
+- The hover text of the 「未登记的目录」 row of the usage by project, which says the sessions' records do not say
+  which directories they are: cannot be trusted. Authoritative: token-stats::REQ-009/AC-03 — the text says only
+  that Agentshed found no project for these sessions' directories and counts their usage together.
 - **Code in the rendered Markdown preview** (the shared preview piece): its keywords, strings and comments are
   coloured; they cannot be trusted. Authoritative: the appearance spec, E7e — code takes one text colour, with
   no syntax colouring.

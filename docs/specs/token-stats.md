@@ -37,7 +37,7 @@ all of them.
    is one click away and the answer to "how much" and the choice of "over what period" are the same
    object.
 8. As a user, I want everything the window governs to move together — each side's figure, the
-   composition, the highlighted span of the trend, the model breakdown — so that one selection yields
+   composition, the highlighted span of the trend, the usage by model and by project — so that one selection yields
    one consistent answer instead of a page where some numbers moved and others did not.
 9. As a user, I want to see what a total is made of, so that a large number is interpretable rather
    than merely large: how much was read from cache (and so cost little), how much had to be read
@@ -309,7 +309,7 @@ all of them.
   again keep one superseded value (C13). A restart reads the last good file and compares against that, so
   a higher figure and a retained pair's observed value held only in memory are gone, and an application
   update in that window falls under C18. A row that reached only memory, and is gone from the agent's data
-  before a write succeeds, is not archived: that is the cost accepted.
+  before a write succeeds, is not archived.
 - C23 Another writer changing the file during a blocked stretch (C16's restore, a newer build) moves its
   signature, so the next merge reads the file back rather than writing from memory (token-stats::REQ-006/AC-03),
   and what only memory held goes with it. A stat failing for any reason but absence is not a removed file: it
@@ -386,11 +386,11 @@ all of them.
 - G2 The cards, trend and window highlighting share the current display-time anchor in
   token-stats::REQ-001. The snapshot timestamp records when the data was observed, not what day
   the user is viewing it on. All dependent regions move together.
-- G3 Everything the selection governs moves with it: each side's figure, the composition, the model
-  breakdown, and the trend's dimming (D10).
+- G3 Everything the selection governs moves with it: each side's figure, the composition, the usage by
+  model and by project, and the trend's dimming (D10).
 - G4 The all-history card is every day on record, whatever span the chart draws, and says so in its
   own label.
-- G5 A window with no usage: total 0, **no composition bar drawn**, the model breakdown shows its empty
+- G5 A window with no usage: total 0, **no composition bar drawn**, each breakdown shows its empty
   state, and each side reads 0 while still reporting itself as detected.
 - G6 Archived-only and retained (day, side) pairs take part in windows exactly like live ones, **in
   the cross-project view and in a project's own view alike** (ADR-0026): every figure derives from
@@ -474,7 +474,7 @@ choice is a unit (day, week or month) and, for each unit, its own count.
   the trend choice changes, even when another totals card is active. Archived, retained and undated usage
   follow G5–G7.
 - token-stats::REQ-002/AC-09: If the fourth card is active, changing the trend choice keeps it active and recomputes
-  its side totals, composition, model breakdown and heading together with the chart
+  its side totals, composition, model and project breakdowns and heading together with the chart
   highlighting. Selecting that card after a change uses the new span immediately. Changing the choice does
   not automatically select the fourth card when another card is active.
 - token-stats::REQ-002/AC-10: In a preference file, the unit and each unit's count that is missing or invalid falls
@@ -576,10 +576,11 @@ by-project list.
 - token-stats::REQ-009/AC-03: The usage whose directory is not known is one row, "Unregistered directories", placed
   by its figure like any other. Its tooltip says that Agentshed found no project for these sessions' directories and
   counts their usage together.
-- token-stats::REQ-009/AC-04: A row is named by the last part of its directory's path. Rows of the list that would
-  share a name, letter case aside, each add the two path parts above it, in the secondary text colour. The tooltip
-  gives the whole path, and on a directory that is not a project a second line, "Not in the project list". A project's
-  path is spelled as the project list spells it, any other directory's in lower case, the form a usage row holds.
+- token-stats::REQ-009/AC-04: A row is named by the last part of its directory's path, the root by "/". Rows of the
+  list that would share a name, letter case aside, each add the two path parts above it, fewer where there are fewer
+  and "/" where there are none, in the secondary text colour. The tooltip gives the whole path, and on a directory
+  that is not a project a second line, "Not in the project list". A project's path is spelled as the project list
+  spells it, any other directory's in lower case.
 - token-stats::REQ-009/AC-05: Both lists and the window their headings name follow the selected window (G3), and not
   the trend's side filter (G12). In a window without usage each list says so; where the window's usage names no model,
   the by-model list says "No model data yet".
@@ -590,7 +591,7 @@ by-project list.
 - token-stats::REQ-009/AC-07: Selecting another totals card leaves an opened list open and takes it back to its first
   row. A new snapshot or trend choice changes neither what is open nor how far it is scrolled. Leaving the Token
   section closes both.
-- token-stats::REQ-009/AC-08: An opened list takes keyboard focus, shows it with a ring in the accent colour and
+- token-stats::REQ-009/AC-08: An opened list can take keyboard focus, shows it with a ring in the accent colour and
   scrolls by the arrow keys; the control tells assistive technology whether its list is open.
 - token-stats::REQ-009/AC-09: A by-project bar is a tint of the theme's accent, 60% accent and 40% the separator-line
   colour its track has, in every theme and both appearances. A model's bar keeps its provider's colour.
@@ -605,8 +606,8 @@ by-project list.
 - A project leaves its registry: its Claude Code sessions move to the "Unregistered directories" row (A2) and other
   sides' usage stays in the directory's row, now not in the project list. A past day the archive retains keeps its
   rows as they were (A2).
-- A selected window in which an opened list has ten rows or fewer: the list shows them all with no control, and is
-  open again in a window with more.
+- A selected window in which an opened list has ten rows or fewer (token-stats::REQ-009/AC-06): the list is open
+  again in a window with more.
 - Introduced content: model names and directory paths are shown as plain text, in the rows and in the tooltips. The
   controls of token-stats::REQ-009/AC-06 are the only ones; a row does nothing when clicked.
 
@@ -616,7 +617,7 @@ by-project list.
 
 - token-stats::REQ-001/AC-01: Relative activity labels across overview, projects, detail, memory
   and sessions use current time, so data saved yesterday never reads as just observed on restart.
-- token-stats::REQ-001/AC-02: Today, 7-day and trend-span totals, model/side/composition breakdowns,
+- token-stats::REQ-001/AC-02: Today, 7-day and trend-span totals, model/project/side/composition breakdowns,
   trend end date and selected-span highlighting use the same current display-time anchor;
   crossing midnight or changing time zone must not split their definition of today.
 - token-stats::REQ-001/AC-03: Stored observation timestamps and the archive's scan-day accounting
@@ -1214,7 +1215,7 @@ read with macOS `footprint`.
   a prototype.
 - ccusage alignment for rollouts carrying usage records (ADR-0027): the third-party meter reads only
   the legacy events and is expected to read lower on those days.
-- A cap on superseded values (revisited if the archive file passes about 5 MB, C13).
+- A cap on superseded values (C13).
 - A standing state or a repeated notice while the archive's file fails (ADR-0039): the notice is one
   toast a run.
 - Restoring history on a machine that never had it: the restore script works from a cache snapshot
