@@ -384,14 +384,14 @@ all of them.
   shows that window's total and clicking it selects the window. There is no separate control for the
   totals window. All history is the default selection.
 - G2 The cards, trend and window highlighting share the current display-time anchor in
-  token-stats::REQ-001. The snapshot timestamp records when the data was observed, not what day
-  the user is viewing it on. All dependent regions move together.
+  token-stats::REQ-001.
 - G3 Everything the selection governs moves with it: each side's figure, the composition, the usage by
   model and by project, and the trend's dimming (D10).
 - G4 The all-history card is every day on record, whatever span the chart draws, and says so in its
   own label.
 - G5 A window with no usage: total 0, **no composition bar drawn**, each breakdown shows its empty
-  state, and each side reads 0 while still reporting itself as detected.
+  state, and each side reads 0 while still reporting itself as detected. On a project's page a model
+  whose replies in the window all have zero figures (A9) still has a row, at 0.
 - G6 Archived-only and retained (day, side) pairs take part in windows exactly like live ones, **in
   the cross-project view and in a project's own view alike** (ADR-0026): every figure derives from
   the effective row set — live rows for accepted (day, side) pairs, archive rows for archived-only
