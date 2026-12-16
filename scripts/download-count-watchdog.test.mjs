@@ -158,19 +158,23 @@ test('a failing watch prints the run record\'s newest 24 entries, oldest first',
 })
 
 // Failure E4: an entry's failure quotes what GitHub, Cloudflare or the bucket answered, and is printed whole on one line
-test('each entry prints as one line of JSON, whatever its failure holds', async () => {
+// that starts with no :: and holds no #, so neither form of a workflow command is in it
+test('each entry prints as one line of JSON that holds no workflow command, whatever its failure holds', async () => {
   const runs = [
     entry(0, { failure: '::error::GitHub answered this' }),
     entry(1, { failure: 'a reason\n::warning file=x::on its own line' }),
     entry(2, { failure: 'a reason\r::notice::after a carriage return' }),
-    entry(3, { failure: `a reason${String.fromCharCode(0x2028)}::error::after a line separator${String.fromCharCode(0x2029)}and a paragraph separator` })
+    entry(3, { failure: `a reason${String.fromCharCode(0x2028)}::error::after a line separator${String.fromCharCode(0x2029)}and a paragraph separator` }),
+    entry(4, { failure: 'a reason ##[error]in the runner\'s older form, read anywhere in a line' }),
+    entry(5, { failure: 'a reason ##[stop-commands]token' })
   ]
   const { lines } = await watch({ [STATISTICS]: () => text('not here', 404), [RUNS]: () => record(runs) })
   const printed = lines.slice(2)
-  assert.equal(printed.length, 4)
+  assert.equal(printed.length, 6)
   for (const [i, line] of printed.entries()) {
     assert.equal(line[0], '{', `entry ${i}`)
     assert.doesNotMatch(line, LINE_BREAKS, `entry ${i}`)
+    assert.doesNotMatch(line, /#/, `entry ${i}`)
     assert.deepEqual(JSON.parse(line), runs[i], `entry ${i}`)
   }
   assert.doesNotMatch(lines[0], LINE_BREAKS)

@@ -35,13 +35,14 @@ a UTC time, and fetches nothing from the home.
 
 ## Consequences
 
-- Positive: nothing in this repository writes the count, and the Worker's code sits in the repository of the one page
-  that reads its statistics file, Agentshed's landing page.
+- Positive: nothing in this repository writes the count, and the Worker's code sits in the repository of the pages
+  that read the statistics files it writes, Agentshed's and JustSnap's landing pages.
 - Negative: a change to either key or to the form of the time the files write needs the watchdog's copies changed in
   this repository too, and until then the watchdog's runs fail.
 - Negative: a push to the home's default branch deploys every site there, one that changes only the Worker included.
-- Neutral: the core counts Agentshed's disk images alone, so Transfer's collection, planned as its own ticket, needs a
-  change to the core or a core of its own, and the home can hold either.
+- Neutral: the core counts the macOS disk images of the one app its Worker is set to, JustSnap's as well as Agentshed's.
+  Transfer's collection, planned as its own ticket, also counts Windows installers, so it needs a change to the core or
+  a core of its own, and the home can hold either.
 
 ## Sources
 

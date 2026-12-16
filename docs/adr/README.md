@@ -18,8 +18,8 @@ ADR conventions for this repository:
   of another ADR, a spec or a skill (point to it instead); options about how to record the decision.
 - **Length**: at most 5,000 characters, the title and the status line excluded. An entry over it first moves out what
   is never in an entry, and one still over is split by decision.
-- **Status**: Proposed (the direction is set, the evidence is not yet in) or Accepted (with the date the decision in
-  force was confirmed by the owner).
+- **Status**: Accepted alone, with the date the decision in force was confirmed by the owner. What is decided while
+  evidence is still missing is Accepted too, and the missing evidence is a negative consequence.
 - **Edited in place**: an entry states only the decision in force, and a decision that changes edits its entry rather
   than opening a new one. A change to what an entry chose, rejected or accepts as a consequence is confirmed by the
   owner before it is written: the abandoned approach becomes a rejected option with its reason, and the date moves to
