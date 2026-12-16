@@ -125,6 +125,13 @@ export const en: Locale = {
     archivedNote: (days, earliest) =>
       `For ${days} of those days (earliest ${earliest}) the source session files have already been auto-cleaned by the agent, so the numbers come from the local archive (hatched bars)`,
     byModel: 'By model (across projects; the Codex side approximates each session’s main model)',
+    byProject: 'By project',
+    moreRows: (n) => `${n} more`,
+    fewerRows: 'Show less',
+    notAProject: 'Not in the project list',
+    unknownDirectory: 'Unregistered directories',
+    unknownDirectoryTip:
+      'The directories of these sessions are registered as no project, and their records do not say which they are: they can only be counted together',
     undetected: 'Not detected',
     unreadableConversations: (n) => `${n} ${plural('en', n, { one: 'conversation', other: 'conversations' })} couldn’t be read`,
     unreadableTip: 'agy may have changed its conversation format in an update; their usage is not counted',

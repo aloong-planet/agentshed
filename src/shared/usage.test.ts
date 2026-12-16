@@ -52,11 +52,11 @@ function real(side: AgentSide, day: string, o: { input?: number; output?: number
 /** The fixture the identity assertions run over: three sides, several models, a spread of days */
 const ROWS: UsageRow[] = [
   real('claude', dayBack(0), { input: 100, output: 50, cacheRead: 7000, cacheWrite: 300, model: 'claude-fable-5' }),
-  real('claude', dayBack(3), { input: 20, output: 10, model: 'claude-opus-5' }),
+  real('claude', dayBack(3), { input: 20, output: 10, model: 'claude-opus-5', projectKey: '/q' }),
   real('claude', dayBack(9), { input: 5, output: 5, cacheRead: 90, model: 'claude-fable-5' }),
   real('codex', dayBack(0), { input: 40, output: 12, cacheRead: 400, model: 'gpt-5.6-sol' }),
   real('codex', dayBack(20), { input: 7, output: 3, model: 'gpt-5.6-sol' }),
-  real('grok', dayBack(1), { input: 60, output: 8, cacheRead: 150, model: 'grok-4.6-build' }),
+  real('grok', dayBack(1), { input: 60, output: 8, cacheRead: 150, model: 'grok-4.6-build', projectKey: '' }),
   real('grok', dayBack(45), { input: 11, output: 2, model: 'grok-4.5-build' })
 ]
 
@@ -66,9 +66,9 @@ describe('window slicing', () => {
   it('the fourth window uses the selected span for totals, sides, composition and models', () => {
     const anchor = new Date(2026, 2, 31, 12).getTime()
     const rows = [
-      real('claude', '2026-03-31', { input: 7, cacheWrite: 3, output: 2, model: 'recent' }),
-      real('codex', '2026-01-31', { input: 20, cacheRead: 3, model: 'older' }),
-      real('grok', '2026-01-01', { input: 44, model: 'oldest' }),
+      real('claude', '2026-03-31', { input: 7, cacheWrite: 3, output: 2, model: 'recent', projectKey: '/a' }),
+      real('codex', '2026-01-31', { input: 20, cacheRead: 3, model: 'older', projectKey: '/b' }),
+      real('grok', '2026-01-01', { input: 44, model: 'oldest', projectKey: '/b' }),
       real('claude', '2025-12-31', { input: 100 }),
       real('claude', '2026-04-01', { input: 200 }),
       real('claude', '', { input: 300 })
@@ -82,7 +82,8 @@ describe('window slicing', () => {
         { side: 'grok', model: 'oldest', total: 44 },
         { side: 'codex', model: 'older', total: 23 },
         { side: 'claude', model: 'recent', total: 12 }
-      ]
+      ],
+      byProject: [{ projectKey: '/b', total: 67 }, { projectKey: '/a', total: 12 }]
     })
     expect(sliceUsage(rows, 'all', anchor, days(90)).total).toBe(679)
     expect(sliceUsage(rows, 'today', anchor, days(90)).total).toBe(12)
@@ -119,6 +120,7 @@ describe('window slicing', () => {
     expect(c.uncachedInput + c.output + c.cacheRead).toBe(s.total)
     expect(Object.values(s.bySide).reduce((a, b) => a + b, 0)).toBe(s.total)
     expect(s.byModel.reduce((a, m) => a + m.total, 0)).toBe(s.total)
+    expect(s.byProject.reduce((a, p) => a + p.total, 0)).toBe(s.total)
   })
 
   it('all equals the side totals the projections report, so the four cards cannot disagree (G7)', () => {
@@ -203,6 +205,29 @@ describe('window slicing', () => {
     const s = sliceUsage(rows, 'all', ANCHOR)
     expect(s.total).toBe(7)
     expect(s.byModel).toEqual([])
+  })
+
+  // token-stats::REQ-009/AC-02, token-stats::REQ-009/AC-03
+  it('each directory is one row across sides, largest first, and no usage in the window falls outside the rows', () => {
+    const rows = [
+      real('claude', dayBack(0), { input: 1, output: 2, cacheRead: 30, cacheWrite: 4, projectKey: '/small' }),
+      real('codex', dayBack(0), { input: 60, projectKey: '/shared' }),
+      real('antigravity', dayBack(0), { cacheRead: 40, projectKey: '/shared' }),
+      // A record naming no model is in no model row, and is still its directory's usage (A6)
+      real('claude', dayBack(0), { input: 5, model: '', projectKey: '/shared' }),
+      real('claude', dayBack(0), { input: 50, projectKey: '' }),
+      real('claude', dayBack(0), { projectKey: '/nothing' }),
+      // On record with no day, so in all history alone (G7)
+      real('claude', '', { input: 500, projectKey: '/small' })
+    ]
+    const today = sliceUsage(rows, 'today', ANCHOR)
+    expect(today.byProject).toEqual([
+      { projectKey: '/shared', total: 105 },
+      { projectKey: '', total: 50 },
+      { projectKey: '/small', total: 37 }
+    ])
+    expect(today.total).toBe(192)
+    expect(sliceUsage(rows, 'all', ANCHOR).byProject[0]).toEqual({ projectKey: '/small', total: 537 })
   })
 
   it('every window is declared, so adding one cannot silently inherit "all"', () => {

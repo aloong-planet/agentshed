@@ -579,10 +579,11 @@ test('three sides on one day segment together, and one project mixes all three s
   await close(l)
 })
 
-test('the time window drives all four regions at once: side figures, composition, model rows and the dimmed span', async () => {
+test('the time window drives every region at once: side figures, composition, model rows, project rows and the dimmed span', async () => {
   // The failure this guards against is **partial** propagation — some figures following the selection
-  // and others staying on the previous window. Reading the four regions one at a time would pass on a
-  // page that is internally inconsistent, so each snapshot takes all four in a single pass (spec G3).
+  // and others staying on the previous window. Reading the regions one at a time would pass on a
+  // page that is internally inconsistent, so each snapshot takes them all in a single pass (spec G3,
+  // token-stats::REQ-009/AC-05).
   const home = mkUsageHome()
   // A brisk rescan interval for the G13 check at the end: the automatic scan is the only refresh path
   // since the manual control was removed (2026-08-23)
@@ -599,6 +600,8 @@ test('the time window drives all four regions at once: side figures, composition
     bars: number
     selected: string
     modelTitle: string
+    projects: string[]
+    projectTitle: string
   }> =>
     win.evaluate(() => {
       const txt = (sel: string): string[] =>
@@ -610,9 +613,11 @@ test('the time window drives all four regions at once: side figures, composition
         dimmed: document.querySelectorAll('.chart .col.out').length,
         bars: document.querySelectorAll('.chart .col').length,
         selected: (document.querySelector('.tot-c.on .k')?.textContent ?? '').trim(),
-        // The heading that belongs to the model rows, taken structurally: the first .grp-t in the
+        // The heading that belongs to each list, taken structurally: the first .grp-t in the
         // pane is the trend chart's title, so an ordinal selector reads the wrong element
-        modelTitle: (document.querySelector('.models')?.previousElementSibling?.textContent ?? '').trim()
+        modelTitle: (document.querySelector('.models')?.previousElementSibling?.textContent ?? '').trim(),
+        projects: txt('.project-rows .m .num'),
+        projectTitle: (document.querySelector('.project-rows')?.previousElementSibling?.textContent ?? '').trim()
       }
     })
 
@@ -653,6 +658,9 @@ test('the time window drives all four regions at once: side figures, composition
   expect(d7.comp, 'the composition follows the window').not.toEqual(all.comp)
   expect(d7.models, 'the model rows follow the window').not.toEqual(all.models)
   expect(d7.modelTitle, 'the by-model heading names the selected window').toContain(d7.selected)
+  expect(d7.projects.length, 'the fixture must have a project row today').toBeGreaterThan(0)
+  expect(d7.projects, 'the project rows follow the window').not.toEqual(all.projects)
+  expect(d7.projectTitle, 'the by-project heading names the selected window').toContain(d7.selected)
 
   // And the selection survives leaving and returning to the tab (G11) — the side figures are rendered
   // outside the tab, so they must still be on the selected window when it is not visible
@@ -674,6 +682,7 @@ test('the time window drives all four regions at once: side figures, composition
   expect(composed.selected, 'and the window itself is untouched by the side filter').toBe(d7.selected)
   expect(composed.sides, 'the figures above the chart stay across all sides — the filter is the chart’s')
     .toEqual(d7.sides)
+  expect(composed.projects, 'and so do the project rows').toEqual(d7.projects)
   await win.locator(SIDE_SWITCH).nth(0).click()
 
   // A refresh must not drop the selection (G13). The automatic backstop fires on a timer the user did
@@ -693,6 +702,129 @@ test('the time window drives all four regions at once: side figures, composition
   expect(afterRefresh.dimmed, 'and the chart is still scoped to it').toBe(29)
 
   await win.screenshot({ path: 'e2e-out/token-window-today.png' })
+})
+
+/**
+ * The two usage lists side by side (token-stats::REQ-009). The usage comes from an archive file, so that twelve models
+ * and twelve directories cost no session files; the case above reads the project rows off a real scan.
+ */
+test('usage by model and by project: ten rows each, and an opened list scrolls in the height it had (token-stats::REQ-009)', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'agentshed-e2e-by-project-'))
+  const registered = ['Alpha', 'work/Service'].map((p) => join(home, p))
+  for (const p of registered) mkdirSync(p, { recursive: true })
+  const registry = (paths: string[]): void =>
+    writeFileSync(join(home, '.claude.json'), JSON.stringify({ projects: Object.fromEntries(paths.map((p) => [p, {}])) }))
+  registry(registered)
+  const day = (n: number): string => {
+    const d = localDayOffset(n)
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((v) => String(v).padStart(2, '0')).join('-')
+  }
+  // From most to least: 12k, 11k, … 1k. The third has no known directory, the fourth shares the second's name
+  const dirs = [...registered.map((p) => p.toLowerCase()), '', '/tmp/mirror/service', ...Array.from({ length: 8 }, (_, i) => `/tmp/probe-${i + 5}`)]
+  const row = (d: string, projectKey: string, model: string, total: number): object =>
+    ({ day: d, side: 'codex', projectKey, model, input: total, output: 0, cacheRead: 0, cacheWrite: 0, total })
+  const userData = makeUserData()
+  writeFileSync(join(userData, 'usage-archive.json'), JSON.stringify({
+    version: 1,
+    rows: [
+      ...dirs.map((d, i) => row(day(3), d, `gpt-${i + 1}`, (12 - i) * 1000)),
+      // All history also holds a thirteenth directory, so the two windows differ while both fold
+      row(day(60), '/tmp/long-ago', 'gpt-1', 500)
+    ]
+  }))
+  const l = await launchWindow(home, { AGENTSHED_RESCAN_MS: '250' }, userData)
+  const { app, win } = l
+  const models = win.locator('.models')
+  const projects = win.locator('.project-rows')
+  const fold = win.locator('.usage-fold')
+  const texts = (names: Locator): Promise<string[]> => names.evaluateAll((els) => els.map((e) => e.textContent ?? ''))
+  /** Where the lists, their first rows' bars and figures, and their fold controls are */
+  const places = (): Promise<number[][]> =>
+    win.locator('.usage-lists').evaluate((g) => {
+      const round = (e: Element): number[] => {
+        const r = e.getBoundingClientRect()
+        return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10)
+      }
+      return ['.models', '.project-rows'].flatMap((list) => [
+        round(g.querySelector(list)!).slice(1, 2).concat(round(g.querySelector(list)!)[3]),
+        round(g.querySelector(`${list} .tr`)!),
+        round(g.querySelector(`${list} .num`)!),
+        round(g.querySelector(`${list} + .usage-fold button`)!).slice(0, 2)
+      ])
+    })
+  try {
+    await expect(projects.locator('.m')).toHaveCount(10)
+    await expect(models.locator('.m')).toHaveCount(10)
+    // AC-01, AC-03, AC-04
+    expect(await texts(projects.locator('.num'))).toEqual(['12k', '11k', '10k', '9k', '8k', '7k', '6k', '5k', '4k', '3k'])
+    const homeName = home.split('/').at(-1)
+    expect((await texts(projects.locator('.nm2'))).slice(0, 5))
+      .toEqual(['Alpha', `Service · ${homeName}/work`, 'Unregistered directories', 'service · tmp/mirror', 'probe-5'])
+    await expect(projects.locator('.nm2').nth(1)).toHaveAttribute('title', registered[1])
+    await expect(projects.locator('.nm2').nth(2)).toHaveAttribute('title', /can only be counted together$/)
+    await expect(projects.locator('.nm2').nth(3)).toHaveAttribute('title', '/tmp/mirror/service\nNot in the project list')
+    await expect(fold).toHaveText(['2 more', '3 more'])
+
+    for (const width of [1240, 800]) {
+      await app.evaluate(({ BrowserWindow }, w) => { BrowserWindow.getAllWindows()[0].setContentSize(w, 800) }, width)
+      await expect.poll(() => win.evaluate(() => window.innerWidth)).toBe(width)
+      // In view first: a click scrolls the page to a control that is not, which would read as the lists moving
+      await fold.nth(1).locator('button').scrollIntoViewIfNeeded()
+      const closed = await places()
+      const [modelList, , , , projectList] = closed
+      expect(projectList, `the two lists stand side by side, level and of one height, at ${width}`).toEqual(modelList)
+
+      // AC-06: the opened list holds every row in the height of ten, and moves nothing
+      await fold.nth(1).locator('button').click()
+      await expect(projects.locator('.m')).toHaveCount(13)
+      await expect(fold).toHaveText(['2 more', 'Show less'])
+      await expect(models.locator('.m'), 'the other list stays as it was').toHaveCount(10)
+      expect(await places(), `nothing moved at ${width}`).toEqual(closed)
+      const button = fold.nth(1).locator('button')
+      await expect(button).toHaveAttribute('aria-expanded', 'true')
+
+      // AC-08: the keyboard reaches the rows below
+      await projects.focus()
+      await win.keyboard.press('End')
+      await expect(projects.locator('.m').last()).toBeInViewport({ ratio: 1 })
+      await expect(projects.locator('.m').last()).toContainText('long-ago')
+
+      await button.click()
+      await expect(projects.locator('.m')).toHaveCount(10)
+      await expect(projects.locator('.m').first()).toBeInViewport({ ratio: 1 })
+      expect(await places(), `and closing it moves nothing at ${width}`).toEqual(closed)
+      await expect(button).toHaveAttribute('aria-expanded', 'false')
+    }
+
+    // AC-07: a new snapshot leaves the open list where it was scrolled; another window takes it to the top, still open
+    await fold.nth(1).locator('button').click()
+    const scrolled = (): Promise<number> => projects.evaluate((e) => e.scrollTop)
+    await projects.evaluate((e) => { e.scrollTop = 30 })
+    const late = join(home, 'late')
+    mkdirSync(late)
+    registry([...registered, late])
+    await expect(win.locator('.pane-head .stats .stat').first()).toContainText('3 projects')
+    expect(await scrolled()).toBe(30)
+    await win.locator('.tot-c').nth(2).click()
+    await expect(projects.locator('.m')).toHaveCount(12)
+    expect(await scrolled()).toBe(0)
+    await expect(fold).toHaveText(['2 more', 'Show less'])
+
+    // A window without usage says so in each list, with nothing to open; the list is open again in a window with more
+    await win.locator('.tot-c').nth(1).click()
+    await expect(models).toHaveText('No usage in the selected window')
+    await expect(projects).toHaveText('No usage in the selected window')
+    await expect(fold).toHaveText(['', ''])
+    await win.locator('.tot-c').nth(0).click()
+    await expect(projects.locator('.m')).toHaveCount(13)
+
+    await win.locator('.pane-head .tabs .tab', { hasText: 'Skills' }).click()
+    await win.locator('.pane-head .tabs .tab', { hasText: 'Token' }).click()
+    await expect(fold).toHaveText(['2 more', '3 more'])
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeWindow(l, home)
+  }
 })
 
 test('leaving Projects resets Overview\'s window: a search hit arrives on the default, by the rail and by the menu, and so does the way back from the menu\'s Settings (token-stats G11)', async () => {

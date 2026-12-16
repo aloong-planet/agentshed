@@ -55,9 +55,9 @@ see [appearance](appearance.md) (the rail's settings dimension).
   scan answers.
 - A4 First scan of this launch not finished and no usable saved snapshot → the page renders a
   **skeleton**: the page's real structure with its static labels rendered (title, time-window card
-  labels, side-card names, tab labels, trend title) and a placeholder block in every data slot — card
-  values, side figures and their secondary rows, the trend chart with its axis and legend, the
-  rows by model and by project. A scanning hint (spinner + copy) sits **inline in the title row**.
+  labels, side-card names, tab labels, trend title, the headings of the usage by model and by project)
+  and a placeholder block in every data slot — card values, side figures and their secondary rows, the
+  trend chart with its axis and legend, the rows by model and by project. A scanning hint (spinner + copy) sits **inline in the title row**.
 - A4a The skeleton is non-interactive: time-window cards, tabs and every other control under the
   page header refuse pointer input, and nothing shows a hover or selected affordance beyond a muted
   default-tab marker. The rail stays live — settings and the projects dimension both work. Changing

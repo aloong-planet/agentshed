@@ -567,7 +567,8 @@ by-project list.
 
 - token-stats::REQ-009/AC-01: Below the trend, two lists stand side by side at every supported window width: usage by
   model on the left, usage by project on the right. A row has a name, a bar in proportion to the largest row of its
-  own list, and its tokens; the rows run from most tokens to fewest. Neither list shows a cost.
+  own list, and its tokens; the rows run from most tokens to fewest. A model's tooltip is its whole name. Neither
+  list shows a cost.
 - token-stats::REQ-009/AC-02: The by-project list has one row for each directory with usage in the selected window,
   whether or not the directory is a project (CONTEXT.md, Project). Its figure is the directory's effective usage
   (G6) in the window across every side, cache and subagent sessions included, so the rows of the list add up to the

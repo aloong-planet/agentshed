@@ -262,35 +262,47 @@ export function AgentsSkeleton(): JSX.Element {
           <SkLine w={64} h={9} />
           <SkLine w={90} h={9} />
         </div>
-        <div className="grp-t">
-          <SkLine w={260} h={8} />
-        </div>
-        {/* The row count is nominal — the model count is unknown until the scan lands (A4b) */}
-        <div className="models">
-          {[150, 120, 135, 100, 128].map((w, i) => (
-            <div key={i} className="m">
-              <span className="nm2 mono">
-                <SkLine w={w} h={9} d={i * 0.12} />
-              </span>
-              <span className="tr">
-                <span
-                  className="sk-ph sk-ph-deep"
-                  style={{
-                    display: 'block',
-                    height: '100%',
-                    width: `${[88, 64, 42, 20, 12][i]}%`,
-                    borderRadius: 4,
-                    animationDelay: `${i * 0.12}s`
-                  }}
-                />
-              </span>
-              <span className="num">
-                <SkLine w={40} h={9} d={i * 0.12} />
-              </span>
-            </div>
-          ))}
+        {/* The row counts are nominal — how many models and projects there are is unknown until the scan lands (A4b) */}
+        <div className="usage-lists">
+          <UsageRowsPh cls="models" title={t.token.byModelIn(t.agents.byModel, label('all'))} names={[150, 120, 135, 100, 128]} />
+          <UsageRowsPh cls="project-rows" title={t.token.byModelIn(t.agents.byProject, label('all'))} names={[70, 96, 84, 110, 62]} />
         </div>
       </div>
     </div>
+  )
+}
+
+/** One of the two usage lists: its heading in words, as a column can wrap it onto a second line and the rows must not
+ *  move on fill (A4b), its rows, and the empty cell of its fold line */
+function UsageRowsPh({ cls, title, names }: { cls: string; title: string; names: number[] }): JSX.Element {
+  return (
+    <>
+      <div className="grp-t">{title}</div>
+      <div className={cls}>
+        {names.map((w, i) => (
+          <div key={i} className="m">
+            <span className="nm2 mono">
+              <SkLine w={w} h={9} d={i * 0.12} />
+            </span>
+            <span className="tr">
+              <span
+                className="sk-ph sk-ph-deep"
+                style={{
+                  display: 'block',
+                  height: '100%',
+                  width: `${[88, 64, 42, 20, 12][i]}%`,
+                  borderRadius: 4,
+                  animationDelay: `${i * 0.12}s`
+                }}
+              />
+            </span>
+            <span className="num">
+              <SkLine w={40} h={9} d={i * 0.12} />
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="usage-fold" />
+    </>
   )
 }

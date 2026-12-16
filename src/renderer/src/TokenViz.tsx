@@ -4,7 +4,7 @@
 // only in the grouping key.
 import { BarTip } from './BarTip'
 import { useTrendChoice } from './TrendChoice'
-import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import type { ModelUsage, TokenStats, UsageRow } from '@shared/domain'
 import { sliceUsage, USAGE_WINDOWS, windowStart, type UsageSlice, type UsageWindow } from '@shared/usage'
 
@@ -382,6 +382,39 @@ function renderAxisInto(
     .join('')
 }
 
+/** One row of a usage list: a name, a bar in proportion to the list's largest row, and the figure */
+export function BarRow({ cls, mono, name, title, total, max }: {
+  cls: string
+  mono?: boolean
+  name: ReactNode
+  title?: string
+  total: number
+  max: number
+}): JSX.Element {
+  return (
+    <div className={`m ${cls}`}>
+      <span className={mono ? 'nm2 mono' : 'nm2'} title={title}>{name}</span>
+      <span className="tr">
+        <i style={{ width: `${Math.max(1, Math.round((total / max) * 100))}%` }} />
+      </span>
+      <span className="num">{fmtTok(total)}</span>
+    </div>
+  )
+}
+
+export function ModelRow({ model, max, title }: { model: ModelUsage; max: number; title?: string }): JSX.Element {
+  return (
+    <BarRow
+      cls={PROVIDER_CLASS[providerOf(model.model)] ?? 'other'}
+      mono
+      name={model.model}
+      title={title}
+      total={model.total}
+      max={max}
+    />
+  )
+}
+
 /** Takes the models of whichever window is selected, not the whole-history projection (G3) */
 export function ModelBars({ models }: { models: ModelUsage[] }): JSX.Element {
   const t = useDict()
@@ -390,13 +423,7 @@ export function ModelBars({ models }: { models: ModelUsage[] }): JSX.Element {
   return (
     <div className="models">
       {models.map((m) => (
-        <div className={`m ${PROVIDER_CLASS[providerOf(m.model)] ?? 'other'}`} key={`${m.side}:${m.model}`}>
-          <span className="nm2 mono">{m.model}</span>
-          <span className="tr">
-            <i style={{ width: `${Math.max(1, Math.round((m.total / max) * 100))}%` }} />
-          </span>
-          <span className="num">{fmtTok(m.total)}</span>
-        </div>
+        <ModelRow key={`${m.side}:${m.model}`} model={m} max={max} />
       ))}
     </div>
   )
