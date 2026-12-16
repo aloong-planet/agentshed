@@ -131,7 +131,7 @@ export const en: Locale = {
     notAProject: 'Not in the project list',
     unknownDirectory: 'Unregistered directories',
     unknownDirectoryTip:
-      'The directories of these sessions are registered as no project. Agentshed does not tell them apart: their usage is counted together',
+      'Agentshed found no project for the directories of these sessions and does not tell them apart: their usage is counted together',
     undetected: 'Not detected',
     unreadableConversations: (n) => `${n} ${plural('en', n, { one: 'conversation', other: 'conversations' })} couldn’t be read`,
     unreadableTip: 'agy may have changed its conversation format in an update; their usage is not counted',

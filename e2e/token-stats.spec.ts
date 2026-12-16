@@ -14,6 +14,12 @@ import { ERR } from '../src/shared/errors'
 
 const mainErrors = failOnMainErrors()
 
+const dateKey = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+/** A row of the usage archive on the Codex side, `daysAgo` days back */
+const archiveRow = (daysAgo: number, projectKey: string, model: string, total: number): object =>
+  ({ day: dateKey(localDayOffset(daysAgo)), side: 'codex', projectKey, model, input: total, output: 0, cacheRead: 0, cacheWrite: 0, total })
+
 test('the archive: a seeded historical archive file → the trend includes an archived span with a note, and the main process reports no errors', async () => {
   // Build a historical row whose source file is long gone (simulating the state after the agent cleaned up
   // old sessions)
@@ -713,21 +719,21 @@ test('usage by model and by project: ten rows each, and an opened list scrolls i
   const registered = ['Alpha', 'work/Service'].map((p) => join(home, p))
   for (const p of registered) mkdirSync(p, { recursive: true })
   writeFileSync(join(home, '.claude.json'), JSON.stringify({ projects: Object.fromEntries(registered.map((p) => [p, {}])) }))
-  const day = (n: number): string => {
-    const d = localDayOffset(n)
-    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((v) => String(v).padStart(2, '0')).join('-')
-  }
+  // Today's only reply has no usage of its own (A9): its model gets no row, in a window without usage or in any other
+  const at = (daysAgo: number): string => localDayOffset(daysAgo).toISOString()
+  writeWithDirs(join(home, '.claude', 'projects', registered[0].replace(/[^a-zA-Z0-9]/g, '-'), 'a.jsonl'), [
+    { type: 'user', timestamp: at(0), message: { role: 'user', content: 'A question' } },
+    { type: 'assistant', timestamp: at(0), message: { model: 'claude-fable-5', usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }
+  ].map((l) => JSON.stringify(l)).join('\n') + '\n')
   // From most to least: 12k, 11k, … 1k. The third has no known directory, the fourth shares the second's name
   const dirs = [...registered.map((p) => p.toLowerCase()), '', '/tmp/mirror/service', ...Array.from({ length: 8 }, (_, i) => `/tmp/probe-${i + 5}`)]
-  const row = (d: string, projectKey: string, model: string, total: number): object =>
-    ({ day: d, side: 'codex', projectKey, model, input: total, output: 0, cacheRead: 0, cacheWrite: 0, total })
   const userData = makeUserData()
   writeFileSync(join(userData, 'usage-archive.json'), JSON.stringify({
     version: 1,
     rows: [
-      ...dirs.map((d, i) => row(day(3), d, `gpt-${i + 1}`, (12 - i) * 1000)),
+      ...dirs.map((d, i) => archiveRow(3, d, `gpt-${i + 1}`, (12 - i) * 1000)),
       // All history also holds a thirteenth directory, so the two windows differ while both fold
-      row(day(60), '/tmp/long-ago', 'gpt-1', 500)
+      archiveRow(60, '/tmp/long-ago', 'gpt-1', 500)
     ]
   }))
   const l = await launchWindow(home, { AGENTSHED_RESCAN_MS: '250' }, userData)
@@ -759,7 +765,7 @@ test('usage by model and by project: ten rows each, and an opened list scrolls i
     expect((await texts(projects.locator('.nm2'))).slice(0, 5))
       .toEqual(['Alpha', `Service · ${homeName}/work`, 'Unregistered directories', 'service · tmp/mirror', 'probe-5'])
     await expect(projects.locator('.nm2').nth(1)).toHaveAttribute('title', registered[1])
-    await expect(projects.locator('.nm2').nth(2)).toHaveAttribute('title', /their usage is counted together$/)
+    await expect(projects.locator('.nm2').nth(2)).toHaveAttribute('title', /^Agentshed found no project for .* counted together$/)
     await expect(projects.locator('.nm2').nth(3)).toHaveAttribute('title', '/tmp/mirror/service\nNot in the project list')
     await expect(models.locator('.nm2').first()).toHaveAttribute('title', 'gpt-1')
     await expect(fold).toHaveText(['2 more', '3 more'])
@@ -812,8 +818,7 @@ test('usage by model and by project: ten rows each, and an opened list scrolls i
     await win.getByRole('group', { name: 'Trend days', exact: true }).getByRole('button', { name: '90', exact: true }).click()
     await expect(win.locator('.chart .col')).toHaveCount(90)
     expect(await scrolled()).toBe(30)
-    const at = localDayOffset(20).toISOString()
-    const line = (type: string, payload: object): string => JSON.stringify({ timestamp: at, type, payload })
+    const line = (type: string, payload: object): string => JSON.stringify({ timestamp: at(20), type, payload })
     writeWithDirs(join(home, '.codex', 'sessions', '2026', '01', '01', 'rollout-019fb0c0-2222-7af3-af7d-8505cedf1ec2.jsonl'), [
       line('session_meta', { cwd: '/tmp/probe-5' }),
       line('turn_context', { model: 'gpt-1', cwd: '/tmp/probe-5' }),
@@ -826,6 +831,14 @@ test('usage by model and by project: ten rows each, and an opened list scrolls i
     await expect(projects.locator('.m')).toHaveCount(12)
     expect(await scrolled()).toBe(0)
     await expect(fold).toHaveText(['2 more', 'Show less'])
+
+    // The fourth card's window is the trend's, so a trend choice changes the list's rows and heading, not its scroll
+    await win.locator('.tot-c').nth(3).click()
+    await expect(projects.locator('.m')).toHaveCount(13)
+    await projects.evaluate((e) => { e.scrollTop = 30 })
+    await win.getByRole('group', { name: 'Trend days', exact: true }).getByRole('button', { name: '60', exact: true }).click()
+    await expect(projects.locator('.m')).toHaveCount(12)
+    expect(await scrolled()).toBe(30)
 
     // A window without usage says so in each list, with nothing to open; the list is open again in a window with more
     await win.locator('.tot-c').nth(1).click()
@@ -846,24 +859,19 @@ test('usage by model and by project: ten rows each, and an opened list scrolls i
 
 test('usage by model and by project: a window of ten rows has no control, usage without a model is told from no usage, names are plain text, and the project bars take the theme (token-stats::REQ-009)', async () => {
   const home = mkEmptyProjectHome()
-  const day = (n: number): string => {
-    const d = localDayOffset(n)
-    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((v) => String(v).padStart(2, '0')).join('-')
-  }
-  const row = (d: string, projectKey: string, model: string, total: number): object =>
-    ({ day: d, side: 'codex', projectKey, model, input: total, output: 0, cacheRead: 0, cacheWrite: 0, total })
   const markup = '<img src=x onerror=document.title=1>'
   const userData = makeUserData()
   writeFileSync(join(userData, 'usage-archive.json'), JSON.stringify({
     version: 1,
     rows: [
-      // Today's usage names no model
-      row(day(0), `/tmp/${markup}`, '', 90_000),
+      // Today's usage names no model, and the one model of today has none
+      archiveRow(0, `/tmp/${markup}`, '', 90_000),
+      archiveRow(0, `/tmp/${markup}`, 'gpt-idle', 0),
       // The week holds ten directories and ten models
-      row(day(3), `/tmp/${markup}`, markup, 90_000),
-      ...Array.from({ length: 9 }, (_, i) => row(day(3), `/tmp/week-${i}`, `gpt-${i}`, 9_000 - i)),
+      archiveRow(3, `/tmp/${markup}`, markup, 90_000),
+      ...Array.from({ length: 9 }, (_, i) => archiveRow(3, `/tmp/week-${i}`, `gpt-${i}`, 9_000 - i)),
       // And all history an eleventh of each
-      row(day(60), '/tmp/long-ago', 'gpt-long-ago', 500)
+      archiveRow(60, '/tmp/long-ago', 'gpt-long-ago', 500)
     ]
   }))
   const l = await launchWindow(home, {}, userData)
@@ -1395,8 +1403,6 @@ for (const [span, cache] of [[30, undefined], [60, 'broken'], [90, '{"version":-
 // month turning while the app is open. e2e/lifecycle.spec.ts turns the display day with days shown, and the bars of
 // every unit are built from that same day.
 
-const dateKey = (d: Date): string =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const unit = (win: Page, name: 'Day' | 'Week' | 'Month') =>
   win.getByRole('group', { name: 'Trend grouping', exact: true }).getByRole('button', { name, exact: true })
 /** Local noon, `weeks` back from this week's Monday and then `days` on */

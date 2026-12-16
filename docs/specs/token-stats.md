@@ -567,15 +567,15 @@ by-project list.
 
 - token-stats::REQ-009/AC-01: Below the trend, two lists stand side by side at every supported window width: usage by
   model on the left, usage by project on the right. A row has a name, a bar in proportion to the largest row of its
-  own list, and its tokens; the rows run from most tokens to fewest. A model's tooltip is its whole name. Neither
-  list shows a cost.
+  own list, and its tokens; the rows run from most tokens to fewest, with none for a model at 0. A model's tooltip is
+  its whole name. Neither list shows a cost.
 - token-stats::REQ-009/AC-02: The by-project list has one row for each directory with usage in the selected window,
   whether or not the directory is a project (CONTEXT.md, Project). Its figure is the directory's effective usage
   (G6) in the window across every side, cache and subagent sessions included, so the rows of the list add up to the
   window's total.
 - token-stats::REQ-009/AC-03: The usage whose directory is not known is one row, "Unregistered directories", placed
-  by its figure like any other. Its tooltip says that these sessions' directories are registered as no project, and
-  that Agentshed does not tell them apart and counts their usage together.
+  by its figure like any other. Its tooltip says that Agentshed found no project for these sessions' directories and
+  counts their usage together.
 - token-stats::REQ-009/AC-04: A row is named by the last part of its directory's path. Rows of the list that would
   share a name, letter case aside, each add the two path parts above it, in the secondary text colour. The tooltip
   gives the whole path, and on a directory that is not a project a second line, "Not in the project list". A project's

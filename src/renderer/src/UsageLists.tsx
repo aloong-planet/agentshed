@@ -13,14 +13,16 @@ export function UsageLists({ slice, projects, window: win }: { slice: UsageSlice
   const t = useDict()
   const winLabel = useWindowLabel()
   const named = useMemo(() => nameProjectUsage(slice.byProject, projects), [slice.byProject, projects])
-  const maxModel = Math.max(1, ...slice.byModel.map((m) => m.total))
+  // A model whose every reply has zero figures (token-stats A9) has no usage to list, as a directory has none (AC-01)
+  const models = slice.byModel.filter((m) => m.total > 0)
+  const maxModel = Math.max(1, ...models.map((m) => m.total))
   const maxProject = Math.max(1, ...named.map((p) => p.total))
   // Usage that names no model counts in the window and in no row of the by-model list (token-stats A6, AC-05)
   const noModels = slice.total > 0 ? t.token.noModelData : t.token.noUsageInWindow
   return (
     <div className="usage-lists">
       <FoldedList cls="models" empty={noModels} title={t.token.byModelIn(t.agents.byModel, winLabel(win))} window={win}>
-        {slice.byModel.map((m) => (
+        {models.map((m) => (
           <ModelRow key={`${m.side}:${m.model}`} model={m} max={maxModel} title={m.model} />
         ))}
       </FoldedList>
