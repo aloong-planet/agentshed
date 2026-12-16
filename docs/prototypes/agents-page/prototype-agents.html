@@ -136,6 +136,8 @@
   .more-row[hidden]{display:none}
   .m .tr{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
   .m .tr i{display:block;height:100%;background:var(--accent)}
+  /* A project has no colour of its own: the accent, lightened toward the track so it weighs less than the models' */
+  #projects .tr i{background:color-mix(in srgb,var(--accent) 60%,var(--line))}
   .m .num{width:70px;text-align:right;font-variant-numeric:tabular-nums;font-size:11.5px;color:var(--text-2)}
   /* The component tabs (Subagents/Memory/Plugins expansions) */
   .it.row-btn{cursor:pointer}
