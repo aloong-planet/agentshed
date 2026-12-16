@@ -181,7 +181,7 @@ export const zh = {
     fewerRows: '收起',
     notAProject: '不在项目列表里',
     unknownDirectory: '未登记的目录',
-    unknownDirectoryTip: '这些会话的目录没有登记为项目,记录里也认不出是哪个目录:只能合在一起计',
+    unknownDirectoryTip: '这些会话的目录没有登记为项目。Agentshed 没有把它们区分开:用量合在一起计',
     undetected: '未检测到',
     // The Antigravity side card's third line when the scan left conversations unread (agents-overview::REQ-003/AC-02)
     unreadableConversations: (n: number) => `${n} 个对话读不出`,

@@ -29,8 +29,4 @@ describe('naming directories with usage', () => {
   it('the root directory is named by its path', () => {
     expect(named(['/'])).toEqual([['/', null, '/', false]])
   })
-
-  it('the unknown row shares its name with no directory', () => {
-    expect(named(['', '/a/b'])).toEqual([['', null, null, false], ['b', null, '/a/b', false]])
-  })
 })

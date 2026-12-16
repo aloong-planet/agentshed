@@ -574,14 +574,15 @@ by-project list.
   (G6) in the window across every side, cache and subagent sessions included, so the rows of the list add up to the
   window's total.
 - token-stats::REQ-009/AC-03: The usage whose directory is not known is one row, "Unregistered directories", placed
-  by its figure like any other. Its tooltip says that these sessions' directories are registered as no project, that
-  their records do not say which they are, and that they can only be counted together.
+  by its figure like any other. Its tooltip says that these sessions' directories are registered as no project, and
+  that Agentshed does not tell them apart and counts their usage together.
 - token-stats::REQ-009/AC-04: A row is named by the last part of its directory's path. Rows of the list that would
   share a name, letter case aside, each add the two path parts above it, in the secondary text colour. The tooltip
   gives the whole path, and on a directory that is not a project a second line, "Not in the project list". A project's
   path is spelled as the project list spells it, any other directory's in lower case, the form a usage row holds.
 - token-stats::REQ-009/AC-05: Both lists and the window their headings name follow the selected window (G3), and not
-  the trend's side filter (G12). In a window without usage each list says so in a line of its own.
+  the trend's side filter (G12). In a window without usage each list says so; where the window's usage names no model,
+  the by-model list says "No model data yet".
 - token-stats::REQ-009/AC-06: Each list shows its first ten rows and, under them, "N more", N being the number of rows
   left out; a list of ten rows or fewer has no such control. The control opens its own list only. An opened list keeps
   the height of ten rows and scrolls inside it: nothing else on the page moves, and no bar or figure of the list does.

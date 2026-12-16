@@ -15,14 +15,16 @@ export function UsageLists({ slice, projects, window: win }: { slice: UsageSlice
   const named = useMemo(() => nameProjectUsage(slice.byProject, projects), [slice.byProject, projects])
   const maxModel = Math.max(1, ...slice.byModel.map((m) => m.total))
   const maxProject = Math.max(1, ...named.map((p) => p.total))
+  // Usage that names no model counts in the window and in no row of the by-model list (token-stats A6, AC-05)
+  const noModels = slice.total > 0 ? t.token.noModelData : t.token.noUsageInWindow
   return (
     <div className="usage-lists">
-      <FoldedList cls="models" title={t.token.byModelIn(t.agents.byModel, winLabel(win))} window={win}>
+      <FoldedList cls="models" empty={noModels} title={t.token.byModelIn(t.agents.byModel, winLabel(win))} window={win}>
         {slice.byModel.map((m) => (
           <ModelRow key={`${m.side}:${m.model}`} model={m} max={maxModel} title={m.model} />
         ))}
       </FoldedList>
-      <FoldedList cls="project-rows" title={t.token.byModelIn(t.agents.byProject, winLabel(win))} window={win}>
+      <FoldedList cls="project-rows" empty={t.token.noUsageInWindow} title={t.token.byModelIn(t.agents.byProject, winLabel(win))} window={win}>
         {named.map((p) => (
           <ProjectRow key={p.projectKey} project={p} max={maxProject} />
         ))}
@@ -47,7 +49,13 @@ function ProjectRow({ project: p, max }: { project: NamedProjectUsage; max: numb
 }
 
 /** One list: its heading, its first rows, and the line that opens it. Opened, it scrolls in the height it had */
-function FoldedList({ cls, title, window: win, children }: { cls: string; title: string; window: UsageWindow; children: ReactNode[] }): JSX.Element {
+function FoldedList({ cls, title, empty, window: win, children }: {
+  cls: string
+  title: string
+  empty: string
+  window: UsageWindow
+  children: ReactNode[]
+}): JSX.Element {
   const t = useDict()
   const id = useId()
   const [opened, setOpened] = useState(false)
@@ -70,7 +78,7 @@ function FoldedList({ cls, title, window: win, children }: { cls: string; title:
         aria-labelledby={`${id}-title`}
         tabIndex={open ? 0 : undefined}
       >
-        {children.length === 0 ? <div className="none">{t.token.noUsageInWindow}</div> : open ? children : children.slice(0, FOLDED_ROWS)}
+        {children.length === 0 ? <div className="none">{empty}</div> : open ? children : children.slice(0, FOLDED_ROWS)}
       </div>
       <div className="usage-fold">
         {rest > 0 && (

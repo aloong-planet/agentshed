@@ -6,10 +6,10 @@ import { test, expect, type ElectronApplication, type Locator, type Page } from 
 import { closeApp } from './close-app'
 import { AGENT_SIDES } from '../src/shared/validate'
 import { localDayOffset } from './support/dates'
-import { mkUsageHome, mkEmptyProjectHome } from './support/homes'
+import { mkUsageHome, mkEmptyProjectHome, writeWithDirs } from './support/homes'
 import { makeUserData, launch, close, launchWindow, closeWindow, launchAppearance, startApp, failOnMainErrors } from './support/launch'
 import { mkHome, box, body, exits, openHit, clickSearchSessions } from './support/search-home'
-import { effectiveDark } from './support/colors'
+import { effectiveDark, near, rgb, type Rgb } from './support/colors'
 import { ERR } from '../src/shared/errors'
 
 const mainErrors = failOnMainErrors()
@@ -712,9 +712,7 @@ test('usage by model and by project: ten rows each, and an opened list scrolls i
   const home = mkdtempSync(join(tmpdir(), 'agentshed-e2e-by-project-'))
   const registered = ['Alpha', 'work/Service'].map((p) => join(home, p))
   for (const p of registered) mkdirSync(p, { recursive: true })
-  const registry = (paths: string[]): void =>
-    writeFileSync(join(home, '.claude.json'), JSON.stringify({ projects: Object.fromEntries(paths.map((p) => [p, {}])) }))
-  registry(registered)
+  writeFileSync(join(home, '.claude.json'), JSON.stringify({ projects: Object.fromEntries(registered.map((p) => [p, {}])) }))
   const day = (n: number): string => {
     const d = localDayOffset(n)
     return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((v) => String(v).padStart(2, '0')).join('-')
@@ -761,9 +759,16 @@ test('usage by model and by project: ten rows each, and an opened list scrolls i
     expect((await texts(projects.locator('.nm2'))).slice(0, 5))
       .toEqual(['Alpha', `Service · ${homeName}/work`, 'Unregistered directories', 'service · tmp/mirror', 'probe-5'])
     await expect(projects.locator('.nm2').nth(1)).toHaveAttribute('title', registered[1])
-    await expect(projects.locator('.nm2').nth(2)).toHaveAttribute('title', /can only be counted together$/)
+    await expect(projects.locator('.nm2').nth(2)).toHaveAttribute('title', /their usage is counted together$/)
     await expect(projects.locator('.nm2').nth(3)).toHaveAttribute('title', '/tmp/mirror/service\nNot in the project list')
+    await expect(models.locator('.nm2').first()).toHaveAttribute('title', 'gpt-1')
     await expect(fold).toHaveText(['2 more', '3 more'])
+    // A bar is measured against its own list: the second rows hold 11k each, of 12.5k for the models and 12k for the projects
+    const share = (list: Locator): Promise<number> =>
+      list.locator('.tr').nth(1).evaluate((e) => Math.round(e.firstElementChild!.getBoundingClientRect().width / e.getBoundingClientRect().width * 100))
+    expect(await share(models)).toBe(88)
+    expect(await share(projects)).toBe(92)
+    await expect(projects.locator('.above').first(), 'the path above a shared name is in the secondary text colour').toHaveCSS('color', 'rgb(120, 119, 116)')
 
     for (const width of [1240, 800]) {
       await app.evaluate(({ BrowserWindow }, w) => { BrowserWindow.getAllWindows()[0].setContentSize(w, 800) }, width)
@@ -783,8 +788,11 @@ test('usage by model and by project: ten rows each, and an opened list scrolls i
       const button = fold.nth(1).locator('button')
       await expect(button).toHaveAttribute('aria-expanded', 'true')
 
-      // AC-08: the keyboard reaches the rows below
-      await projects.focus()
+      // AC-08: the keyboard reaches the list from its control, and the rows below from the list
+      await button.focus()
+      await win.keyboard.press('Shift+Tab')
+      await expect(projects).toBeFocused()
+      await expect(projects).toHaveCSS('outline', 'rgb(138, 103, 171) solid 2px')
       await win.keyboard.press('End')
       await expect(projects.locator('.m').last()).toBeInViewport({ ratio: 1 })
       await expect(projects.locator('.m').last()).toContainText('long-ago')
@@ -796,14 +804,23 @@ test('usage by model and by project: ten rows each, and an opened list scrolls i
       await expect(button).toHaveAttribute('aria-expanded', 'false')
     }
 
-    // AC-07: a new snapshot leaves the open list where it was scrolled; another window takes it to the top, still open
+    // AC-07: a trend choice and a new snapshot leave the open list where it was scrolled, also when the snapshot puts a
+    // row in view above the others; another window takes it to the top, still open
     await fold.nth(1).locator('button').click()
     const scrolled = (): Promise<number> => projects.evaluate((e) => e.scrollTop)
     await projects.evaluate((e) => { e.scrollTop = 30 })
-    const late = join(home, 'late')
-    mkdirSync(late)
-    registry([...registered, late])
-    await expect(win.locator('.pane-head .stats .stat').first()).toContainText('3 projects')
+    await win.getByRole('group', { name: 'Trend days', exact: true }).getByRole('button', { name: '90', exact: true }).click()
+    await expect(win.locator('.chart .col')).toHaveCount(90)
+    expect(await scrolled()).toBe(30)
+    const at = localDayOffset(20).toISOString()
+    const line = (type: string, payload: object): string => JSON.stringify({ timestamp: at, type, payload })
+    writeWithDirs(join(home, '.codex', 'sessions', '2026', '01', '01', 'rollout-019fb0c0-2222-7af3-af7d-8505cedf1ec2.jsonl'), [
+      line('session_meta', { cwd: '/tmp/probe-5' }),
+      line('turn_context', { model: 'gpt-1', cwd: '/tmp/probe-5' }),
+      line('event_msg', { type: 'user_message', message: 'A question' }),
+      line('event_msg', { type: 'token_count', info: { last_token_usage: { input_tokens: 30_000, cached_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 0, total_tokens: 30_000 } } })
+    ].join('\n') + '\n')
+    await expect(projects.locator('.nm2').first()).toHaveText('probe-5')
     expect(await scrolled()).toBe(30)
     await win.locator('.tot-c').nth(2).click()
     await expect(projects.locator('.m')).toHaveCount(12)
@@ -821,6 +838,83 @@ test('usage by model and by project: ten rows each, and an opened list scrolls i
     await win.locator('.pane-head .tabs .tab', { hasText: 'Skills' }).click()
     await win.locator('.pane-head .tabs .tab', { hasText: 'Token' }).click()
     await expect(fold).toHaveText(['2 more', '3 more'])
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeWindow(l, home)
+  }
+})
+
+test('usage by model and by project: a window of ten rows has no control, usage without a model is told from no usage, names are plain text, and the project bars take the theme (token-stats::REQ-009)', async () => {
+  const home = mkEmptyProjectHome()
+  const day = (n: number): string => {
+    const d = localDayOffset(n)
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((v) => String(v).padStart(2, '0')).join('-')
+  }
+  const row = (d: string, projectKey: string, model: string, total: number): object =>
+    ({ day: d, side: 'codex', projectKey, model, input: total, output: 0, cacheRead: 0, cacheWrite: 0, total })
+  const markup = '<img src=x onerror=document.title=1>'
+  const userData = makeUserData()
+  writeFileSync(join(userData, 'usage-archive.json'), JSON.stringify({
+    version: 1,
+    rows: [
+      // Today's usage names no model
+      row(day(0), `/tmp/${markup}`, '', 90_000),
+      // The week holds ten directories and ten models
+      row(day(3), `/tmp/${markup}`, markup, 90_000),
+      ...Array.from({ length: 9 }, (_, i) => row(day(3), `/tmp/week-${i}`, `gpt-${i}`, 9_000 - i)),
+      // And all history an eleventh of each
+      row(day(60), '/tmp/long-ago', 'gpt-long-ago', 500)
+    ]
+  }))
+  const l = await launchWindow(home, {}, userData)
+  const { win } = l
+  const models = win.locator('.models')
+  const projects = win.locator('.project-rows')
+  const fold = win.locator('.usage-fold')
+  try {
+    await expect(fold).toHaveText(['1 more', '1 more'])
+    for (const name of [models, projects].map((list) => list.locator('.nm2').first())) {
+      await expect(name).toHaveText(markup)
+      await expect(name).toHaveAttribute('title', new RegExp(`^(/tmp/)?${markup}`))
+    }
+    await expect(win.locator('.usage-lists img')).toHaveCount(0)
+
+    // AC-06: ten rows fill the list, so an opened one has nothing to close; it is open again in a window with more
+    await fold.nth(1).locator('button').click()
+    await expect(projects.locator('.m')).toHaveCount(11)
+    await win.locator('.tot-c').nth(2).click()
+    await expect(fold).toHaveText(['', ''])
+    await expect(projects.locator('.m')).toHaveCount(10)
+    await expect(models.locator('.m')).toHaveCount(10)
+    await win.locator('.tot-c').nth(0).click()
+    await expect(projects.locator('.m')).toHaveCount(11)
+    await expect(fold).toHaveText(['1 more', 'Show less'])
+
+    // AC-05: today has usage, which the by-model list must not deny
+    await win.locator('.tot-c').nth(1).click()
+    await expect(projects.locator('.num')).toHaveText(['90k'])
+    await expect(models).toHaveText('No model data yet')
+
+    // AC-09: 60% of the accent and 40% of the separator line, worked out by hand from the two colours of each theme
+    const tints: Array<[theme: string, light: Rgb, dark: Rgb]> = [
+      ['blue', [137, 158, 188], [90, 113, 138]],
+      ['amber', [157, 139, 104], [138, 117, 80]],
+      ['purple', [176, 155, 197], [113, 97, 139]]
+    ]
+    for (const [theme, ...wanted] of tints) {
+      await win.locator('.ri.set').click()
+      await win.locator(`[data-theme-option="${theme}"]`).click()
+      await expect(win.locator('html')).toHaveAttribute('data-theme', theme)
+      await win.locator('.rail .ri').nth(0).click()
+      for (const [i, colorScheme] of (['light', 'dark'] as const).entries()) {
+        await win.emulateMedia({ colorScheme })
+        // A mixed colour is computed as color(srgb r g b), each part from 0 to 1
+        const got = await projects.locator('.tr i').first().evaluate((e) =>
+          (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) ?? []).map((v) => Math.round(Number(v) * 255)) as [number, number, number])
+        expect(got).toHaveLength(3)
+        expect(near(got, wanted[i]), `${theme}, ${colorScheme}: ${rgb(got)}`).toBe(true)
+      }
+    }
     expect(l.errors).toEqual([])
   } finally {
     await closeWindow(l, home)

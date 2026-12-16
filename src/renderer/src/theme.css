@@ -1880,10 +1880,12 @@ body {
   background: color-mix(in srgb, var(--accent) 60%, var(--line));
 }
 /* Ten rows of 16px and nine gaps of 6px (AC-06). The 6px scrollbar is drawn outside the rows' width, 8px from them, so
-   opening a list moves no bar and no figure */
+   opening a list moves no bar and no figure. Without overflow-anchor the browser follows a row in view that a new
+   snapshot moves, and the list jumps (AC-07) */
 .usage-lists > .open {
   max-height: 214px;
   overflow-y: auto;
+  overflow-anchor: none;
   margin-right: -14px;
   padding-right: 8px;
 }
