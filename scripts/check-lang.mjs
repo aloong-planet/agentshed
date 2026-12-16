@@ -271,6 +271,11 @@ const RULES = [
     why: 'code that asserts against, or explains, Chinese copy — the Chinese is the thing under test or the thing being quoted, never prose'
   },
   {
+    match: (f) => f === 'scripts/site-shots.mjs' || f === 'scripts/lib/site-shots-home.mjs',
+    test: citedOrLiteral,
+    why: 'the Chinese set of the website\'s screenshots — the made-up sessions and memory they show, and the labels clicked to reach them, are string values, never prose'
+  },
+  {
     match: (f) => f === 'docs/specs/i18n.md' || f.startsWith('docs/adr/'),
     test: citedOrLiteral,
     why: 'documents quoting Chinese values, patterns and superseded code as evidence'
