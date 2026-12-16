@@ -1,7 +1,8 @@
 // The download count's watchdog (download-count Failures G8 and E4; ADR-0056). The Download count workflow runs it every
 // hour, holding no secret: it reads the statistics file through the download host, as the landing page does, and fails
 // the run, so that GitHub notifies, when the file shows that the collection may have stopped. A failing run prints the
-// run record's newest entries, each as one line of JSON, so that no text in them is read as a workflow command.
+// run record's newest entries, each as one line of JSON with its # escaped, so that no text in them is read as a workflow
+// command.
 //
 // It runs nothing of the count. It holds its own copies of the files' keys and of the test of a UTC time that the count's
 // core (aloong-planet-home, workers/download-count/scripts/) holds, and fetches nothing from there (ADR-0058): a change to
@@ -27,8 +28,13 @@ const TIMEOUT = 60_000
 const messageOf = (error) => (error instanceof Error ? error.message : String(error))
 /** A workflow command's message, on one line: GitHub's escapes for %, CR and LF */
 const escaped = (text) => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
-/** A value as one line of JSON: JSON.stringify escapes CR and LF but leaves U+2028 and U+2029, so they are escaped too */
-const oneLine = (value) => JSON.stringify(value).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029')
+/**
+ * A value as one line of JSON that GitHub's runner reads no workflow command in. JSON.stringify escapes CR and LF but
+ * leaves U+2028 and U+2029, so they are escaped too. The runner reads ::command:: only where a line starts, which here
+ * is JSON, but ##[command] anywhere in a line, so every # is escaped; in JSON one stands only inside a string
+ */
+const oneLine = (value) =>
+  JSON.stringify(value).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029').replaceAll('#', '\\u0023')
 const quoted = (value) => (value === undefined ? 'none' : oneLine(value).slice(0, 200))
 
 /** An answer read from the download host; the body is read only from an answer with HTTP 200 */

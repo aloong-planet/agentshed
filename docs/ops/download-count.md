@@ -56,8 +56,9 @@ Cloudflare's edge does not cache them (`cf-cache-status: DYNAMIC`).
 Each run reads `stats/downloads.json` through the download host, as the landing page does, and fails when the file
 answers other than 200, is not JSON, has a `schemaVersion` other than 1 or no `updatedAt` that is a UTC time, or was
 last updated more than 6 hours before the run's clock or more than 5 minutes after it (Failure G8). A failed run's
-log opens with the error, then prints the run record's newest 24 entries, one line of JSON each, oldest first; when
-the run record cannot be read, one line says why instead. GitHub notifies of the failed run. To run it by hand:
+log opens with the error, then prints the run record's newest 24 entries, one line of JSON each with every `#` as
+`\u0023` (Failure E4), oldest first; when the run record cannot be read, one line says why instead. GitHub notifies of
+the failed run. To run it by hand:
 
 ```bash
 gh workflow run download-count.yml -R aloong-planet/agentshed
@@ -87,6 +88,8 @@ The run record's `failure`, and the Worker's Cron Events, say why:
 
 - **A read fails** (GitHub, the bucket, the analytics, or an answer the run cannot validate): the run fails and
   writes nothing. Nothing is lost: the next run counts from the same cursor. Look closer only when runs keep failing.
+- **"PRODUCT_NAME is not set"** or **"the product name … is not a letter followed by letters and digits"**: the Worker
+  is not told which app it counts, so every run fails and writes nothing. Infra's `workers` stack binds it.
 - **"stats/downloads.json in the bucket is not JSON"**, **"stats/downloads.json has …"** or **"stats/downloads.json
   does not have the statistics file's fields: …"**: the file in the bucket is not one the run can take (Failure G1).
   Do not delete it to start over: the counts it holds cannot be read back from anywhere else. Only the Worker writes
@@ -110,6 +113,7 @@ The run record's `failure`, and the Worker's Cron Events, say why:
 | `BUCKET` | The R2 binding to the release bucket |
 | `CF_ANALYTICS_API_TOKEN`, `CF_ZONE_ID` | The analytics token (a secret binding) and the `aloongplanet.com` zone |
 | `DOWNLOAD_HOST`, `GITHUB_REPOSITORY` | `https://dl.agentshed.aloongplanet.com` and `aloong-planet/agentshed` |
+| `PRODUCT_NAME` | `Agentshed`: what the names of the disk images it counts start with and, in lowercase, what its User-Agent starts with |
 | `CORE_SHA256` | The pinned SHA-256 of the core module, recorded in every run |
 | `ACCEPT_GAP_FROM` | Bound only while a gap is to be accepted (below) |
 | `RELEASES_READ_TOKEN` | The read-only GitHub token (a secret binding) the releases are read with, with the User-Agent `agentshed-download-count` |
@@ -119,7 +123,8 @@ modules in `workers/download-count/scripts/` and whose `download-count-checks` j
 first; then one in aloong-planet/infra pins its merge commit and
 the two modules' SHA-256 (`shasum -a 256 workers/download-count/scripts/download-count-worker.mjs
 workers/download-count/scripts/download-count-core.mjs` at that commit). A hash that does not match fails infra's
-plan, and nothing is deployed. A change to either file's key, or to the form in which the files write their instants,
+plan, and nothing is deployed. Infra deploys JustSnap's download count Worker from the same pin, so the change reaches
+both Workers. A change to either file's key, or to the form in which the files write their instants,
 also takes a pull request here, because the watchdog holds its own copies of both (`scripts/download-count-watchdog.mjs`).
 
 **After an apply**, check the run record's newest entries: one an hour, `key` `stats/downloads.json`, `written` true.
