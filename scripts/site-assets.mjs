@@ -19,10 +19,9 @@
 //      whose body names the commit of this repository the assets come from. With --dry-run it stops after the local
 //      commit, prints what it would send, and keeps the clone for inspection.
 //
-// The screenshots are taken from the app by hand and not by this command. Four groups of them show the owner's own
-// data, approved for publication on 2026-10-13 (overview, project, tokens, and the Chinese session cut); the memory,
-// search and English session cuts show made-up data. The icon source must be committed: the pull request names this repository's HEAD as the source, so a
-// changed but uncommitted build/icon.png would be described by a commit that does not hold it.
+// The screenshots are taken from the app outside this command, over made-up data (docs/ops/site-assets.md). The icon
+// source must be committed: the pull request names this repository's HEAD as the source, so a changed but uncommitted
+// build/icon.png would be described by a commit that does not hold it.
 //
 // --title and --note replace the pull request's title and add a line at the top of its body, for a run whose pull
 // request is not meant to be merged. Needs: git, gh logged in with access to the website repository, and on macOS
