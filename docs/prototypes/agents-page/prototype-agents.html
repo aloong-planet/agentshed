@@ -116,9 +116,28 @@
   .seg span.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
   .models{display:flex;flex-direction:column;gap:7px}
   .m{display:flex;align-items:center;gap:10px}
-  .m .nm2{width:150px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;flex:none}
+  .m .nm2{width:150px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* By model on the left, by project on the right. The two headings share a grid row, so that one wrapping onto a
+     second line keeps the first rows of the two lists level */
+  .split2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px;align-items:start;margin-top:18px}
+  .split2 > .grp-t{align-self:end}
+  /* A wider window gives the names more room, the same on both sides */
+  .split2 .m .nm2{width:max(150px,34%)}
+  .m .nm2.proj{font-family:inherit}
+  /* What tells two directories of one name apart */
+  .m .nm2 .par{color:var(--text-2)}
+  /* Ten rows of 16px with nine gaps of 7px. An opened list keeps that height and scrolls inside it, so the two columns
+     stay level and the line under the list stays where it was pressed. Its 6px scrollbar is drawn outside the rows'
+     width (14 = 8 of space + 6 of scrollbar), so opening moves no bar or figure */
+  .split2 .m{height:16px;flex:none}
+  .split2 .models.open{max-height:223px;overflow-y:auto;margin-right:-14px;padding-right:8px}
+  .split2 .models:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+  .more-row{font-size:11px;color:var(--text-2);margin-top:9px}
+  .more-row[hidden]{display:none}
   .m .tr{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
   .m .tr i{display:block;height:100%;background:var(--accent)}
+  /* A project has no colour of its own: the accent, lightened toward the track so it weighs less than the models' */
+  #projects .tr i{background:color-mix(in srgb,var(--accent) 60%,var(--line))}
   .m .num{width:70px;text-align:right;font-variant-numeric:tabular-nums;font-size:11.5px;color:var(--text-2)}
   /* The component tabs (Subagents/Memory/Plugins expansions) */
   .it.row-btn{cursor:pointer}
@@ -199,8 +218,18 @@
         <div class="arch-note" id="archNote"></div>
         <!-- Grok 侧记的是每轮实际计费的模型名(带 -build 后缀),与它在会话摘要里自称的 grok-4.5 并不是
              同一个字符串——这里照记录里的写,不做美化。 -->
-        <div class="grp-t" style="margin-top:18px" id="mTitle"></div>
-        <div class="models" id="models"></div>
+        <div class="split2">
+          <div class="grp-t" id="mTitle"></div>
+          <div class="grp-t" id="pTitle"></div>
+          <div>
+            <div class="models" id="models"></div>
+            <div class="more-row" id="modelsMoreRow"><button type="button" class="stat-link" id="modelsMore" aria-controls="models"></button></div>
+          </div>
+          <div>
+            <div class="models" id="projects"></div>
+            <div class="more-row" id="projectsMoreRow"><button type="button" class="stat-link" id="projectsMore" aria-controls="projects"></button></div>
+          </div>
+        </div>
       </div>
       <div data-p="skills" style="display:none">
         <div class="grp-t"><span data-i18n="skillsHint">合并单列 · 徽标=该侧是否存在 · 来源:全局库(可装卸)/ 插件(只读)</span>
@@ -325,8 +354,12 @@
       <!-- x 轴与图例也要占位:载入后这两行会出现,骨架不预留的话填充时下方内容会跳一次 -->
       <div class="xaxis"><span class="sk-ph" style="width:420px;height:9px"></span></div>
       <div class="legend" id="skLegend"></div>
-      <div class="grp-t" style="margin-top:18px" id="skMTitle"></div>
-      <div class="models" id="skModels"></div>
+      <div class="split2">
+        <div class="grp-t" id="skMTitle"></div>
+        <div class="grp-t" id="skPTitle"></div>
+        <div class="models" id="skModels"></div>
+        <div class="models" id="skProjects"></div>
+      </div>
     </div>
   </div>
   <div class="mask" id="dmask"></div>
@@ -437,8 +470,11 @@ const T = {
     quotaTip:(n,left,used,abs,rel,side,age)=>`${n}剩余 ${left}%(已用 ${used}%)\n${abs} 重置(还有 ${rel})\n${side} ${age}记下这个数`,
     quotaTipIdle:(n,abs,side,age)=>`${n}已于 ${abs} 重置,之后 ${side} 没有记下用量:剩余 100%\n新一轮从下次使用时开始计时\n上一条记录是${age}`,
     sideProjects:(p)=>`${p} 项目`,
-    byModel:'按模型拆分(跨项目;条形同用 provider 色)', byModelIn:(title,win)=>`${title} · ${win}`,
+    byModel:'按模型拆分(跨项目;Codex 侧为会话主模型近似)', byModelIn:(title,win)=>`${title} · ${win}`,
     noModelUsage:'该窗口内没有模型用量',
+    byProject:'按项目拆分', noProjectUsage:'该窗口内没有项目用量', moreRows:(n)=>`还有 ${n} 个`, fewerRows:'收起',
+    unlistedTip:(path)=>`${path}\n不在项目列表里`, unattributed:'未登记的目录',
+    unattributedTip:'这些会话的目录没有登记为项目,记录里也认不出是哪个目录:只能合在一起计',
     skillsHint:'合并单列 · 徽标=该侧是否存在 · 来源:全局库(可装卸)/ 插件(只读)',
     sidesDiffer:'各侧有差异',
     subagentsHint:'各侧合并单列 · 同名一行(格式异构,不做内容 diff) · 点条目开抽屉看完整定义',
@@ -482,8 +518,11 @@ const T = {
     quotaTip:(n,left,used,abs,rel,side,age)=>`${n}: ${left}% left (${used}% used)\nResets ${abs} (in ${rel})\n${side} recorded this ${age}`,
     quotaTipIdle:(n,abs,side,age)=>`${n} reset ${abs}, and ${side} has recorded no use since: 100% left\nThe next period starts with your next use\nThe last record was ${age}`,
     sideProjects:(p)=>`${p} ${plural(p,'project','projects')}`,
-    byModel:'By model (across projects; bars use the provider colours)', byModelIn:(title,win)=>`${title} · ${win}`,
+    byModel:'By model (across projects; on the Codex side, the session’s main model as an approximation)', byModelIn:(title,win)=>`${title} · ${win}`,
     noModelUsage:'No model usage in this window',
+    byProject:'By project', noProjectUsage:'No project usage in this window', moreRows:(n)=>`${n} more`, fewerRows:'Show less',
+    unlistedTip:(path)=>`${path}\nNot in the project list`, unattributed:'Unregistered directories',
+    unattributedTip:'The directories of these sessions are registered as no project, and their records do not say which they are: they can only be counted together',
     skillsHint:'Merged into one list · badge = present on that side · source: global library (installable) / plugin (read-only)',
     sidesDiffer:'Sides differ',
     subagentsHint:'Sides merged into one list · same name on one row (formats differ; no content diff) · click a row to open its full definition in a drawer',
@@ -593,8 +632,40 @@ const MODELS = [
   { nm:'grok-4.5-build',   cls:'xai',       v:[ 170000000,        0,   6600000,  26600000] },
   // Antigravity's model names as agy records them (response_model), suffix included — not normalised
   { nm:'gemini-3.8-flash-n', cls:'google',  v:[ 268000000,  7400000,  30900000,  70200000] },
-  { nm:'gemini-3.6-flash',   cls:'google',  v:[ 118400000,  2400000,  10300000,  26300000] }
+  { nm:'gemini-3.6-flash',   cls:'google',  v:[ 118400000,  2400000,  10300000,  26300000] },
+  // Models used earlier in the history and no longer: they reach past the ten rows shown
+  { nm:'claude-opus-4-8',    cls:'anthropic', v:[ 620000000, 0, 0, 9100000] },
+  { nm:'claude-sonnet-4-6',  cls:'anthropic', v:[ 310000000, 0, 0, 4200000] },
+  { nm:'claude-sonnet-4-5',  cls:'anthropic', v:[ 154000000, 0, 0, 0] },
+  { nm:'gpt-5.4-codex',      cls:'openai',    v:[ 212000000, 0, 0, 2600000] },
+  { nm:'gpt-5.4-mini',       cls:'openai',    v:[  88000000, 0, 0, 0] },
+  { nm:'gpt-5.3-codex',      cls:'openai',    v:[  47000000, 0, 0, 0] },
+  { nm:'gemini-3.5-pro',     cls:'google',    v:[  21000000, 0, 0, 0] },
+  { nm:'grok-4.3-build',     cls:'xai',       v:[   9800000, 0, 0, 0] }
 ];
+// The projects' weights in each window, in RANGES order: a window's total is shared out by them, so the rows add up to
+// its card. `listed: false` is a directory with usage that no agent registered as a project; `path: null` is the usage
+// whose directory is not known. The tail is the many small directories a long history leaves
+const PROJECTS = [
+  { path:'~/work/agentshed',                      v:[3040, 120, 210, 250] },
+  { path:'~/work/transfer',                       v:[ 760,   0,  24,  90] },
+  { path:'~/work/vlm-snapper',                    v:[ 712,  36, 120, 226] },
+  { path:'~/Documents/Codex/2026-12-07/focus-1-2-x-youtube', listed:false, v:[198, 58, 163, 74] },
+  { path:'~/lab/claudecode-session-dispatcher',   v:[ 626,  22,  61, 205] },
+  { path:'~/work/codex-agents/apps/service',      v:[ 586,   0,  12,  48] },
+  { path:'~/lab/mirror/apps/service', listed:false, v:[ 88,   0,   9,  31] },
+  { path:'~/lab/memory-core',                     v:[ 413,   0,  40, 124] },
+  { path:'~/lab/multi-agent',                     v:[ 233,   0,   0,  12] },
+  { path:'~/lab/ui-kit',                          v:[ 200,  14,  22,  38] },
+  { path:'~/work/beadmaster',                     v:[ 198,   0,   0,   9] },
+  { path:'~/work/media-creator',                  v:[  68,   0,   4,  11] },
+  { path:null,                                    v:[ 167,   0,   3,   7] },
+  ...Array.from({ length: 64 }, (_, i) => ({ path:`~/tmp/probe-${String(i + 1).padStart(2, '0')}`, listed:false, v:[ Math.max(1, 30 - i) / 10, 0, 0, i < 9 ? (9 - i) / 10 : 0 ] }))
+];
+/** Rows each of the two lists shows before it is opened */
+const LIST_ROWS = 10;
+/** Which of the two lists are open, by element id */
+const LIST_OPEN = { models:false, projects:false };
 // 构成三段占该窗口总量的比例(未命中输入 / 输出 / cache 读)。顺序对齐 RANGES,每行恰好加总为 1——
 // 三段之和就是总量,mock 里也不能破。刻意让比例随窗口变:近期 cache 命中率
 // 略低(会话更短、上下文更常重建)。
@@ -719,16 +790,44 @@ function quotaWindow(w, ago, side, ownReset){
       <span class="quota-name">${winName(w)}</span>${ownReset ? `<span class="quota-reset">${resetLabel(w)}</span>` : ''}</div>`;
 }
 
+/** One of the two lists: ten rows, the rest behind the line under them. Opened, it scrolls in the height it had */
+function renderList(id, rows, empty){
+  const list = document.getElementById(id), more = document.getElementById(id + 'More');
+  const rest = rows.length - LIST_ROWS, open = LIST_OPEN[id] && rest > 0;
+  list.innerHTML = rows.length ? rows.slice(0, open ? rows.length : LIST_ROWS).join('') : `<div class="none">${empty}</div>`;
+  list.classList.toggle('open', open);
+  if (open) list.tabIndex = 0; else list.removeAttribute('tabindex');
+  list.scrollTop = 0;
+  document.getElementById(id + 'MoreRow').hidden = rest <= 0;
+  more.textContent = open ? tr().fewerRows : tr().moreRows(rest);
+  more.setAttribute('aria-expanded', String(open));
+}
+document.getElementById('modelsMore').addEventListener('click', ()=>{ LIST_OPEN.models = !LIST_OPEN.models; renderModels() });
+document.getElementById('projectsMore').addEventListener('click', ()=>{ LIST_OPEN.projects = !LIST_OPEN.projects; renderProjects() });
+
 function renderModels(){
-  const rows = zeroed(RANGE) || !window.TrendChartProto ? [] : TrendChartProto.modelRows(MODELS, RANGE, RANGES[RANGE].side);
+  const rows = zeroed(RANGE) || !window.TrendChartProto ? [] : TrendChartProto.modelRows(MODELS, RANGE, RANGES[RANGE].side).sort((a,b)=>b.v-a.v);
   const max = Math.max(1, ...rows.map(m=>m.v));
   document.getElementById('mTitle').textContent =
     tr().byModelIn(tr().byModel, RANGES[RANGE].id === 'all' ? tr().winAllShort : winLabel(RANGE));
-  document.getElementById('models').innerHTML = rows.length
-    ? rows.map(m=>`<div class="m ${m.cls}"><span class="nm2">${m.nm}</span>
-        <span class="tr"><i style="width:${(m.v/max*100).toFixed(1)}%"></i></span>
-        <span class="num">${fmt(m.v)}</span></div>`).join('')
-    : `<div class="none">${tr().noModelUsage}</div>`;
+  renderList('models', rows.map(m=>`<div class="m ${m.cls}"><span class="nm2" title="${m.nm}">${m.nm}</span>
+        <span class="tr"><i style="width:${Math.max(1,m.v/max*100).toFixed(1)}%"></i></span>
+        <span class="num">${fmt(m.v)}</span></div>`), tr().noModelUsage);
+}
+
+function renderProjects(){
+  const total = totOf(RANGE), sum = PROJECTS.reduce((a,p)=>a+p.v[RANGE],0);
+  const rows = PROJECTS.map(p=>({ ...p, n:Math.round(total*p.v[RANGE]/sum) })).filter(p=>p.n>0).sort((a,b)=>b.n-a.n);
+  const base = p => p.path.split('/').pop(), parent = p => p.path.split('/').slice(-3,-1).join('/');
+  const named = rows.filter(p=>p.path), twins = p => named.filter(q=>base(q)===base(p)).length > 1;
+  const max = Math.max(1, ...rows.map(p=>p.n));
+  const name = p => !p.path ? tr().unattributed : twins(p) ? `${base(p)}<span class="par"> · ${parent(p)}</span>` : base(p);
+  const tip = p => !p.path ? tr().unattributedTip : p.listed === false ? tr().unlistedTip(p.path) : p.path;
+  document.getElementById('pTitle').textContent =
+    tr().byModelIn(tr().byProject, RANGES[RANGE].id === 'all' ? tr().winAllShort : winLabel(RANGE));
+  renderList('projects', rows.map(p=>`<div class="m"><span class="nm2 proj" title="${tip(p)}">${name(p)}</span>
+        <span class="tr"><i style="width:${Math.max(1,p.n/max*100).toFixed(1)}%"></i></span>
+        <span class="num">${fmt(p.n)}</span></div>`), tr().noProjectUsage);
 }
 
 const isoDay = d => [d.getFullYear(), d.getMonth()+1, d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
@@ -754,7 +853,7 @@ function applyRange(){
     note.hidden = !archived.length;
     if (archived.length) note.textContent = tr().archivedNote(archived.length, isoDay(archived[0].at));
   }
-  renderTotals(); renderModels();
+  renderTotals(); renderModels(); renderProjects();
   if (!window.__trend) return;
   window.__trend.setDays(demoDays());
   window.__trend.setRange(RANGES[RANGE].days);
@@ -763,7 +862,7 @@ document.getElementById('totWrap').addEventListener('click', e=>{
   const b = e.target.closest('[data-r]'); if(!b) return;
   RANGE = +b.dataset.r; applyRange();
 });
-renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条画出来
+renderTotals(); renderModels(); renderProjects();   // 首帧:图还没挂,先把卡与模型条画出来
 </script>
 <script src="../_shared/trend-chart.js?v=trend-scale"></script>
 <script>
@@ -1029,10 +1128,13 @@ renderTotals(); renderModels();   // 首帧:图还没挂,先把卡与模型条�
   $('skCompLg').innerHTML=skLine(64,8)+skLine(84,8)+skLine(56,8);
   $('skLegend').innerHTML=skLine(72,9)+skLine(64,9)+skLine(90,9);
   $('skMTitle').innerHTML=skLine(260,8);
-  $('skModels').innerHTML=[150,120,135,100,128].map((w,i)=>
+  $('skPTitle').innerHTML=skLine(130,8);
+  const skRows=(widths)=>widths.map((w,i)=>
     `<div class="m"><span class="nm2">${skLine(w,9,i*.12)}</span>
        <span class="tr"><span class="sk-ph sk-ph-deep" style="display:block;height:100%;width:${[88,64,42,20,12][i]}%;border-radius:4px;animation-delay:${i*.12}s"></span></span>
        <span class="num">${skLine(40,9,i*.12)}</span></div>`).join('');
+  $('skModels').innerHTML=skRows([150,120,135,100,128]);
+  $('skProjects').innerHTML=skRows([78,64,92,118,70]);
   // 粒度与数量在骨架里照常显示、不可点;柱数与柱间距随它(柱间距由共享块按 data-trend-span 定)
   TrendChartProto.heading('skTscale', true);
   // 选「全部」时根数要等首个快照才知道,骨架按没有历史时的根数画

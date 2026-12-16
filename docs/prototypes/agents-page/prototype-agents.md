@@ -31,7 +31,12 @@ instruction files are named by file, not by side. The page answers the form of:
   month of the first recorded use, and never draws fewer bars than the smallest count) and its 「合计」 / per-side switch. A week runs Monday to
   Sunday and a month is a calendar month, the last bar being the current one so far; each unit keeps its own count. A
   bar is dimmed when none of its days is in the selected window, and the part of it that comes from archived days is
-  hatched. Below the chart are the line counting the archived days and the per-model rows of the selected window.
+  hatched. Below the chart are the line counting the archived days and, side by side, the selected window's usage by
+  model on the left and by project on the right. The project rows run from the most usage to the least, one per
+  directory with usage, whether or not an agent registered it as a project: its name, with the directories above it when
+  two rows share a name, a bar against the largest row, and its tokens; the full path shows on hover. Each list
+  shows ten rows, and 「还有 N 个」 under them opens the rest: an opened list keeps the height of ten rows and scrolls
+  inside it, so the columns stay level and 「收起」 stands where 「还有 N 个」 stood. Usage whose directory is not known is one row, 「未登记的目录」.
   Every figure the window governs moves with it together; a window with no usage (today empty while history is not, or
   no records at all);
 - Subagents: one merged list whose rows open the definition in a drawer, the drawer switching between the sides
@@ -56,6 +61,9 @@ installing a global skill into a project, by the skill install prototype (protot
   and rail pieces).
 - The totals cards with the composition bar, and the trend chart with its vertical axis and its inline count choice: drawn
   from the app's Agents page, as the shared totals card and trend chart pieces, which the project detail prototype draws on a project's overview.
+- Usage by model on the left and by project on the right, ten rows each with the rest behind one line: the direction
+  the owner gave, after another app's page. The rows are the app's per-model rows; the line takes the form of the side
+  cards' project count.
 - The Day / Week / Month switch at the head of the trend chart's heading, changing the chart and the fourth totals card in
   place: the direction decided for the owner under their standing authorization; its form is the side switch's.
 - The scanning hint in the title row: the shared startup status piece, as the project list, project detail,
@@ -98,7 +106,7 @@ descriptions, file contents) stay as written in every language.
     nothing for Codex. The page's clock is fixed at 8 December 22:40.
   - 「用量」 — 有数据 / 本日无用量 / 全空, shown on every tab outside the skeleton: decided by the token usage recorded
     on this machine (whether any is recorded, whether today has any). The state reaches the trend chart as well
-    as the cards and the model rows.
+    as the cards and the model and project rows.
   - 「Usage history」 — 6 days / 10 months / 5 years, on the Token tab only: how far back usage goes, decided by the
     session files and the local archive on this machine.
   - 「AGENTS.md files」 — two exist / all three / none, on the 「指令」 tab only: decided by which of
@@ -143,6 +151,9 @@ descriptions, file contents) stay as written in every language.
 - The Memory tab's 「已隐藏」 pill on the practice-vpn row, and 「已隐藏」 in the tab's hint line: cannot be
   trusted. Authoritative: ADR-0022 (there is no manual hiding) and the memory view spec (a stale project keeps its
   「失效」 badge).
+- The hover text of the 「未登记的目录」 row of the usage by project, which says the sessions' records do not say
+  which directories they are: cannot be trusted. Authoritative: token-stats::REQ-009/AC-03 — the text says only
+  that Agentshed found no project for these sessions' directories and counts their usage together.
 - **Code in the rendered Markdown preview** (the shared preview piece): its keywords, strings and comments are
   coloured; they cannot be trusted. Authoritative: the appearance spec, E7e — code takes one text colour, with
   no syntax colouring.

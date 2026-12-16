@@ -42,12 +42,21 @@ export interface UsageComposition {
   cacheRead: number
 }
 
+/** One directory's usage (token-stats::REQ-009/AC-02) */
+export interface ProjectUsage {
+  /** The usage row's key; empty for the usage whose directory is not known */
+  projectKey: string
+  total: number
+}
+
 export interface UsageSlice {
   total: number
   bySide: Record<AgentSide, number>
   composition: UsageComposition
   /** Descending by total, the same order the whole-history projection uses */
   byModel: ModelUsage[]
+  /** Descending by total. Every row is in one of these, so they sum to `total`, which `byModel` need not */
+  byProject: ProjectUsage[]
 }
 
 /**
@@ -81,6 +90,7 @@ export function sliceUsage(rows: UsageRow[], window: UsageWindow, anchorMs: numb
   const bySide = zeroBySide()
   const composition: UsageComposition = { uncachedInput: 0, output: 0, cacheRead: 0 }
   const models = new Map<string, ModelUsage>()
+  const projects = new Map<string, number>()
   let total = 0
   for (const r of rows) {
     if (!inWindow(r.day, window, anchorMs, choice)) continue
@@ -89,6 +99,7 @@ export function sliceUsage(rows: UsageRow[], window: UsageWindow, anchorMs: numb
     composition.uncachedInput += r.input + r.cacheWrite
     composition.output += r.output
     composition.cacheRead += r.cacheRead
+    projects.set(r.projectKey, (projects.get(r.projectKey) ?? 0) + r.total)
     if (!r.model) continue
     const k = `${r.side}|${r.model}`
     const m = models.get(k)
@@ -99,7 +110,11 @@ export function sliceUsage(rows: UsageRow[], window: UsageWindow, anchorMs: numb
     total,
     bySide,
     composition,
-    byModel: [...models.values()].sort((a, b) => b.total - a.total)
+    byModel: [...models.values()].sort((a, b) => b.total - a.total),
+    byProject: [...projects]
+      .map(([projectKey, total]) => ({ projectKey, total }))
+      .filter((p) => p.total > 0)
+      .sort((a, b) => b.total - a.total)
   }
 }
 

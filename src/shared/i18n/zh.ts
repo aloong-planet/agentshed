@@ -175,6 +175,13 @@ export const zh = {
     archivedNote: (days: number, earliest: string) =>
       `其中 ${days} 天(最早 ${earliest})源会话文件已被 agent 自动清理,数值来自本地归档(斜纹柱)`,
     byModel: '按模型拆分(跨项目;Codex 侧为会话主模型近似)',
+    // The by-project list and the fold both usage lists share (token-stats::REQ-009)
+    byProject: '按项目拆分',
+    moreRows: (n: number) => `还有 ${n} 个`,
+    fewerRows: '收起',
+    notAProject: '不在项目列表里',
+    unknownDirectory: '未登记的目录',
+    unknownDirectoryTip: 'Agentshed 没有找到这些会话的目录对应的项目,也没有把它们区分开:用量合在一起计',
     undetected: '未检测到',
     // The Antigravity side card's third line when the scan left conversations unread (agents-overview::REQ-003/AC-02)
     unreadableConversations: (n: number) => `${n} 个对话读不出`,

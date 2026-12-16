@@ -215,7 +215,8 @@ test('startup skeleton: agents page shows placeholders, refuses input, fills in 
           stats: top('.pane-head .stats'),
           tabs: top('.pane-head .tabs'),
           chart: top('.chart'),
-          models: top('.models')
+          models: top('.models'),
+          projects: top('.project-rows')
         }
       })
     const before = await readAnchors()

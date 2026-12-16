@@ -879,8 +879,9 @@ body {
   color: var(--text-2);
   margin-top: 2px;
 }
-/* A side's project count of one or more opens the project list on that side (agents-overview::REQ-007). It inherits
-   the line's font and colour and has no box of its own, so the card measures the same as with plain text */
+/* A control in a line of secondary text: a side's project count of one or more (agents-overview::REQ-007), and the fold
+   of a usage list (token-stats::REQ-009/AC-06). It inherits the line's font and colour and has no box of its own, so a
+   card measures the same as with plain text */
 .stat-link {
   font: inherit;
   color: inherit;
@@ -1802,7 +1803,8 @@ body {
 .legend .lg-note {
   margin-left: auto;
 }
-.models {
+.models,
+.project-rows {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1844,6 +1846,60 @@ body {
 }
 .m.xai .tr i {
   background: var(--p-xai);
+}
+/* The agents page's usage by model and by project, side by side (token-stats::REQ-009). Each column is three cells of
+   one grid, heading, list and fold line, so a heading that wraps in one column keeps the two lists level */
+.usage-lists {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 32px;
+}
+.usage-lists > .grp-t {
+  align-self: end;
+}
+.usage-lists > .models,
+.usage-lists > .project-rows {
+  margin-bottom: 0;
+}
+/* A fixed height, so that ten rows have one height whatever the font, the one an opened list keeps below */
+.usage-lists .m {
+  height: 16px;
+  flex: none;
+}
+.usage-lists .m .nm2 {
+  width: max(150px, 34%);
+}
+/* What tells two directories of one name apart */
+.usage-lists .above {
+  color: var(--text-2);
+}
+/* A project has no colour of its own: the accent, lightened toward the track */
+.m.by-project .tr i {
+  background: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+/* Ten rows of 16px and nine gaps of 6px (AC-06). The 6px scrollbar is drawn outside the rows' width, 8px from them, so
+   opening a list moves no bar and no figure. Without overflow-anchor the browser follows a row in view that a new
+   snapshot moves, and the list jumps (AC-07) */
+.usage-lists > .open {
+  max-height: 214px;
+  overflow-y: auto;
+  overflow-anchor: none;
+  margin-right: -14px;
+  padding-right: 8px;
+}
+.usage-lists > .open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.usage-fold {
+  font-size: 11px;
+  color: var(--text-2);
+}
+.usage-fold:not(:empty) {
+  margin-top: 9px;
 }
 .m .num {
   width: 64px;

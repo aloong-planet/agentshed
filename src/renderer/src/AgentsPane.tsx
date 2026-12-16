@@ -9,7 +9,8 @@ import { InstructionsSection } from './InstructionsSection'
 import type { AgentSide, GlobalSkill, PlanUsage, ProjectEntry, Snapshot } from '@shared/domain'
 import type { SkillHoldings, SkillLibraryDirs } from '@shared/ipc'
 import { skillLandings, type SkillLanding } from '@shared/skill-landing'
-import { fmtTok, ModelBars, TotalsCards, TrendChart, useWindowLabel } from './TokenViz'
+import { fmtTok, TotalsCards, TrendChart } from './TokenViz'
+import { UsageLists } from './UsageLists'
 import { sliceUsage, type UsageWindow } from '@shared/usage'
 import { GlobalSubagentsTab } from './SubagentsView'
 import { GlobalMemoryTab } from './MemoryView'
@@ -52,7 +53,6 @@ export function AgentsPane({ snap, onOpenSide }: { snap: Snapshot; onOpenSide: (
   // — and above the side cards, whose figures it governs on every tab, not only this one.
   const [win, setWin] = useState<UsageWindow>('all')
   const { choice, onChoice } = useTrendChoice()
-  const winLabel = useWindowLabel()
   const codexSignInRefused = useCodexSignInRefused()
   const slice = useMemo(() => sliceUsage(snap.tokens.rows, win, now, choice), [snap.tokens.rows, win, now, choice])
   // The card row maps over SIDE_ORDER, so a new side gets its card (and its project count) by construction
@@ -124,8 +124,7 @@ export function AgentsPane({ snap, onOpenSide }: { snap: Snapshot; onOpenSide: (
                 {t.agents.archivedNote(snap.archivedDays.length, snap.archivedDays[0])}
               </div>
             )}
-            <div className="grp-t">{t.token.byModelIn(t.agents.byModel, winLabel(win))}</div>
-            <ModelBars models={slice.byModel} />
+            <UsageLists slice={slice} projects={snap.projects} window={win} />
           </div>
         )}
         {tab === 'skills' && <SkillsTab snap={snap} />}
