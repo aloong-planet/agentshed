@@ -126,6 +126,12 @@
   .m .nm2.proj{font-family:inherit}
   /* What tells two directories of one name apart */
   .m .nm2 .par{color:var(--text-2)}
+  /* Ten rows of 16px with nine gaps of 7px. An opened list keeps that height and scrolls inside it, so the two columns
+     stay level and the line under the list stays where it was pressed. Its 6px scrollbar is drawn outside the rows'
+     width (14 = 8 of space + 6 of scrollbar), so opening moves no bar or figure */
+  .split2 .m{height:16px;flex:none}
+  .split2 .models.open{max-height:223px;overflow-y:auto;margin-right:-14px;padding-right:8px}
+  .split2 .models:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
   .more-row{font-size:11px;color:var(--text-2);margin-top:9px}
   .more-row[hidden]{display:none}
   .m .tr{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
@@ -213,10 +219,13 @@
         <div class="split2">
           <div class="grp-t" id="mTitle"></div>
           <div class="grp-t" id="pTitle"></div>
-          <div class="models" id="models"></div>
+          <div>
+            <div class="models" id="models"></div>
+            <div class="more-row" id="modelsMoreRow"><button type="button" class="stat-link" id="modelsMore" aria-controls="models"></button></div>
+          </div>
           <div>
             <div class="models" id="projects"></div>
-            <div class="more-row" id="pMoreRow"><button type="button" class="stat-link" id="pMore"></button></div>
+            <div class="more-row" id="projectsMoreRow"><button type="button" class="stat-link" id="projectsMore" aria-controls="projects"></button></div>
           </div>
         </div>
       </div>
@@ -461,7 +470,7 @@ const T = {
     sideProjects:(p)=>`${p} 项目`,
     byModel:'按模型拆分(跨项目;Codex 侧为会话主模型近似)', byModelIn:(title,win)=>`${title} · ${win}`,
     noModelUsage:'该窗口内没有模型用量',
-    byProject:'按项目拆分', noProjectUsage:'该窗口内没有项目用量', moreProjects:(n)=>`还有 ${n} 个`, fewerProjects:'收起',
+    byProject:'按项目拆分', noProjectUsage:'该窗口内没有项目用量', moreRows:(n)=>`还有 ${n} 个`, fewerRows:'收起',
     unlistedTip:(path)=>`${path}\n不在项目列表里`, unattributed:'未登记的目录',
     unattributedTip:'这些会话的目录没有登记为项目,记录里也认不出是哪个目录:只能合在一起计',
     skillsHint:'合并单列 · 徽标=该侧是否存在 · 来源:全局库(可装卸)/ 插件(只读)',
@@ -509,7 +518,7 @@ const T = {
     sideProjects:(p)=>`${p} ${plural(p,'project','projects')}`,
     byModel:'By model (across projects; on the Codex side, the session’s main model as an approximation)', byModelIn:(title,win)=>`${title} · ${win}`,
     noModelUsage:'No model usage in this window',
-    byProject:'By project', noProjectUsage:'No project usage in this window', moreProjects:(n)=>`${n} more`, fewerProjects:'Show less',
+    byProject:'By project', noProjectUsage:'No project usage in this window', moreRows:(n)=>`${n} more`, fewerRows:'Show less',
     unlistedTip:(path)=>`${path}\nNot in the project list`, unattributed:'Unregistered directories',
     unattributedTip:'The directories of these sessions are registered as no project, and their records do not say which they are: they can only be counted together',
     skillsHint:'Merged into one list · badge = present on that side · source: global library (installable) / plugin (read-only)',
@@ -621,7 +630,16 @@ const MODELS = [
   { nm:'grok-4.5-build',   cls:'xai',       v:[ 170000000,        0,   6600000,  26600000] },
   // Antigravity's model names as agy records them (response_model), suffix included — not normalised
   { nm:'gemini-3.8-flash-n', cls:'google',  v:[ 268000000,  7400000,  30900000,  70200000] },
-  { nm:'gemini-3.6-flash',   cls:'google',  v:[ 118400000,  2400000,  10300000,  26300000] }
+  { nm:'gemini-3.6-flash',   cls:'google',  v:[ 118400000,  2400000,  10300000,  26300000] },
+  // Models used earlier in the history and no longer: they reach past the ten rows shown
+  { nm:'claude-opus-4-8',    cls:'anthropic', v:[ 620000000, 0, 0, 9100000] },
+  { nm:'claude-sonnet-4-6',  cls:'anthropic', v:[ 310000000, 0, 0, 4200000] },
+  { nm:'claude-sonnet-4-5',  cls:'anthropic', v:[ 154000000, 0, 0, 0] },
+  { nm:'gpt-5.4-codex',      cls:'openai',    v:[ 212000000, 0, 0, 2600000] },
+  { nm:'gpt-5.4-mini',       cls:'openai',    v:[  88000000, 0, 0, 0] },
+  { nm:'gpt-5.3-codex',      cls:'openai',    v:[  47000000, 0, 0, 0] },
+  { nm:'gemini-3.5-pro',     cls:'google',    v:[  21000000, 0, 0, 0] },
+  { nm:'grok-4.3-build',     cls:'xai',       v:[   9800000, 0, 0, 0] }
 ];
 // The projects' weights in each window, in RANGES order: a window's total is shared out by them, so the rows add up to
 // its card. `listed: false` is a directory with usage that no agent registered as a project; `path: null` is the usage
@@ -642,9 +660,10 @@ const PROJECTS = [
   { path:null,                                    v:[ 167,   0,   3,   7] },
   ...Array.from({ length: 64 }, (_, i) => ({ path:`~/tmp/probe-${String(i + 1).padStart(2, '0')}`, listed:false, v:[ Math.max(1, 30 - i) / 10, 0, 0, i < 9 ? (9 - i) / 10 : 0 ] }))
 ];
-/** Rows shown before the list is opened out */
-const PROJECT_ROWS = 10;
-let PROJECTS_OPEN = false;
+/** Rows each of the two lists shows before it is opened */
+const LIST_ROWS = 10;
+/** Which of the two lists are open, by element id */
+const LIST_OPEN = { models:false, projects:false };
 // 构成三段占该窗口总量的比例(未命中输入 / 输出 / cache 读)。顺序对齐 RANGES,每行恰好加总为 1——
 // 三段之和就是总量,mock 里也不能破。刻意让比例随窗口变:近期 cache 命中率
 // 略低(会话更短、上下文更常重建)。
@@ -769,16 +788,29 @@ function quotaWindow(w, ago, side, ownReset){
       <span class="quota-name">${winName(w)}</span>${ownReset ? `<span class="quota-reset">${resetLabel(w)}</span>` : ''}</div>`;
 }
 
+/** One of the two lists: ten rows, the rest behind the line under them. Opened, it scrolls in the height it had */
+function renderList(id, rows, empty){
+  const list = document.getElementById(id), more = document.getElementById(id + 'More');
+  const rest = rows.length - LIST_ROWS, open = LIST_OPEN[id] && rest > 0;
+  list.innerHTML = rows.length ? rows.slice(0, open ? rows.length : LIST_ROWS).join('') : `<div class="none">${empty}</div>`;
+  list.classList.toggle('open', open);
+  if (open) list.tabIndex = 0; else list.removeAttribute('tabindex');
+  list.scrollTop = 0;
+  document.getElementById(id + 'MoreRow').hidden = rest <= 0;
+  more.textContent = open ? tr().fewerRows : tr().moreRows(rest);
+  more.setAttribute('aria-expanded', String(open));
+}
+document.getElementById('modelsMore').addEventListener('click', ()=>{ LIST_OPEN.models = !LIST_OPEN.models; renderModels() });
+document.getElementById('projectsMore').addEventListener('click', ()=>{ LIST_OPEN.projects = !LIST_OPEN.projects; renderProjects() });
+
 function renderModels(){
-  const rows = zeroed(RANGE) || !window.TrendChartProto ? [] : TrendChartProto.modelRows(MODELS, RANGE, RANGES[RANGE].side);
+  const rows = zeroed(RANGE) || !window.TrendChartProto ? [] : TrendChartProto.modelRows(MODELS, RANGE, RANGES[RANGE].side).sort((a,b)=>b.v-a.v);
   const max = Math.max(1, ...rows.map(m=>m.v));
   document.getElementById('mTitle').textContent =
     tr().byModelIn(tr().byModel, RANGES[RANGE].id === 'all' ? tr().winAllShort : winLabel(RANGE));
-  document.getElementById('models').innerHTML = rows.length
-    ? rows.map(m=>`<div class="m ${m.cls}"><span class="nm2">${m.nm}</span>
-        <span class="tr"><i style="width:${(m.v/max*100).toFixed(1)}%"></i></span>
-        <span class="num">${fmt(m.v)}</span></div>`).join('')
-    : `<div class="none">${tr().noModelUsage}</div>`;
+  renderList('models', rows.map(m=>`<div class="m ${m.cls}"><span class="nm2" title="${m.nm}">${m.nm}</span>
+        <span class="tr"><i style="width:${Math.max(1,m.v/max*100).toFixed(1)}%"></i></span>
+        <span class="num">${fmt(m.v)}</span></div>`), tr().noModelUsage);
 }
 
 function renderProjects(){
@@ -791,17 +823,10 @@ function renderProjects(){
   const tip = p => !p.path ? tr().unattributedTip : p.listed === false ? tr().unlistedTip(p.path) : p.path;
   document.getElementById('pTitle').textContent =
     tr().byModelIn(tr().byProject, RANGES[RANGE].id === 'all' ? tr().winAllShort : winLabel(RANGE));
-  document.getElementById('projects').innerHTML = rows.length
-    ? rows.slice(0, PROJECTS_OPEN ? rows.length : PROJECT_ROWS).map(p=>`<div class="m"><span class="nm2 proj" title="${tip(p)}">${name(p)}</span>
+  renderList('projects', rows.map(p=>`<div class="m"><span class="nm2 proj" title="${tip(p)}">${name(p)}</span>
         <span class="tr"><i style="width:${Math.max(1,p.n/max*100).toFixed(1)}%"></i></span>
-        <span class="num">${fmt(p.n)}</span></div>`).join('')
-    : `<div class="none">${tr().noProjectUsage}</div>`;
-  const rest = rows.length - PROJECT_ROWS, more = document.getElementById('pMore');
-  document.getElementById('pMoreRow').hidden = rest <= 0;
-  more.textContent = PROJECTS_OPEN ? tr().fewerProjects : tr().moreProjects(rest);
-  more.setAttribute('aria-expanded', String(PROJECTS_OPEN));
+        <span class="num">${fmt(p.n)}</span></div>`), tr().noProjectUsage);
 }
-document.getElementById('pMore').addEventListener('click', ()=>{ PROJECTS_OPEN = !PROJECTS_OPEN; renderProjects() });
 
 const isoDay = d => [d.getFullYear(), d.getMonth()+1, d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
 // The demo's length of recorded history (the harness sets it), a key of window.__histories

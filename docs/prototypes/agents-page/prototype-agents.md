@@ -34,8 +34,9 @@ instruction files are named by file, not by side. The page answers the form of:
   hatched. Below the chart are the line counting the archived days and, side by side, the selected window's usage by
   model on the left and by project on the right. The project rows run from the most usage to the least, one per
   directory with usage, whether or not an agent registered it as a project: its name, with the directories above it when
-  two rows share a name, a bar against the largest row, and its tokens; the full path shows on hover. Ten rows show, and
-  「还有 N 个」 under them opens the rest. Usage whose directory is not known is one row, 「未登记的目录」.
+  two rows share a name, a bar against the largest row, and its tokens; the full path shows on hover. Each list
+  shows ten rows, and 「还有 N 个」 under them opens the rest: an opened list keeps the height of ten rows and scrolls
+  inside it, so the columns stay level and 「收起」 stands where 「还有 N 个」 stood. Usage whose directory is not known is one row, 「未登记的目录」.
   Every figure the window governs moves with it together; a window with no usage (today empty while history is not, or
   no records at all);
 - Subagents: one merged list whose rows open the definition in a drawer, the drawer switching between the sides
@@ -60,7 +61,7 @@ installing a global skill into a project, by the skill install prototype (protot
   and rail pieces).
 - The totals cards with the composition bar, and the trend chart with its vertical axis and its inline count choice: drawn
   from the app's Agents page, as the shared totals card and trend chart pieces, which the project detail prototype draws on a project's overview.
-- Usage by model on the left and by project on the right, with the rest of the projects behind one line: the direction
+- Usage by model on the left and by project on the right, ten rows each with the rest behind one line: the direction
   the owner gave, after another app's page. The rows are the app's per-model rows; the line takes the form of the side
   cards' project count.
 - The Day / Week / Month switch at the head of the trend chart's heading, changing the chart and the fourth totals card in
