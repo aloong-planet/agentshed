@@ -28,13 +28,13 @@ describe('a dictionary is loadable on its own', () => {
     // its own leaf module, loading a dictionary this way threw
     // `ReferenceError: Cannot access '…' before initialization`.
     expect(en.languageName).toBe('English')
-    expect(typeof en.projects.staleFiltered).toBe('function')
+    expect(typeof en.detail.hitCount).toBe('function')
   })
 
   it('a dictionary loaded on its own can still evaluate its plural forms', () => {
     // Reaching a real plural() call through the dictionary, not just importing the module.
-    expect(en.projects.staleFiltered(1)).toBe('1 stale project filtered out')
-    expect(en.projects.staleFiltered(2)).toBe('2 stale projects filtered out')
+    expect(en.detail.hitCount(1)).toBe('1 hit')
+    expect(en.detail.hitCount(2)).toBe('2 hits')
   })
 
   it('the layer then serves the same dictionary', async () => {

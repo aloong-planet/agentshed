@@ -56,8 +56,6 @@ describe('English counted nouns', () => {
     expect(d.detail.questionCount(2)).toBe('2 questions')
     expect(d.detail.searchPlaceholder(1)).toBe('Search across 1 session in this project…')
     expect(d.detail.searchPlaceholder(2)).toBe('Search across 2 sessions in this project…')
-    expect(d.projects.staleFiltered(1)).toBe('1 stale project filtered out')
-    expect(d.projects.staleFiltered(2)).toBe('2 stale projects filtered out')
     expect(d.errors.turnOutOfRange(0, 1)).toBe('Turn index out of range: 0 (of 1 turn)')
     expect(d.errors.turnOutOfRange(9, 5)).toBe('Turn index out of range: 9 (of 5 turns)')
   })

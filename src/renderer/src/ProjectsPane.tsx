@@ -71,15 +71,13 @@ export function ProjectsPane({ snap, selected, onSelect, revealSelected, onRevea
   const [sideFilter, setSideFilter] = useState<'all' | AgentSide>(arrival?.side ?? 'all')
   const [showStale, setShowStale] = useState(arrival?.showStale ?? false)
 
-  const { visible, staleFiltered } = useMemo(() => {
+  const visible = useMemo(() => {
     const k = kw.trim().toLowerCase()
-    const base = snap.projects
+    return snap.projects
       .filter((p) => sideFilter === 'all' || p.sides.includes(sideFilter))
       .filter((p) => !k || p.name.toLowerCase().includes(k) || p.path.toLowerCase().includes(k))
-    const visible = base.filter((p) => showStale || !p.stale)
-    const staleFiltered = base.length - visible.length
-    visible.sort((a, b) => (b.lastSessionAt ?? 0) - (a.lastSessionAt ?? 0))
-    return { visible, staleFiltered }
+      .filter((p) => showStale || !p.stale)
+      .sort((a, b) => (b.lastSessionAt ?? 0) - (a.lastSessionAt ?? 0))
   }, [snap, kw, sideFilter, showStale])
 
   // A selection made outside the list scrolls its row into view when it is outside the visible part (C8). The
@@ -124,13 +122,6 @@ export function ProjectsPane({ snap, selected, onSelect, revealSelected, onRevea
             />
             {t.projects.showStale}
           </label>
-          {/* The title carries the full sentence: the counter ellipsizes under squeeze (ruled
-              2026-08-16 — the display layer truncates, the data layer stays whole) */}
-          {!showStale && staleFiltered > 0 && (
-            <span className="cnt" title={t.projects.staleFiltered(staleFiltered)}>
-              {t.projects.staleFiltered(staleFiltered)}
-            </span>
-          )}
         </div>
         <div className="list" ref={list}>
           {visible.map((p) => (

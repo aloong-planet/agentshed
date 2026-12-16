@@ -400,8 +400,6 @@ export const en: Locale = {
     searchPlaceholder: 'Search projects…',
     filterAll: 'All',
     showStale: 'Show stale projects',
-    staleFiltered: (n) =>
-      `${n} stale ${plural('en', n, { one: 'project', other: 'projects' })} filtered out`,
     noMatch: 'No matching projects',
     staleTag: 'Stale',
   },

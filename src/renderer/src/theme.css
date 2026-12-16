@@ -713,19 +713,6 @@ body {
   gap: 4px;
   cursor: pointer;
 }
-/* The stale counter yields FIRST under squeeze (ruled 2026-08-16): the filter row's occupants
-   outgrow the 272px column in the longer languages, so this one ellipsizes before the toggle
-   label is made to wrap — the flex-shrink weight is what orders the two, and the min-width is
-   what stops the counter being squeezed out entirely rather than squeezed. Its full sentence
-   rides the title attribute: display-layer truncation only, the data layer stays whole. */
-.opts .cnt {
-  margin-left: auto;
-  min-width: 48px;
-  flex-shrink: 1000;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .list {
   flex: 1;
   overflow: auto;

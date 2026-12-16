@@ -511,7 +511,6 @@ export const zh = {
     searchPlaceholder: '搜索项目…',
     filterAll: '全部',
     showStale: '显示失效项目',
-    staleFiltered: (n: number) => `已过滤 ${n} 个失效`,
     noMatch: '无匹配项目',
     staleTag: '失效'
   },
