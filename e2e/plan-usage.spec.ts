@@ -955,8 +955,13 @@ test('quitting neither waits for a usage command under way nor stops it', async 
   const l = await start(f.home, f.env)
   try {
     await expect.poll(() => f.runs().length).toBe(2)
-    await closeApp(l.app)
+    // The process's own exit: Playwright's close also waits for the app's output pipes, which on Linux close only with the
+    // command's end
+    const exited = new Promise((resolve) => { l.app.process().once('exit', resolve) })
+    const closing = closeApp(l.app)
+    await exited
     expect(f.recorded()).toBe(false)
+    await closing
     await expect.poll(() => f.recorded(), { timeout: 10_000 }).toBe(true)
   } finally {
     await closeApp(l.app).catch(() => {})
