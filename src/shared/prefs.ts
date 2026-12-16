@@ -31,6 +31,9 @@ export interface Prefs extends TrendChoice {
   autoCheckUpdates: boolean
   /** Whether Codex's usage is read from OpenAI (plan-usage::REQ-013); on in a fresh installation */
   codexUsageOnline: boolean
+  /** Whether Claude Code's usage command is run in the background after use (plan-usage::REQ-013); on in a fresh
+   * installation */
+  claudeUsageRefresh: boolean
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -39,7 +42,8 @@ export const DEFAULT_PREFS: Prefs = {
   mode: DEFAULT_MODE,
   ...DEFAULT_TREND_CHOICE,
   autoCheckUpdates: true,
-  codexUsageOnline: true
+  codexUsageOnline: true,
+  claudeUsageRefresh: true
 }
 
 /**
@@ -61,11 +65,13 @@ export function parsePrefs(raw: unknown): Prefs | null {
   const trend = parseTrendChoice(r)
   const autoCheckUpdates = r['autoCheckUpdates']
   const codexUsageOnline = r['codexUsageOnline']
+  const claudeUsageRefresh = r['claudeUsageRefresh']
   if (!isAppearanceTheme(theme)) return null
   if (!isLanguagePreference(language)) return null
   if (!isAppearanceMode(mode)) return null
   if (!trend) return null
   if (typeof autoCheckUpdates !== 'boolean') return null
   if (typeof codexUsageOnline !== 'boolean') return null
-  return { theme, language, mode, ...trend, autoCheckUpdates, codexUsageOnline }
+  if (typeof claudeUsageRefresh !== 'boolean') return null
+  return { theme, language, mode, ...trend, autoCheckUpdates, codexUsageOnline, claudeUsageRefresh }
 }

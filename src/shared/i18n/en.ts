@@ -32,8 +32,10 @@ export const en: Locale = {
     themeBlue: 'Mist Blue',
     themeAmber: 'Amber Brown',
     sectionPlanUsage: 'Plan usage',
+    claudeUsageRefresh: 'Refresh Claude Code usage in the background',
     codexUsageOnline: 'Read Codex usage from OpenAI',
-    planUsageFoot: 'Uses Codex’s sign-in on this computer, and renews it as Codex does when it expires.',
+    planUsageFootClaude: 'Claude Code: runs its own usage command after you have used it; this uses none of your plan.',
+    planUsageFootCodex: 'Codex: uses its sign-in on this computer, and renews it as Codex does when it expires.',
     sectionUpdates: 'Updates',
     autoCheckUpdates: 'Check for updates automatically',
     switchOn: 'On',
@@ -73,6 +75,7 @@ export const en: Locale = {
     saveLanguageFailed: 'Couldn’t save the language. It stays in effect until the app restarts, then goes back.',
     saveAutoCheckUpdatesFailed: 'Couldn’t save the automatic update check setting. It stays in effect until the app restarts, then goes back.',
     saveCodexUsageOnlineFailed: 'Couldn’t save the setting for reading Codex usage from OpenAI. It stays in effect until the app restarts, then goes back.',
+    saveClaudeUsageRefreshFailed: 'Couldn’t save the setting for refreshing Claude Code usage in the background. It stays in effect until the app restarts, then goes back.',
     archiveFileFailed: 'Usage history can’t be saved right now because its file in the settings directory can’t be read or written.'
   },
 

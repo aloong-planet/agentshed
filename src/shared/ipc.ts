@@ -80,6 +80,7 @@ export const CMD = {
   setAutoCheckUpdates: 'agentshed:set-auto-check-updates',
   /** Set whether Codex's usage is read from OpenAI (plan-usage::REQ-013) */
   setCodexUsageOnline: 'agentshed:set-codex-usage-online',
+  setClaudeUsageRefresh: 'agentshed:set-claude-usage-refresh',
   /** Whether OpenAI has refused Codex's sign-in for good, read on mount (plan-usage::REQ-007/AC-04) */
   getCodexSignInRefused: 'agentshed:get-codex-sign-in-refused'
 } as const

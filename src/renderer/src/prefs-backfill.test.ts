@@ -3,16 +3,16 @@ import { describe, it, expect } from 'vitest'
 import type { Prefs } from '@shared/prefs'
 import { backfillPrefs, type PrefKey } from './prefs-backfill'
 
-const DEFAULTS: Prefs = { theme: 'purple', language: 'system', mode: 'system', trendUnit: 'day', trendSpan: 30, trendWeeks: 13, trendMonths: 12, autoCheckUpdates: true, codexUsageOnline: true }
+const DEFAULTS: Prefs = { theme: 'purple', language: 'system', mode: 'system', trendUnit: 'day', trendSpan: 30, trendWeeks: 13, trendMonths: 12, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true }
 /** The values on disk (what the getPrefs call at mount read) */
-const ON_DISK: Prefs = { theme: 'blue', language: 'en', mode: 'light', trendUnit: 'week', trendSpan: 60, trendWeeks: 26, trendMonths: 24, autoCheckUpdates: false, codexUsageOnline: false }
+const ON_DISK: Prefs = { theme: 'blue', language: 'en', mode: 'light', trendUnit: 'week', trendSpan: 60, trendWeeks: 26, trendMonths: 24, autoCheckUpdates: false, codexUsageOnline: false, claudeUsageRefresh: false }
 const touched = (...keys: PrefKey[]): ReadonlySet<PrefKey> => new Set(keys)
 
 describe('backfillPrefs', () => {
   it('a late initial read preserves a newer trend choice and backfills unrelated preferences', () => {
     const choice = { trendUnit: 'month', trendSpan: 180, trendWeeks: 'all', trendMonths: 48 } as const
     expect(backfillPrefs({ ...DEFAULTS, ...choice }, ON_DISK, touched('trendUnit', 'trendSpan', 'trendWeeks', 'trendMonths'))).toEqual({
-      theme: 'blue', language: 'en', mode: 'light', ...choice, autoCheckUpdates: false, codexUsageOnline: false
+      theme: 'blue', language: 'en', mode: 'light', ...choice, autoCheckUpdates: false, codexUsageOnline: false, claudeUsageRefresh: false
     })
   })
 
@@ -41,13 +41,13 @@ describe('backfillPrefs', () => {
     expect(backfillPrefs(local, ON_DISK, touched('mode'))).toEqual({
       theme: 'blue',
       language: 'en',
-      mode: 'dark', trendUnit: 'week', trendSpan: 60, trendWeeks: 26, trendMonths: 24, autoCheckUpdates: false, codexUsageOnline: false
+      mode: 'dark', trendUnit: 'week', trendSpan: 60, trendWeeks: 26, trendMonths: 24, autoCheckUpdates: false, codexUsageOnline: false, claudeUsageRefresh: false
     })
   })
 
   it('with all fields touched, none of the echo is taken', () => {
-    const local: Prefs = { theme: 'amber', language: 'zh', mode: 'dark', trendUnit: 'month', trendSpan: 90, trendWeeks: 52, trendMonths: 48, autoCheckUpdates: true, codexUsageOnline: true }
-    expect(backfillPrefs(local, ON_DISK, touched('theme', 'language', 'mode', 'trendUnit', 'trendSpan', 'trendWeeks', 'trendMonths', 'autoCheckUpdates', 'codexUsageOnline'))).toEqual(local)
+    const local: Prefs = { theme: 'amber', language: 'zh', mode: 'dark', trendUnit: 'month', trendSpan: 90, trendWeeks: 52, trendMonths: 48, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true }
+    expect(backfillPrefs(local, ON_DISK, touched('theme', 'language', 'mode', 'trendUnit', 'trendSpan', 'trendWeeks', 'trendMonths', 'autoCheckUpdates', 'codexUsageOnline', 'claudeUsageRefresh'))).toEqual(local)
   })
 
   it('the fields are independent: touching the theme does not affect the language or mode backfill', () => {
@@ -55,7 +55,7 @@ describe('backfillPrefs', () => {
     expect(backfillPrefs(local, ON_DISK, touched('theme'))).toEqual({
       theme: 'amber',
       language: 'en',
-      mode: 'light', trendUnit: 'week', trendSpan: 60, trendWeeks: 26, trendMonths: 24, autoCheckUpdates: false, codexUsageOnline: false
+      mode: 'light', trendUnit: 'week', trendSpan: 60, trendWeeks: 26, trendMonths: 24, autoCheckUpdates: false, codexUsageOnline: false, claudeUsageRefresh: false
     })
   })
 

@@ -45,6 +45,7 @@ export function backfillPrefs(
     trendWeeks: touched.has('trendWeeks') ? local.trendWeeks : incoming.trendWeeks,
     trendMonths: touched.has('trendMonths') ? local.trendMonths : incoming.trendMonths,
     autoCheckUpdates: touched.has('autoCheckUpdates') ? local.autoCheckUpdates : incoming.autoCheckUpdates,
-    codexUsageOnline: touched.has('codexUsageOnline') ? local.codexUsageOnline : incoming.codexUsageOnline
+    codexUsageOnline: touched.has('codexUsageOnline') ? local.codexUsageOnline : incoming.codexUsageOnline,
+    claudeUsageRefresh: touched.has('claudeUsageRefresh') ? local.claudeUsageRefresh : incoming.claudeUsageRefresh
   }
 }

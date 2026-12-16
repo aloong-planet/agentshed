@@ -1,6 +1,6 @@
 # Plan usage
 
-> Related: ADR-0059 (Claude Code's plan usage from its record, Codex's from OpenAI) ·
+> Related: ADR-0059 (Claude Code's plan usage from the record its own command refreshes, Codex's from OpenAI) ·
 > [agents-overview](agents-overview.md) (the side cards)
 
 ## Problem Statement
@@ -12,8 +12,9 @@ model. How much of each is left, and when each resets, is shown only inside each
 
 The agents page's side cards show, for each side with plan usage, the plan's name and one
 ring per limit window, its arc in the side's colour as long as the share left, with the time to its reset under it.
-Claude Code's figures are what it last recorded on this machine; Codex's are read from OpenAI with Codex's own sign-in,
-or taken from Codex's records when those are newer. A setting turns the reading from OpenAI off.
+Claude Code's figures are what it last recorded on this machine, and Agentshed has Claude Code record them again after it
+is used; Codex's are read from OpenAI with Codex's own sign-in, or taken from Codex's records when those are newer. Each of
+the two can be turned off.
 
 ## Functional Requirements
 
@@ -187,25 +188,63 @@ Applies to: a limit window whose reset time is at or before the present.
 - plan-usage::REQ-012/AC-05: Quitting while a refresh is under way waits for its write-back, at most the refresh's
   timeout.
 
-### plan-usage::REQ-013 The setting
+### plan-usage::REQ-013 The settings
 
-- plan-usage::REQ-013/AC-01: Settings has a section "Plan usage" after the appearance section, with one row "Read Codex
-  usage from OpenAI" and the On/Off choice of the automatic update checks row, and under it the line "Uses Codex's
-  sign-in on this computer, and renews it as Codex does when it expires." The section follows the UI language.
-- plan-usage::REQ-013/AC-02: The setting is on in a fresh installation and survives a restart; an invalid stored value,
+- plan-usage::REQ-013/AC-01: Settings has a section "Plan usage" after the appearance section, one card with two rows,
+  "Refresh Claude Code usage in the background" and then "Read Codex usage from OpenAI", each with the On/Off choice of the
+  automatic update checks row. Under the card stand two lines, "Claude Code: runs its own usage command after you have
+  used it; this uses none of your plan." and "Codex: uses its sign-in on this computer, and renews it as Codex does when it
+  expires." The section follows the UI language.
+- plan-usage::REQ-013/AC-02: Each setting is on in a fresh installation and survives a restart; an invalid stored value,
   or a file that does not parse, reads as on without disturbing any other preference. A preference file that exists and
-  cannot be read makes it read as off.
-- plan-usage::REQ-013/AC-03: With it off, no request is made and `auth.json` is not read. A read already under way
-  finishes and is used, and a reading already shown stays. Turning it on reads at the next scan.
+  cannot be read makes both read as off.
+- plan-usage::REQ-013/AC-03: With the Codex setting off, no request is made and `auth.json` is not read. A read already
+  under way finishes and is used, and a reading already shown stays. Turning it on reads at the next scan.
+- plan-usage::REQ-013/AC-04: With the Claude Code setting off, neither the user's shell nor Claude Code is started. A run
+  already under way finishes and its reading is used, and a reading already shown stays. Turning it on counts from the next
+  scan.
+
+### plan-usage::REQ-014 Having Claude Code refresh its record
+
+- plan-usage::REQ-014/AC-01: With the setting on (plan-usage::REQ-013), Agentshed runs Claude Code's usage command in the
+  background once all of these hold: the Claude Code card has a plan name or a limit window; the last scan listed a Claude
+  Code session with a time, and the latest such time is later than the reading's, when the reading has one; and 5 minutes
+  have passed since the later of the reading's time and the last run's start. The first two are judged at the end
+  of each scan; when only the 5 minutes are missing, the run starts when they are up. One run is under way at a time. A
+  reading time later than the present counts as none.
+- plan-usage::REQ-014/AC-02: After a run that brought no reading with another time, the 5 minutes of
+  plan-usage::REQ-014/AC-01 double for each such run in a row, up to an hour, until a reading with another time is read.
+- plan-usage::REQ-014/AC-03: The run is
+  `claude -p /usage --output-format json --safe-mode --no-session-persistence --setting-sources user`, with nothing on its
+  input and its output discarded, in Agentshed's own settings directory. One that takes longer than 60 s is
+  stopped. Quitting Agentshed neither waits for it nor stops it.
+- plan-usage::REQ-014/AC-04: Its environment is the one the user's login shell (the account's on this Mac, else
+  `/bin/zsh`) sets up as an interactive login shell, asked before the first run and kept for the runs after it. The shell
+  starts with a plain environment: the account's home, name and shell, the system's `PATH`
+  (`/usr/bin:/bin:/usr/sbin:/sbin`) and, from Agentshed's own environment, nothing but the proxy variables (`HTTP_PROXY`,
+  `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, in capitals or small letters), with `DISABLE_AUTO_UPDATE=true`,
+  `ZSH_TMUX_AUTOSTARTED=true` and `ZSH_TMUX_AUTOSTART=false` added for the shell alone, which keep oh-my-zsh from offering to
+  update and from starting tmux; when the shell gives no environment within 10 s, the plain one stands in.
+  `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_USE_BEDROCK`,
+  `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`,
+  `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_PROFILE` are taken out of it: the command must ask for the sign-in whose plan
+  the card shows and record where plan-usage::REQ-001/AC-01 reads.
+- plan-usage::REQ-014/AC-05: `claude` is the first executable file of that name in the environment's `PATH`, then in
+  `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin`. When there is none, a line in the app's log
+  says so and nothing is tried again until Agentshed is launched again.
+- plan-usage::REQ-014/AC-06: When a run ends, Claude Code's record is read again (plan-usage::REQ-001/AC-01) and the card
+  shows it at once, without waiting for a scan; a scan under way then does not put the earlier reading back
+  (plan-usage::REQ-009/AC-01).
 
 ## Constraints
 
 ### plan-usage::CON-001 What may be fetched (direct acceptance)
 
-Applies to: every reading of plan usage. The only requests Agentshed makes for it are plan-usage::REQ-011's read and
-plan-usage::REQ-012's refresh, and the only file of an agent it writes is Codex's `auth.json` (with its `auth.lock`)
-by plan-usage::REQ-012/AC-04. It starts no agent process for it, and asks nothing for Claude Code, Grok or
-Antigravity (ADR-0059).
+Applies to: every reading of plan usage. The only requests Agentshed itself makes for it are plan-usage::REQ-011's read
+and plan-usage::REQ-012's refresh, and the only file of an agent it writes is Codex's `auth.json` (with its `auth.lock`)
+by plan-usage::REQ-012/AC-04. The only agent process it starts for it is plan-usage::REQ-014's, which makes its own
+request and writes its own record; it reads none of Claude Code's credentials, and asks nothing for Grok or Antigravity
+(ADR-0059).
 
 ## Failure modes and boundaries
 
@@ -224,6 +263,15 @@ Antigravity (ADR-0059).
   entries show.
 - A `five_hour` or `seven_day` value that is neither null nor an object with a numeric `utilization` and a `resets_at`
   of that form: that limit window is left out and logged.
+- Claude Code's usage command exits 0 and prints the recorded figures when its query fails (offline, the sign-in expired,
+  the provider refusing it), so only a reading with another time counts as a refresh: otherwise the card keeps the reading
+  it has, a line in the app's log says that nothing newer was recorded, and plan-usage::REQ-014/AC-02 sets the next try.
+  (Measured, 2.1.346.)
+- A Claude Code older than 2.1.169 refuses `--safe-mode`: the run brings no reading, as above.
+- The `claude` found earlier is gone, as after an upgrade to another folder: that run brings no reading, and the next one
+  asks the shell and looks again (plan-usage::REQ-014/AC-04, AC-05).
+- Claude Code used elsewhere, on another device or on the web: its use shows after the next run or the next reading Claude
+  Code makes by itself.
 - `~/.claude.json` also holds the account's e-mail and organisation: nothing but the keys plan-usage::REQ-001/AC-01
   names reaches the snapshot, and a log line names the problem, not the file's content.
 - A Codex rollout that cannot be read or decompressed is passed over for the reading.
@@ -284,6 +332,13 @@ Antigravity (ADR-0059).
   Enterprise (Automation), `enterprise`, `ent26` and `enterprise_cbp_usage_based` Enterprise, `edu` Edu, `edu_plus` Edu
   Plus, `edu_pro` Edu Pro, `sci` Academic Researchers, `sci_plus` Academic Researchers Plus (`openai/codex` at
   `04710249`, `codex-rs/tui/src/subscription.rs`).
+- **Claude Code's usage command**: `claude -p /usage` asks the provider for the usage and writes the cache of
+  plan-usage::REQ-001/AC-01, answering from the cache when it is under a minute old; it runs no model turn and spends no
+  tokens. `--safe-mode` keeps the user's hooks, plugins and MCP servers from starting and `--no-session-persistence` a
+  session file from being written; the `env` of the user's Claude Code settings still applies. Safe mode still
+  reads the settings in `.claude` of the directory it runs in and runs their `apiKeyHelper`, a command;
+  `--setting-sources user` leaves those settings out. With `ANTHROPIC_API_KEY` set
+  it asks for no plan usage. (Measured, 2.1.346.)
 - **The Codex reading across scans**: the scan keeps, for each rollout, its latest rate-limit record with the results
   it keeps between scans, so an unchanged rollout is not read again for it.
 - **The Codex reading ahead of the scan** (plan-usage::REQ-009/AC-03): the rollouts under `sessions` and
@@ -299,7 +354,8 @@ Antigravity (ADR-0059).
   through agy's own usage query, is deferred (ADR-0059).
 - Codex limits for a single model (`limit_id` other than `codex`, and the reply's `additional_rate_limits` and
   `code_review_rate_limit`): no form for them was confirmed.
-- A refresh button, and fetching Claude Code's usage: Claude Code is read from its record alone (ADR-0059).
+- A refresh button: the readings follow use by themselves.
+- Asking the provider for Claude Code's usage directly: Agentshed takes no Claude Code credential (ADR-0059).
 - Notifications or alerts as a limit window runs low, and a history of readings.
 - Plan usage anywhere but the agents page's side cards.
 - Codex credits and spend controls: `credits` in the record and in the reply is a balance, not a limit window with a

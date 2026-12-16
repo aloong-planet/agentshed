@@ -63,7 +63,7 @@ describe('the preference handlers', () => {
       expect(codeOf(() => h.setTrendChoice(invalid))).toBe(ERR.invalidPref)
     }
     expect(new PrefsStore(dir).get()).toEqual({
-      theme: 'amber', language: 'zh', mode: 'dark', ...CHOICE, autoCheckUpdates: true, codexUsageOnline: true
+      theme: 'amber', language: 'zh', mode: 'dark', ...CHOICE, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true
     })
     expect(codeOf(() => createPrefsHandlers({ store: () => null, theme }).setTrendChoice(CHOICE)))
       .toBe(ERR.prefsStoreNotReady)
@@ -71,7 +71,8 @@ describe('the preference handlers', () => {
 
   it.each([
     ['setAutoCheckUpdates', 'autoCheckUpdates', 'app-update::REQ-003/AC-03'],
-    ['setCodexUsageOnline', 'codexUsageOnline', 'plan-usage::REQ-013/AC-02']
+    ['setCodexUsageOnline', 'codexUsageOnline', 'plan-usage::REQ-013/AC-02'],
+    ['setClaudeUsageRefresh', 'claudeUsageRefresh', 'plan-usage::REQ-013/AC-02']
   ] as const)('%s: a boolean persists at once and keeps the other fields; anything else throws (%s, %s)', (setter, field, _spec) => {    const h = handlers()
     h.setTheme('blue')
     expect(h[setter](false)[field]).toBe(false)
@@ -124,7 +125,8 @@ describe('the preference handlers', () => {
     ['setMode', 'dark', 'mode'],
     ['setTrendChoice', CHOICE, null],
     ['setAutoCheckUpdates', false, 'autoCheckUpdates'],
-    ['setCodexUsageOnline', false, 'codexUsageOnline']
+    ['setCodexUsageOnline', false, 'codexUsageOnline'],
+    ['setClaudeUsageRefresh', false, 'claudeUsageRefresh']
   ] as const)('%s on a store that cannot write: throws the code, with the choice in effect in memory', (setter, value, field) => {
     const asFile = join(dir, 'not-a-dir')
     writeFileSync(asFile, 'x')
@@ -155,7 +157,7 @@ describe('the preference handlers', () => {
     // A removed language is an invalid value like any other (i18n::REQ-001/AC-03)
     for (const removed of ['fr', 'es', 'ru', 'ja']) expect(codeOf(() => handlers().setLanguage(removed)), removed).toBe(ERR.invalidPref)
     // An invalid call must leave no trace
-    expect(new PrefsStore(dir).get()).toEqual({ theme: 'blue', language: 'zh', mode: 'system', ...DEFAULT_TREND_CHOICE, autoCheckUpdates: true, codexUsageOnline: true })
+    expect(new PrefsStore(dir).get()).toEqual({ theme: 'blue', language: 'zh', mode: 'system', ...DEFAULT_TREND_CHOICE, autoCheckUpdates: true, codexUsageOnline: true, claudeUsageRefresh: true })
   })
 
   // The page's value reaches these setters as sent (checkedByPrefsHandlers in ipc-guards.ts, #538), so each is what
@@ -165,7 +167,8 @@ describe('the preference handlers', () => {
     ['setLanguage', 'language', 'zh', 'en'],
     ['setMode', 'mode', 'dark', 'light'],
     ['setAutoCheckUpdates', 'autoCheckUpdates', false, true],
-    ['setCodexUsageOnline', 'codexUsageOnline', false, true]
+    ['setCodexUsageOnline', 'codexUsageOnline', false, true],
+    ['setClaudeUsageRefresh', 'claudeUsageRefresh', false, true]
   ] as const)('%s refuses a value sent in an object or an array, and persists nothing', (setter, field, kept, wrapped) => {
     const h = handlers()
     h[setter](kept)
