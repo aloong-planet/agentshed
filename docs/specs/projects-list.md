@@ -129,29 +129,22 @@ and are never written back to any agent configuration.
 - C1 Search, side filtering and stale filtering all **stack**, never overriding one another.
 - C2 No browsing preference is written to any agent configuration (uninstalling this app does not
   affect the agents). It governs any preference this list grows.
-- C3 — withdrawn with manual hiding (ADR-0022). The number is left unused rather than reassigned, so
-  that an old reference to C3 fails to find anything instead of finding a different rule.
 - C4 Scan triggers that coincide are deduplicated (no concurrent scans): the coinciding pair is the
   timed backstop and a focus trigger, and the second one joins the in-flight scan rather than
   starting another.
 - C5 Side filtering is a **single-choice dropdown** defaulting to all sides, not one control per
-  side: the row of controls has to stay readable as sides are added, and in the narrowest supported
-  sidebar the longer of the two UI languages must not push it out of the column. The row's occupants
-  can outgrow that column: the stale counter yields first, ellipsizing down to a floor with its full
-  sentence on its title; the toggle label wraps onto a second text line only when its own natural
-  width exceeds the column; nothing crosses the column's content edge.
-- C6 Hovering the side count opens a layer naming the sides in full. It is a layer over a clipped,
-  scrollable list, so it owes both floating-layer obligations (the AGENTS.md invariant): it escapes the
-  ancestors' clipping, and it answers for a stale anchor — dismissed on any scroll but its own, and
-  dismissed on resize, because it is being glanced at rather than operated.
-- C7 The dropdown, being operated rather than glanced at, **repositions** on resize instead of
-  closing; it dismisses on scroll like any anchored layer.
+  side. The dropdown and the stale toggle share one row. The toggle's label wraps onto a second text
+  line only when it does not fit beside the dropdown, and nothing crosses the column's content edge in
+  the narrowest supported sidebar, in either UI language.
+- C6 Hovering the side count opens a layer naming the sides in full. The list never clips it, and it is
+  dismissed on any scroll but its own and on resize.
+- C7 The open dropdown **repositions** on resize instead of closing, and is dismissed on any scroll but
+  its own.
 - C8 A project selected from outside the list — by a global search hit
   ([global-search](global-search.md) global-search::US-002/AC-01) — has its row scrolled into view when
   it is outside the list's visible part. The filters are left as they are, so a row they hide (a stale
   project, by default) stays hidden.
-- C9 The stale counter shows only while the stale toggle is off and at least one stale project is
-  filtered out; with the toggle on, or with no stale project, the filter row has no counter.
+- C9 The filter row never says how many stale projects the stale toggle hides.
 - C10 Clicking a project's row opens its detail page and marks the row selected.
 - C11 A rescan triggered by the window regaining focus runs at most once a minute; the list updates in
   place when a scan lands.
@@ -203,7 +196,7 @@ the list on all sides with the stale toggle off.
 
 - projects-list::REQ-002/AC-01: The side dropdown shows that side, and the rows are that side's projects.
 - projects-list::REQ-002/AC-02: The stale toggle is on when that side has at least one stale project and off when it
-  has none, so the number of rows equals the card's count (C9 then shows no counter).
+  has none, so the number of rows equals the card's count.
 - projects-list::REQ-002/AC-03: Search is empty.
 - projects-list::REQ-002/AC-04: A selected project registered on that side stays selected and its page or open
   session page stays on the stage.
@@ -217,10 +210,10 @@ the list on all sides with the stale toggle off.
 Failure modes and boundaries, by the user's sequence after arriving:
 
 - **Choosing another side in the dropdown**: the toggle stays as it is. It is judged on arrival only, so the next side's
-  stale projects show when the toggle is on and are counted by C9 when it is off.
-- **Unticking the toggle**: the side's stale projects hide and C9's counter shows, as usual.
+  stale projects show when the toggle is on and are hidden when it is off.
+- **Unticking the toggle**: the side's stale projects hide, as usual.
 - **A scan lands while the list is open**: rows update in place, and the dropdown and the toggle stay. A side gaining its
-  first stale project does not turn the toggle on; C9's counter shows it.
+  first stale project does not turn the toggle on, so that project's row goes.
 - **A side with only stale projects**: its rows are all struck through, equal to the card's count.
 - **The kept project is stale**: the toggle is on, since the side has a stale project, so its row shows selected and
   the stale note page stays.

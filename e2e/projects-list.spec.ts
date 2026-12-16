@@ -64,8 +64,7 @@ function mkThreeSideHome(): string {
   const solo = join(home, 'solo-proj')
   mkdirSync(tri, { recursive: true })
   mkdirSync(solo, { recursive: true })
-  // The ghost never exists on disk: a stale row, so the "filtered N stale" counter renders — the
-  // filter row's width has to be measured with every one of its occupants present
+  // The ghost never exists on disk: a stale project, which the list hides until the stale toggle is on
   const ghost = join(home, 'ghost-proj')
   writeFileSync(
     join(home, '.claude.json'),
@@ -219,12 +218,12 @@ test('a project behind a directory that cannot be entered keeps a normal row and
   await pick('blocked-proj').click()
   await expect(win.locator('.toast.err')).toHaveText('alpha-skill → blocked-proj (claude): Copy failed and was cleaned up')
 
-  // In the list with the stale toggle off, the counter counts the deleted project alone
+  // In the list with the stale toggle off, the deleted project alone is hidden
   await win.locator('.rail .ri').nth(1).click()
   const row = win.locator('.side .row', { hasText: 'blocked-proj' })
   await expect(row).toBeVisible()
   await expect(row.locator('.stale-tag')).toHaveCount(0)
-  await expect(win.locator('.opts .cnt')).toHaveText('1 stale project filtered out')
+  await expect(win.locator('.side .row', { hasText: 'gone-proj' })).toHaveCount(0)
 
   // Its page is the sectioned page, not the note: Instructions say they cannot be read, and the sessions still read
   await row.click()
@@ -401,17 +400,29 @@ test('a real window resize with a scrolled list does not close the side dropdown
   await close(l)
 })
 
-// Ticket grok-side/#123 (spec C5): in the narrowest supported sidebar the filter row must hold its
-// longest occupants in every UI language — the longest side name on the trigger, the stale toggle,
-// and the "filtered N stale" counter all at once.
+// projects-list C5 and C9, with a stale project hidden: the filter row holds its longest occupants in every UI
+// language, and nothing joins the dropdown and the toggle there.
 test('the side filter row stays inside the sidebar column in both UI languages', async () => {
   const home = mkThreeSideHome()
-  // The stale ghost is recorded by Antigravity CLI too, so the counter is present with either long side name selected
+  // The stale ghost is recorded by Antigravity CLI too, so a stale project is hidden with either long side name selected
   mkdirSync(join(home, '.gemini', 'antigravity-cli'), { recursive: true })
   writeFileSync(join(home, '.gemini', 'antigravity-cli', 'settings.json'), settingsJson([join(home, 'ghost-proj')]))
   const l = await launchWithLangs('zh-Hans-CN', home)
   const win = await l.app.firstWindow()
   await win.waitForSelector('.rail')
+
+  const measure = (): Promise<{ overflow: number; beyondColumn: number; labelLines: number }> =>
+    win.evaluate(() => {
+      const opts = document.querySelector('.opts') as HTMLElement
+      const side = document.querySelector('.side') as HTMLElement
+      const text = document.createRange()
+      text.selectNodeContents(document.querySelector('.opts label')?.lastChild as Text)
+      return {
+        overflow: opts.scrollWidth - opts.clientWidth,
+        beyondColumn: Math.round(opts.getBoundingClientRect().right - side.getBoundingClientRect().right),
+        labelLines: text.getClientRects().length
+      }
+    })
 
   // The widest trigger label is a side name: the two longest, Claude Code and Antigravity, are each measured
   for (const [code, option] of [['zh', 1], ['zh', 4], ['en', 1], ['en', 4]] as const) {
@@ -424,36 +435,18 @@ test('the side filter row stays inside the sidebar column in both UI languages',
     await win.locator('.opts .dd-trigger').click()
     await win.locator('.side-pop .dd-opt').nth(option).click()
     await expect(win.locator('.opts .dd-trigger')).toHaveText(option === 1 ? 'Claude Code' : 'Antigravity')
-    await expect(win.locator('.opts .cnt'), 'the stale counter must be present while measuring').toBeVisible()
+    await expect(toggle(win)).not.toBeChecked()
+    await expect(win.locator('.side .row', { hasText: 'ghost-proj' })).toHaveCount(0)
+    const long = await measure()
+    expect(long.overflow, `${code} · ${option}: the filter row's content overflows the row box`).toBeLessThanOrEqual(1)
+    expect(long.beyondColumn, `${code} · ${option}: the filter row runs past the sidebar column`).toBeLessThanOrEqual(0)
 
-    // The prototype's width readout was blind to two of the row's three occupants (its toggle
-    // label and counter were hard-coded Chinese), so this state overflowed the column in the
-    // longer languages. Ruled 2026-08-16: the counter ellipsizes under squeeze, full sentence on
-    // its title; the toggle label may still wrap onto a second text line (accepted).
-    // Pinned here: no horizontal overflow, nothing past the column edge, and the counter still
-    // present — squeezed, not squeezed out — with the whole sentence in the title.
-    const m = await win.evaluate(() => {
-      const opts = document.querySelector('.opts') as HTMLElement
-      const side = document.querySelector('.side') as HTMLElement
-      const cnt = document.querySelector('.opts .cnt') as HTMLElement
-      const or = opts.getBoundingClientRect()
-      const sr = side.getBoundingClientRect()
-      return {
-        overflow: opts.scrollWidth - opts.clientWidth,
-        beyondColumn: Math.round(or.right - sr.right),
-        cntWidth: Math.round(cnt.getBoundingClientRect().width),
-        cntTitle: cnt.title,
-        cntText: cnt.textContent ?? ''
-      }
-    })
-    expect(m.overflow, `${code} · ${option}: the filter row's content overflows the row box`).toBeLessThanOrEqual(1)
-    expect(m.beyondColumn, `${code} · ${option}: the filter row runs past the sidebar column`).toBeLessThanOrEqual(0)
-    expect(m.cntWidth, `${code} · ${option}: the counter was squeezed out entirely`).toBeGreaterThan(40)
-    expect(m.cntTitle, `${code} · ${option}: the full sentence must survive in the title`).toBe(m.cntText)
-
-    // Back to all sides so the next round starts from the same state
+    // Back to all sides, which is also where the next round starts: no count in the row, and the label on one line
     await win.locator('.opts .dd-trigger').click()
     await win.locator('.side-pop .dd-opt').nth(0).click()
+    await expect(win.locator('.side-pop')).toHaveCount(0)
+    expect((await measure()).labelLines, `${code}: the toggle label wraps`).toBe(1)
+    await expect(win.locator('.opts'), `${code}: the filter row shows a count`).not.toHaveText(/\d/)
   }
 
   expect(l.errors).toEqual([])
@@ -512,8 +505,6 @@ const CODEX_LINE = '1 project'
 
 const search = (win: Page): Locator => win.locator('.sh-field input')
 
-const counter = (win: Page): Locator => win.locator('.opts .cnt')
-
 const selectedRow = (win: Page): Locator => win.locator('.side .row.sel .nm')
 
 const guidance = (win: Page): Locator => win.locator('.startup-project-placeholder .empty')
@@ -540,14 +531,13 @@ test('a side card\'s count opens that side\'s projects, the controls work from t
     await win.locator('.pane-head .tabs .tab', { hasText: 'Skills' }).click()
     await expect(card(win, 'cl').locator('.s')).toHaveText(CLAUDE_LINE)
 
-    // A side with a stale project: its rows are every project the card counts, so the toggle is on with no counter
+    // A side with a stale project: its rows are every project the card counts, so the toggle is on
     await countOf(win, 'cl').click()
     await expect(win.locator('.app')).toHaveClass(/dim-projects/)
     await expect(dropdown(win)).toHaveText('Claude Code')
     await expect(rows(win)).toHaveText(['live-a', 'live-b', 'ghost-a'])
     await expect(toggle(win)).toBeChecked()
     await expect(search(win)).toHaveValue('')
-    await expect(counter(win)).toHaveCount(0)
 
     // From there: another side keeps the toggle as it is
     await chooseSide(win, 'Codex')
@@ -555,10 +545,9 @@ test('a side card\'s count opens that side\'s projects, the controls work from t
     await expect(toggle(win)).toBeChecked()
     await chooseSide(win, 'Claude Code')
     await expect(rows(win)).toHaveText(['live-a', 'live-b', 'ghost-a'])
-    // Unticking hides the stale project and C9's counter shows it
+    // Unticking hides the stale project
     await toggle(win).uncheck()
     await expect(rows(win)).toHaveText(['live-a', 'live-b'])
-    await expect(counter(win)).toHaveText('1 stale project filtered out')
     // The side, the toggle and search stack (C1)
     await search(win).fill('live-b')
     await expect(rows(win)).toHaveText(['live-b'])
@@ -569,19 +558,17 @@ test('a side card\'s count opens that side\'s projects, the controls work from t
     await expect(win.locator('.pane-head .tabs .tab.on')).toHaveText('Token')
     await expect(win.locator('.tot-c').first()).toHaveAttribute('aria-pressed', 'true')
 
-    // A side with no stale project: the toggle is off and there is nothing for a counter to count
+    // A side with no stale project: the toggle is off
     await countOf(win, 'cx').click()
     await expect(dropdown(win)).toHaveText('Codex')
     await expect(rows(win)).toHaveText(['live-a'])
     await expect(toggle(win)).not.toBeChecked()
     await expect(search(win)).toHaveValue('')
-    await expect(counter(win)).toHaveCount(0)
 
-    // Judged on arrival only: another side with a stale project leaves the toggle off, and C9 counts it
+    // Judged on arrival only: another side with a stale project leaves the toggle off, and its row hidden
     await chooseSide(win, 'Claude Code')
     await expect(rows(win)).toHaveText(['live-a', 'live-b'])
     await expect(toggle(win)).not.toBeChecked()
-    await expect(counter(win)).toHaveText('1 stale project filtered out')
 
     // Leaving and coming back by the rail: all sides with the toggle off
     await toAgents(win)
@@ -589,7 +576,6 @@ test('a side card\'s count opens that side\'s projects, the controls work from t
     await expect(dropdown(win)).toHaveText('All')
     await expect(toggle(win)).not.toBeChecked()
     await expect(rows(win)).toHaveText(['live-a', 'live-b'])
-    await expect(counter(win)).toHaveText('1 stale project filtered out')
 
     // The count activated and another dimension chosen before that update lands: the list never mounted, and its next
     // way in still opens on all sides. Two click events dispatched in one task, which is what puts the rail's update first.
@@ -711,14 +697,13 @@ test('a kept row below the fold leaves the list at its top, and a side with only
     expect(await scrollTop()).toBe(0)
     await expect(win.locator('.side .row.sel')).not.toBeInViewport()
 
-    // A side with only stale projects: the card's count, every row struck through, the toggle on and no counter
+    // A side with only stale projects: the card's count, every row struck through, and the toggle on
     await toAgents(win)
     await expect(countOf(win, 'gk')).toHaveText('1 project')
     await countOf(win, 'gk').click()
     await expect(rows(win)).toHaveText(['grok-ghost'])
     expect(await rows(win).evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('line-through')
     await expect(toggle(win)).toBeChecked()
-    await expect(counter(win)).toHaveCount(0)
 
     expect(l.errors).toEqual([])
   } finally {
@@ -828,7 +813,7 @@ test('arriving is one update: no frame shows all sides or the wrong stage, recor
 })
 
 // projects-list::REQ-002 and agents-overview::REQ-007, a scan landing: rows update in place, the dropdown and the toggle
-// stay, and a side gaining its first stale project shows it through C9. Afterwards the card and a new arrival agree.
+// stay, also when a side gains its first stale project. Afterwards the card and a new arrival agree.
 test('a scan landing while the list is open keeps its filters, and the card and the rows agree afterwards', async () => {
   const { home, liveA, liveB } = mkLinkHome()
   const l = await launchWindow(home, { AGENTSHED_RESCAN_MS: '250' })
@@ -844,9 +829,8 @@ test('a scan landing while the list is open keeps its filters, and the card and 
     await expect(dropdown(win)).toHaveText('Codex')
     await expect(toggle(win)).not.toBeChecked()
 
-    // The side's first stale project does not turn the toggle on: C9's counter shows it
+    // The side's first stale project does not turn the toggle on: its row goes
     rmSync(liveA, { recursive: true, force: true })
-    await expect(counter(win)).toHaveText('1 stale project filtered out')
     await expect(rows(win)).toHaveText(['live-b'])
     await expect(dropdown(win)).toHaveText('Codex')
     await expect(toggle(win)).not.toBeChecked()
@@ -857,7 +841,6 @@ test('a scan landing while the list is open keeps its filters, and the card and 
     await countOf(win, 'cx').click()
     await expect(toggle(win)).toBeChecked()
     await expect(rows(win)).toHaveText(['live-a', 'live-b'])
-    await expect(counter(win)).toHaveCount(0)
 
     expect(l.errors).toEqual([])
   } finally {
