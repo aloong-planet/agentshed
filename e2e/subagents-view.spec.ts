@@ -14,7 +14,7 @@ test('a subagent\'s corrupt toml keeps its label, and its detail line carries no
   const win = await l.app.firstWindow()
   await win.locator('.pane-head .tabs .tab', { hasText: 'Subagents' }).click()
   const row = win.locator('.it.row-btn', { hasText: '(broken.toml)' })
-  await expect(row.locator('.pill.warn')).toHaveText('Parse failed')
+  await expect(row.locator('.pill.warn')).toHaveText('Parse failed, on purpose')
   await row.click()
   await expect(win.locator('.drawer .none')).toHaveText('Failed to parse the toml (corrupt or a syntax error); Codex itself will not load it either. Other entries are unaffected.')
   expect(l.errors).toEqual([])
