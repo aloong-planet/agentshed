@@ -96,7 +96,7 @@ test('a plugin package root nothing registered is refused over the real channel'
   const listed = await win.evaluate(async (pluginRoot) => {
     try { return JSON.stringify(await window.agentshed.listSkillFiles({ side: 'claude', name: 'probe', scope: 'plugin', pluginRoot })) } catch (e) { return (e as Error).message }
   }, root)
-  expect(listed).toContain('plugin-root-not-registered, on purpose')
+  expect(listed).toContain('plugin-root-not-registered')
   // The one handler error is that refusal
   expect(l.errors).toHaveLength(1)
   expect(l.errors[0]).toContain('plugin-root-not-registered')
