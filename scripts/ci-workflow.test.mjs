@@ -4,11 +4,12 @@
 // several machines, or the online ruleset configuration.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFile, spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 import { truthy } from '@actions/expressions/result'
 import { evaluate, jobEnv, text } from './testing/workflow.mjs'
 
@@ -83,24 +84,49 @@ test('the jobs retain the application and repository checks with independent ins
 /** The expression context of each machine the e2e job runs on */
 const e2eMachines = () => {
   const { matrix } = job('e2e').strategy
+  // A second list would multiply `strategy.job-total`, which the cases are divided by
+  assert.deepEqual(Object.keys(matrix), ['shard'])
   return matrix.shard.map((shard) => ({ matrix: { shard }, strategy: { 'job-total': matrix.shard.length } }))
 }
 
-/** The cases the e2e script's test command runs under `env`, as Playwright lists them */
-async function e2eCases(env) {
+/** The names of the e2e spec files, as they lie under e2e/ */
+const specFiles = () => readdirSync(join(ROOT, 'e2e'), { recursive: true }).filter((name) => name.endsWith('.spec.ts')).sort()
+
+/**
+ * The spec files the e2e script's test command runs under each env, as Playwright lists them. It lists stand-ins of the same
+ * names, one case each, under the real configuration: loading the real files requires `electron`, whose first require
+ * downloads the binary (e2e/global-setup.ts), and the job that runs this test has none. One listing at a time, because
+ * Playwright processes that start together on an empty compile cache can remove each other's entries.
+ */
+function e2eFiles(t, envs) {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'agentshed-e2e-shards-')))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  symlinkSync(join(ROOT, 'node_modules'), join(folder, 'node_modules'))
+  copyFileSync(join(ROOT, 'playwright.config.ts'), join(folder, 'playwright.config.ts'))
+  mkdirSync(join(folder, 'e2e'))
+  writeFileSync(join(folder, 'e2e/global-setup.ts'), 'export default () => {}\n')
+  for (const name of specFiles()) {
+    mkdirSync(dirname(join(folder, 'e2e', name)), { recursive: true })
+    writeFileSync(join(folder, 'e2e', name), `import { test } from '@playwright/test'\ntest(${JSON.stringify(name)}, () => {})\n`)
+  }
   const command = pkg.scripts.e2e.split(' && ').at(-1)
-  const { stdout } = await promisify(execFile)('sh', ['-c', `${command} --list`], {
-    cwd: ROOT,
-    env: { ...process.env, PATH: `${ROOT}node_modules/.bin:${process.env.PATH}`, E2E_SHARD: undefined, ...env }
+  return envs.map((env) => {
+    const listing = execFileSync('sh', ['-c', `${command} --list`], {
+      cwd: folder,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${ROOT}node_modules/.bin:${process.env.PATH}`, PWTEST_CACHE_DIR: join(folder, 'cache'), E2E_SHARD: undefined, ...env }
+    })
+    return listing.split('\n').filter((line) => line.includes(' › ')).map((line) => line.split(' › ').at(-1))
   })
-  return stdout.split('\n').filter((line) => line.includes(' › '))
 }
 
-test('the machines of the e2e job run every case once between them', async () => {
+test('the machines of the e2e job run at the same time and, between them, every spec file once', (t) => {
+  const machines = e2eMachines()
+  assert.ok(machines.length > 1, 'one machine runs every case')
+  assert.equal(job('e2e').strategy['max-parallel'], undefined)
   const step = job('e2e').steps.find(({ run }) => run?.endsWith('pnpm e2e'))
-  const [all, ...parts] = await Promise.all([e2eCases({}), ...e2eMachines().map((machine) => e2eCases(jobEnv(step, machine)))])
-  assert.ok(all.length > 0, 'Playwright lists no case')
-  assert.deepEqual(parts.flat().sort(), all.sort())
+  const parts = e2eFiles(t, machines.map((machine) => jobEnv(step, machine)))
+  assert.deepEqual(parts.flat().sort(), specFiles())
 })
 
 test('an e2e machine that fails neither stops the others nor takes the name of their reports', () => {
