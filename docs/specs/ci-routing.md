@@ -47,6 +47,8 @@ report a stable CI gate. The same routing names the scope a test command that ru
   must be exactly the strings true or false; missing or malformed outputs fail the gate.
 - ci-routing::REQ-003/AC-03: A selected application job must succeed. Failure, cancellation, missing results
   or an unexpected skip fail the gate. An unselected job may succeed or be skipped, but may not fail.
+- ci-routing::REQ-003/AC-04: A selected application job that runs on several machines succeeds only when it
+  succeeds on every one of them.
 
 ### ci-routing::REQ-004 Preserve the verification boundary
 
@@ -60,6 +62,10 @@ report a stable CI gate. The same routing names the scope a test command that ru
   `message language (PR title, body, commits)`, with no legacy forwarding check or independently
   required application job. Removing the compatibility job follows successful verification of the gate
   and the online ruleset switch; opening an implementation PR alone does not change that ruleset.
+- ci-routing::REQ-004/AC-05: Electron E2E is divided between machines that run at the same time, and every
+  case runs on exactly one of them.
+- ci-routing::REQ-004/AC-06: A machine whose E2E cases fail leaves the others running, and its report is kept
+  separately from theirs.
 
 ### ci-routing::REQ-005 Name the scope a local command depends on
 

@@ -1,15 +1,19 @@
 // CI wiring: the actual YAML's triggers, conditions, commands and final exit status. Rules are tested
 // in ci-routing/ci-gate tests. Gap: GitHub's scheduler and hosted runner need the actual PR CI run;
-// evaluating expressions locally does not prove scheduling or the online ruleset configuration.
+// evaluating expressions locally does not prove scheduling, the one result `needs` holds for a job that runs on
+// several machines, or the online ruleset configuration.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { truthy } from '@actions/expressions/result'
-import { evaluate } from './testing/workflow.mjs'
+import { evaluate, jobEnv, text } from './testing/workflow.mjs'
 
 const require = createRequire(import.meta.url)
+const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const yaml = require('../build/mac-packaging.cjs').yamlParser()
 const workflow = yaml.load(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'))
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
@@ -60,7 +64,7 @@ test('the jobs retain the application and repository checks with independent ins
     }
   }
   assert.ok(commands('e2e').includes('xvfb-run -a pnpm e2e'))
-  assert.equal(pkg.scripts.e2e, 'node scripts/build-engine.mjs --quiet && electron-vite build && playwright test')
+  assert.equal(pkg.scripts.e2e, 'node scripts/build-engine.mjs --quiet && electron-vite build && playwright test ${E2E_SHARD:+--shard=$E2E_SHARD}')
   // The engine module (ADR-0045) builds from source wherever the app is tested: the toolchain engine/ pins is installed
   // there, before the tests and the e2e run that build it
   for (const [id, builds] of [['app-checks', 'pnpm test'], ['e2e', 'xvfb-run -a pnpm e2e']]) {
@@ -74,6 +78,37 @@ test('the jobs retain the application and repository checks with independent ins
   assert.ok(pkg.scripts.verify.includes('pnpm test:engine'))
   assert.ok(pkg.scripts.verify.includes('pnpm test:ci'))
   assert.ok(pkg.scripts.verify.includes('pnpm e2e'))
+})
+
+/** The expression context of each machine the e2e job runs on */
+const e2eMachines = () => {
+  const { matrix } = job('e2e').strategy
+  return matrix.shard.map((shard) => ({ matrix: { shard }, strategy: { 'job-total': matrix.shard.length } }))
+}
+
+/** The cases the e2e script's test command runs under `env`, as Playwright lists them */
+async function e2eCases(env) {
+  const command = pkg.scripts.e2e.split(' && ').at(-1)
+  const { stdout } = await promisify(execFile)('sh', ['-c', `${command} --list`], {
+    cwd: ROOT,
+    env: { ...process.env, PATH: `${ROOT}node_modules/.bin:${process.env.PATH}`, E2E_SHARD: undefined, ...env }
+  })
+  return stdout.split('\n').filter((line) => line.includes(' › '))
+}
+
+test('the machines of the e2e job run every case once between them', async () => {
+  const step = job('e2e').steps.find(({ run }) => run?.endsWith('pnpm e2e'))
+  const [all, ...parts] = await Promise.all([e2eCases({}), ...e2eMachines().map((machine) => e2eCases(jobEnv(step, machine)))])
+  assert.ok(all.length > 0, 'Playwright lists no case')
+  assert.deepEqual(parts.flat().sort(), all.sort())
+})
+
+test('an e2e machine that fails neither stops the others nor takes the name of their reports', () => {
+  assert.equal(job('e2e').strategy['fail-fast'], false)
+  // upload-artifact fails on a name the run already has
+  const upload = job('e2e').steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'))
+  const names = e2eMachines().map((machine) => text(upload.with.name, machine))
+  assert.equal(new Set(names).size, names.length, names.join(', '))
 })
 
 test('the stable gate propagates real command failures and cannot be dependency-skipped', () => {

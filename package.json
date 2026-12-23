@@ -19,7 +19,7 @@
     "test:scripts": "node --test build/mac-packaging.test.cjs scripts/release-tag.test.mjs scripts/restore-archive.test.mjs scripts/publish-release.test.mjs scripts/mirror-release.test.mjs scripts/download-count-watchdog.test.mjs scripts/download-count-workflow.test.mjs scripts/release-workflow.test.mjs scripts/workflow-actions.test.mjs scripts/build-engine.test.mjs scripts/bench-store-compare.test.mjs scripts/bench-search.test.mjs scripts/eslint-ipc-rules.test.mjs scripts/site-assets.test.mjs scripts/site-shots.test.mjs",
     "dist:mac:local": "node build/mac-packaging.cjs local",
     "dist:mac:release": "node build/mac-packaging.cjs release && node build/mac-packaging.cjs notarize-dmg",
-    "e2e": "node scripts/build-engine.mjs --quiet && electron-vite build && playwright test",
+    "e2e": "node scripts/build-engine.mjs --quiet && electron-vite build && playwright test ${E2E_SHARD:+--shard=$E2E_SHARD}",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:engine && pnpm test:scripts && pnpm test:ci && pnpm check:ui && pnpm check:lang && pnpm check:i18n && pnpm check:nul && pnpm e2e && pnpm smoke",
     "smoke": "bash scripts/smoke.sh",
     "check:ui": "node --test scripts/check-shared-ui.test.mjs && node scripts/check-shared-ui.mjs",

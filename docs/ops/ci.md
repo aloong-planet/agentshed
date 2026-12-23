@@ -30,9 +30,12 @@ extension-based exemption.
   runs typecheck, `lint`, unit tests, the engine module's Rust tests (`pnpm test:engine`), script tests, and the
   application copy check. The unit tests build the
   engine module (ADR-0045) from source for linux-x64 before any test runs. `e2e` installs the same toolchain,
-  builds the engine module and the app, and drives Electron.
+  builds the engine module and the app, and drives Electron. It runs on several machines at once, as many as its
+  `shard` list in the workflow has entries, and each runs one part of the cases. `pnpm e2e` runs every case;
+  `E2E_SHARD=2/3 pnpm e2e` runs what the second of three machines runs.
 - `ci-gate`, displayed as **CI gate**, always evaluates all those results. Classification and policy
-  must succeed; a selected application job must succeed; a deliberately unselected job may be skipped.
+  must succeed; a selected application job must succeed, `e2e` on every one of its machines; a deliberately
+  unselected job may be skipped.
   Failures, cancellations, missing results and invalid flags fail the gate. It installs no dependencies.
 
 `pnpm lint` and `pnpm verify` remain full local entry points. `pnpm test:ci` tests routing
