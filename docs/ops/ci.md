@@ -30,9 +30,12 @@ extension-based exemption.
   runs typecheck, `lint`, unit tests, the engine module's Rust tests (`pnpm test:engine`), script tests, and the
   application copy check. The unit tests build the
   engine module (ADR-0045) from source for linux-x64 before any test runs. `e2e` installs the same toolchain,
-  builds the engine module and the app, and drives Electron.
+  builds the engine module and the app, and drives Electron. It runs on several machines at once, as many as its
+  `shard` list in the workflow has entries, and each runs one part of the cases. `pnpm e2e` runs every case;
+  `E2E_SHARD=2/3 pnpm e2e` runs what the second of three machines runs.
 - `ci-gate`, displayed as **CI gate**, always evaluates all those results. Classification and policy
-  must succeed; a selected application job must succeed; a deliberately unselected job may be skipped.
+  must succeed; a selected application job must succeed, `e2e` on every one of its machines; a deliberately
+  unselected job may be skipped.
   Failures, cancellations, missing results and invalid flags fail the gate. It installs no dependencies.
 
 `pnpm lint` and `pnpm verify` remain full local entry points. `pnpm test:ci` tests routing
@@ -59,35 +62,35 @@ required result blocks merging. Opening a PR does not itself change the online r
 
 ## Merging without the owner's approval
 
-`capabilities.toml` declares `docs-auto-merge`: the agent merges a pull request that changes no executable
-content once every CI run on its head has succeeded, without waiting for the owner. Every other pull
-request waits for the owner's approval. The conditions, and how the agent establishes each of them, are
-the delivery rules of the `implement` skill and are not repeated here.
+`capabilities.toml` turns `auto-merge` on: the agent merges a delivered pull request, code included, once
+every CI run on its head has succeeded, without waiting for the owner. The conditions, and how the agent
+establishes each of them, are the delivery rules of the `implement` skill and are not repeated here. Among
+them, a pull request waits while a review finding is left for the owner to decide, and when the owner asked
+to see it first.
 
-"No executable content" reaches further than the specs: it is every file under `docs/`, every Markdown
-file anywhere, and a change of comments alone in a JavaScript, TypeScript or Python file. Two kinds of
-file inside that reach still wait for approval, because the owner asks to see a pull request that changes
+Two kinds of file always wait for approval, because the owner asks to see a pull request that changes
 either before it merges (the line under Engineering in `AGENTS.md`):
 
 - `AGENTS.md` and `CLAUDE.md`: every session loads them, so a change binds all the work that follows.
 - Anything under `docs/prototypes/`, its scripts and styles included: a change inside the prototype gate is
   built to its confirmed prototype (ADR-0033).
 
-A pull request that changes one of those files together with other documents waits as a whole. The rest
-of that reach merges without approval: among it the specs, the ADRs, the glossary, the postmortems, the
-runbooks (this one included) and the READMEs, and those comment-only changes.
+A pull request that changes one of those files together with others waits as a whole.
 
-The owner chose this on 2026-11-10 and set the two exceptions on 2026-11-11, with these costs stated:
+The owner chose this for changes without executable content on 2026-11-10, set the two exceptions on
+2026-11-11, and extended it to every pull request on 2026-12-24. What it costs:
 
 - The owner sees such a change only after it is in `main`.
-- It has had no independent review: with no executable content changed, the delivery sends it to none.
+- A change without executable content (every file under `docs/`, every Markdown file anywhere, and a change of
+  comments alone in a JavaScript, TypeScript or Python file) has had no independent review: the delivery sends
+  it to none.
 - A tool can read a comment, and a comment-only change merges all the same.
 
 The checks such a pull request passes are those the table above gives its paths. One that changes only
 the documentation paths of the first row passes repository policy, the CI gate and the message-language
 check; one that changes comments in source also passes the application jobs of those paths.
 
-To end it, set `enabled = false` under `[docs-auto-merge]`.
+To end it, set `enabled = false` under `[auto-merge]`.
 
 ## Other workflows and deployment
 

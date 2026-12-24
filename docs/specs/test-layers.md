@@ -174,7 +174,7 @@ position, another count.
 - Moving existing e2e cases to meet ADR-0038.
 - A cap or budget on the size of test files: rejected under ADR-0041.
 - Real-browser component tests.
-- Running e2e in parallel, and the cases that have failed repeatedly in CI.
+- Running several e2e cases at once on one machine, and the cases that have failed repeatedly in CI.
 
 ## Further Notes
 

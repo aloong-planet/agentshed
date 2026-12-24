@@ -6,6 +6,7 @@ function toData(value) {
   if (value === undefined || value === null) return new data.Null()
   if (typeof value === 'string') return new data.StringData(value)
   if (typeof value === 'boolean') return new data.BooleanData(value)
+  if (typeof value === 'number') return new data.NumberData(value)
   const dictionary = new data.Dictionary()
   for (const [key, item] of Object.entries(value)) dictionary.add(key, toData(item))
   return dictionary
@@ -22,11 +23,13 @@ export function evaluate(expression, context) {
 /** Whether a job's or a step's `if` holds; no `if` always holds */
 export const holds = (condition, context) => condition === undefined || truthy(evaluate(condition, context))
 
-/** A job's env as the runner sets it: each `${{ }}` value evaluated and turned into a string, the rest literal */
+/** A workflow string as the runner reads it: each `${{ }}` in it evaluated and turned into a string, the rest literal */
+export const text = (value, context) =>
+  String(value).replace(/\$\{\{((?:'[^']*'|[^'])*?)\}\}/g, (_, expression) => evaluate(expression, context).coerceString())
+
+/** The env of a job or of a step as the runner sets it */
 export function jobEnv(job, context) {
-  return Object.fromEntries(
-    Object.entries(job.env ?? {}).map(([key, value]) => [key, TEMPLATE.test(value.trim()) ? evaluate(value, context).coerceString() : String(value)])
-  )
+  return Object.fromEntries(Object.entries(job.env ?? {}).map(([key, value]) => [key, text(value, context)]))
 }
 
 /** Every string in the parsed workflow, with the path that leads to it */

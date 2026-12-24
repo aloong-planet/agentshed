@@ -1,15 +1,20 @@
 // CI wiring: the actual YAML's triggers, conditions, commands and final exit status. Rules are tested
 // in ci-routing/ci-gate tests. Gap: GitHub's scheduler and hosted runner need the actual PR CI run;
-// evaluating expressions locally does not prove scheduling or the online ruleset configuration.
+// evaluating expressions locally does not prove scheduling, the one result `needs` holds for a job that runs on
+// several machines, or the online ruleset configuration.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { truthy } from '@actions/expressions/result'
-import { evaluate } from './testing/workflow.mjs'
+import { evaluate, jobEnv, text } from './testing/workflow.mjs'
 
 const require = createRequire(import.meta.url)
+const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const yaml = require('../build/mac-packaging.cjs').yamlParser()
 const workflow = yaml.load(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'))
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
@@ -60,7 +65,7 @@ test('the jobs retain the application and repository checks with independent ins
     }
   }
   assert.ok(commands('e2e').includes('xvfb-run -a pnpm e2e'))
-  assert.equal(pkg.scripts.e2e, 'node scripts/build-engine.mjs --quiet && electron-vite build && playwright test')
+  assert.equal(pkg.scripts.e2e, 'node scripts/build-engine.mjs --quiet && electron-vite build && playwright test ${E2E_SHARD:+--shard=$E2E_SHARD}')
   // The engine module (ADR-0045) builds from source wherever the app is tested: the toolchain engine/ pins is installed
   // there, before the tests and the e2e run that build it
   for (const [id, builds] of [['app-checks', 'pnpm test'], ['e2e', 'xvfb-run -a pnpm e2e']]) {
@@ -74,6 +79,62 @@ test('the jobs retain the application and repository checks with independent ins
   assert.ok(pkg.scripts.verify.includes('pnpm test:engine'))
   assert.ok(pkg.scripts.verify.includes('pnpm test:ci'))
   assert.ok(pkg.scripts.verify.includes('pnpm e2e'))
+})
+
+/** The expression context of each machine the e2e job runs on */
+const e2eMachines = () => {
+  const { matrix } = job('e2e').strategy
+  // A second list would multiply `strategy.job-total`, which the cases are divided by
+  assert.deepEqual(Object.keys(matrix), ['shard'])
+  return matrix.shard.map((shard) => ({ matrix: { shard }, strategy: { 'job-total': matrix.shard.length } }))
+}
+
+/** The names of the e2e spec files, as they lie under e2e/ */
+const specFiles = () => readdirSync(join(ROOT, 'e2e'), { recursive: true }).filter((name) => name.endsWith('.spec.ts')).sort()
+
+/**
+ * The spec files the e2e script's test command runs under each env, as Playwright lists them. It lists stand-ins of the same
+ * names, one case each, under the real configuration: loading the real files requires `electron`, whose first require
+ * downloads the binary (e2e/global-setup.ts), and the job that runs this test has none. One listing at a time, because
+ * Playwright processes that start together on an empty compile cache can remove each other's entries.
+ */
+function e2eFiles(t, envs) {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'agentshed-e2e-shards-')))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  symlinkSync(join(ROOT, 'node_modules'), join(folder, 'node_modules'))
+  copyFileSync(join(ROOT, 'playwright.config.ts'), join(folder, 'playwright.config.ts'))
+  mkdirSync(join(folder, 'e2e'))
+  writeFileSync(join(folder, 'e2e/global-setup.ts'), 'export default () => {}\n')
+  for (const name of specFiles()) {
+    mkdirSync(dirname(join(folder, 'e2e', name)), { recursive: true })
+    writeFileSync(join(folder, 'e2e', name), `import { test } from '@playwright/test'\ntest(${JSON.stringify(name)}, () => {})\n`)
+  }
+  const command = pkg.scripts.e2e.split(' && ').at(-1)
+  return envs.map((env) => {
+    const listing = execFileSync('sh', ['-c', `${command} --list`], {
+      cwd: folder,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${ROOT}node_modules/.bin:${process.env.PATH}`, PWTEST_CACHE_DIR: join(folder, 'cache'), E2E_SHARD: undefined, ...env }
+    })
+    return listing.split('\n').filter((line) => line.includes(' › ')).map((line) => line.split(' › ').at(-1))
+  })
+}
+
+test('the machines of the e2e job run at the same time and, between them, every spec file once', (t) => {
+  const machines = e2eMachines()
+  assert.ok(machines.length > 1, 'one machine runs every case')
+  assert.equal(job('e2e').strategy['max-parallel'], undefined)
+  const step = job('e2e').steps.find(({ run }) => run?.endsWith('pnpm e2e'))
+  const parts = e2eFiles(t, machines.map((machine) => jobEnv(step, machine)))
+  assert.deepEqual(parts.flat().sort(), specFiles())
+})
+
+test('an e2e machine that fails neither stops the others nor takes the name of their reports', () => {
+  assert.equal(job('e2e').strategy['fail-fast'], false)
+  // upload-artifact fails on a name the run already has
+  const upload = job('e2e').steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'))
+  const names = e2eMachines().map((machine) => text(upload.with.name, machine))
+  assert.equal(new Set(names).size, names.length, names.join(', '))
 })
 
 test('the stable gate propagates real command failures and cannot be dependency-skipped', () => {

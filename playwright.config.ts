@@ -8,6 +8,8 @@ import { defineConfig } from '@playwright/test'
 // same commit, 84a642c). What serial execution really prevents is several parallel Electron instances
 // amplifying timing flakes through resource contention; a case that shares a userData or reads the real
 // data roots is the kind that would genuinely require it.
+// CI divides the cases between machines through E2E_SHARD, which `pnpm e2e` hands to Playwright; each machine still runs
+// its part serially.
 export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   testDir: './e2e',
