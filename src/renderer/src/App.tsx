@@ -30,6 +30,7 @@ import { SessionPane } from './SessionPane'
 import { GlobalSearchPane } from './GlobalSearchPane'
 import { fetchSessionPage, sessionPageQueryKey } from './session-page-query'
 import { SettingsPane } from './SettingsPane'
+import { timings } from './timings'
 import { Toasts, toast } from './Toast'
 import { UpdateSlot } from './UpdateSlot'
 import { Folder, MousePointerClick, RobotFace, Search, Settings } from './icons'
@@ -166,6 +167,7 @@ export function App(): JSX.Element {
    * drawn whole; a session with a saved or cached page opens at once (US-002/AC-03, session-view P1, P4).
    */
   const openFromSearch = (project: string, file: string, q: number | null): void => {
+    timings?.began('open-session', file)
     const seq = ++jumpSeq.current
     const go = (): void => {
       if (seq !== jumpSeq.current) return // a later click won; its page is kept in the cache (P8)
@@ -206,6 +208,8 @@ export function App(): JSX.Element {
   }
 
   const selectProject = (p: string | null): void => {
+    // The page already on the stage is nothing to wait for
+    if (p !== null && (p !== shownProject || openSession !== null)) timings?.began('open-project', p)
     setSelected(p)
     // From a session page the project's pane is new, and lands on Sessions. With a project on the stage, its tabs on screen
     // or not, the pane stays mounted and keeps its tab, whatever this says
@@ -214,6 +218,14 @@ export function App(): JSX.Element {
       setShownProject(p)
       setOpenSession(null)
       setLandOnSessions(fromSession)
+    })
+  }
+
+  /** Opening a session inside its project: from the project's page, or from another session's */
+  const openInProject = (file: string, focusQ?: number): void => {
+    timings?.began('open-session', file)
+    startPaneTransition(() => {
+      setOpenSession({ file, focusQ: focusQ ?? null, fromSearch: false })
     })
   }
 
@@ -256,13 +268,17 @@ export function App(): JSX.Element {
       }).catch(() => {})
     }
     window.addEventListener('focus', tellArchiveFailure)
+    const show = (s: Snapshot, from: 'saved' | 'scan'): void => {
+      timings?.took(from)
+      setSnap(s)
+    }
     let liveSnapshot = 0
     let liveStatus = false
     const offStatus = window.agentshed.onStartupStatus((status) => { liveStatus = true; setStartup(status) })
     const off = window.agentshed.onSnapshot((s, scanned) => {
       liveSnapshot++
       setStartup('ready')
-      setSnap(s)
+      show(s, 'scan')
       setFigures(windowFigures(scanned, true))
       invalidateOnSnapshot(queryClient, s.projects)
       tellArchiveFailure()
@@ -284,15 +300,15 @@ export function App(): JSX.Element {
         // What the main process holds now: a scan's once one has completed in this run (a reloaded window), and until
         // then the saved ones
         if (!liveSnapshot) setFigures(windowFigures(display.stats, status === 'ready'))
-        if (!liveSnapshot && display.snapshot) setSnap(display.snapshot)
+        if (!liveSnapshot && display.snapshot) show(display.snapshot, status === 'ready' ? 'scan' : 'saved')
         else if (!display.snapshot) {
           const s = await window.agentshed.getSnapshot()
-          if (alive && !liveSnapshot) setSnap(s)
+          if (alive && !liveSnapshot) show(s, 'scan')
         }
       } catch {
         if (!alive) return
         void window.agentshed.getSnapshot().then((s) => {
-          if (alive && !liveSnapshot) setSnap(s)
+          if (alive && !liveSnapshot) show(s, 'scan')
         }).catch(() => {})
       }
     }
@@ -319,6 +335,9 @@ export function App(): JSX.Element {
       offSearch()
     }
   }, [queryClient])
+
+  // Of the pages, the agents' and the projects' show a snapshot's figures
+  useLayoutEffect(() => timings?.changed(snap, dim === 'agents' || dim === 'projects'), [snap, dim])
 
   // The project on the project stage, for its session page's name and stale flag
   const shown = snap?.projects.find((p) => p.path === shownProject)
@@ -519,11 +538,7 @@ export function App(): JSX.Element {
                         stale={shown?.stale ?? false}
                         now={now}
                         onBack={backToProject}
-                        onOpenSession={(f) => {
-                          startPaneTransition(() => {
-                            setOpenSession({ file: f, focusQ: null, fromSearch: false })
-                          })
-                        }}
+                        onOpenSession={openInProject}
                         exits={
                           openSession.fromSearch
                             ? { stale: shown?.stale ?? false, onBackToSearch: () => navigate('search'), onGoToProject: backToProject }
@@ -538,11 +553,7 @@ export function App(): JSX.Element {
                         initialTab={landOnSessions ? 'sessions' : undefined}
                         win={win}
                         onWin={onWin}
-                        onOpenSession={(f, q) => {
-                          startPaneTransition(() => {
-                            setOpenSession({ file: f, focusQ: q ?? null, fromSearch: false })
-                          })
-                        }}
+                        onOpenSession={openInProject}
                       />
                     ) : (
                       <div className="startup-project-placeholder">

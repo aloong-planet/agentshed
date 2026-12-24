@@ -22,6 +22,7 @@ import { Bot, ChevronLeft, ChevronRight, GitFork, Terminal } from './icons'
 import { useSessionPageQuery } from './session-page-query'
 import { useTurnContentQuery } from './turn-content-query'
 import { SessionActions } from './SessionActions'
+import { timings, useShown } from './timings'
 
 
 function fmtHM(ms: number | null): string {
@@ -160,6 +161,7 @@ export function SessionPane({
   const t = useDict()
   const lang = useLanguage()
   const result = useSessionPageQuery(file)
+  useShown('open-session', file, result)
 
   return (
     <div className="pane">
@@ -241,6 +243,7 @@ function TurnContent({ file, i, revision }: { file: string; i: number; revision?
   const lang = useLanguage()
   const [rebuilding, setRebuilding] = useState(false)
   const { data } = useTurnContentQuery(file, i, () => setRebuilding(true), revision)
+  useShown('open-turn', `${file}#${i}`, data)
 
   return (
     <div className="turn">
@@ -322,6 +325,8 @@ function SessionPageBody({
   }, [focusQ, locatedHere])
 
   const toggle = (i: number): void => {
+    if (open.has(i)) timings?.folded()
+    else timings?.began('open-turn', `${page.file}#${i}`)
     // Clicking any question row counts as attention moving on: clear the locating bar (the clearing
     // moment confirmed by the prototype)
     setFocused(null)
@@ -382,9 +387,10 @@ function SessionPageBody({
           {grouped && (
             <span
               className="lnk"
-              onClick={() =>
+              onClick={() => {
+                timings?.folded()
                 setFolded(folded.size === groups.length ? new Set() : new Set(groups.map((g) => g.id)))
-              }
+              }}
             >
               {folded.size === groups.length ? t.session.expandAll : t.session.collapseAll}
             </span>
@@ -407,14 +413,15 @@ function SessionPageBody({
                 <div className={`daygrp${isFolded ? ' fold' : ''}`} key={g.id}>
                   <div
                     className="dayhd"
-                    onClick={() =>
+                    onClick={() => {
+                      timings?.folded()
                       setFolded((prev) => {
                         const n = new Set(prev)
                         if (n.has(g.id)) n.delete(g.id)
                         else n.add(g.id)
                         return n
                       })
-                    }
+                    }}
                   >
                     <i className="cv">
                       <ChevronRight size={9} />
