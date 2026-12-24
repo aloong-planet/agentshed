@@ -62,6 +62,13 @@ verified**.
   those folders can still have Agentshed start what it put there (ADR-0059, Consequences). 1:
   Agentshed itself makes no new request. 17: `setClaudeUsageRefresh` goes through `checkedByPrefsHandlers` like the other
   preference setters. 21: the seam naming a stand-in command is an `AGENTSHED_` one, refused by a packaged build
+- Partial re-pass: **2026-12-25**, for operation timings (operation-timings::US-001) — one new IPC channel, and files the
+  main process writes and deletes in a folder of the settings directory; items 17, 20, 21 and 22 re-checked. 17:
+  `recordTiming` goes through `timingArg`, which admits an operation of a fixed list and finite numbers and passes on a
+  report built from them, so no text the page sends reaches a file. 20: the preload exposes a function that takes a report,
+  or null in a run that records nothing, and no new listener. 21: the seam that lets an unpackaged run record is an
+  `AGENTSHED_` one, refused by a packaged build. 22: no page names a path here: the folder is fixed, a file is named by the
+  day, a link in the folder's place counts as no folder, and only files named that way are deleted
 - When to redo: changing the main process's window / session / protocol / IPC configuration, the main process
   reading a new environment variable or switch, upgrading Electron's major version, introducing a new
   "render someone else's content" capability, or adding a packaging platform
