@@ -147,9 +147,11 @@ describe("a snapshot's figures", () => {
     p.timings.took('scan')
     p.timings.changed(scanned, true)
     p.draw(603_000)
-    // Still on the page: going from one page to another is no scan
+    // Still on the page: going from one page to another is no scan, nor is a change to the snapshot by itself
     p.timings.changed(scanned, true)
     p.draw(604_000)
+    p.timings.changed({ ...scanned, usage: 'read since' }, true)
+    p.draw(605_000)
     expect(p.reports).toEqual([{ operation: 'figures', start: 603_000, end: 603_000, firstFrame: 600_000, savedShown: 600_100 }])
   })
 

@@ -175,6 +175,16 @@ describe('the figures of a scan', () => {
     await timings.record(report('figures', { start: 595, end: 60_030, received: 595 }))
     expect(lines().map((l) => l.name)).toEqual(['launch'])
   })
+
+  it('are the scan\'s though the page has them 5 ms before they were sent, by its reading of the clock, and no earlier', async () => {
+    for (const early of [6, 5]) {
+      const timings = recording()
+      at(500)
+      timings.scan().sent()
+      await timings.record(report('figures', { start: 500 - early, end: 520, received: 500 - early }))
+      expect(lines()).toHaveLength(early === 5 ? 1 : 0)
+    }
+  })
 })
 
 describe('coming back to the window (REQ-001/AC-03)', () => {
@@ -207,7 +217,25 @@ describe('coming back to the window (REQ-001/AC-03)', () => {
     timings.focused()
     await timings.record(back)
     await timings.record(report('return', { start: 1_100, end: 1_120 }))
+    // Told of a focus it had not lost
+    at(1_190)
+    timings.focused()
+    await timings.record(report('return', { start: 1_200, end: 1_220 }))
     expect(lines()).toHaveLength(1)
+  })
+
+  it('that was left and came back to again is measured from the last time, which the page can learn of 5 ms before by its reading of the clock', async () => {
+    const timings = recording()
+    timings.blurred()
+    at(1_000)
+    timings.focused()
+    timings.blurred()
+    at(1_036)
+    timings.focused()
+    await timings.record(back)
+    expect(lines()).toEqual([])
+    await timings.record(report('return', { start: 1_031, end: 1_060 }))
+    expect(lines()).toEqual([{ name: 'return', start: 1_031, end: 1_060, moments: [['noticed', 1_031]] }])
   })
 })
 
@@ -239,6 +267,14 @@ describe('an operation that waits for content (REQ-002)', () => {
     expect(lines()).toEqual([{ name: operation, start: 1_000, end: 1_200, moments: [
       ['requested', 1_005], ['handling', 1_010], ['handled', 1_090], ['received', 1_100]] }])
   })
+
+  it.each([[5, ['handling', 'requested', 'received', 'handled']], [6, []]])(
+    'holds them for a request handled up to 5 ms outside the page\'s moments, by the main process\'s reading of the clock: %i ms', async (ms, held) => {
+      const timings = recording()
+      await answer(timings, 'agentshed:get-session-page', 1_100 - ms, 1_200 + ms)
+      await timings.record(report('open-session', { start: 1_000, end: 1_300, requested: 1_100, received: 1_200 }))
+      expect(lines()[0].moments.map(([name]) => name)).toEqual(held)
+    })
 
   it('holds none of them when the page did not wait for a request', async () => {
     const timings = recording()
@@ -323,8 +359,8 @@ describe('the files (REQ-004)', () => {
 
   it('hold 20 MiB together, the oldest leaving as a run starts and as a line is added (AC-02)', async () => {
     mkdirSync(folder)
-    dayFile('2026-03-02', 2)
-    dayFile('2026-03-03', 1)
+    dayFile('2026-03-02')
+    dayFile('2026-03-03')
     dayFile('2026-03-04', MIB_20 - 1)
     const timings = recording()
     await vi.waitFor(() => expect(readdirSync(folder)).toEqual(['2026-03-03.jsonl', '2026-03-04.jsonl']))
@@ -336,6 +372,15 @@ describe('the files (REQ-004)', () => {
     expect(readdirSync(folder)).toEqual(['2026-03-03.jsonl', '2026-03-05.jsonl'])
     await timings.record(fold())
     expect(readdirSync(folder)).toEqual(['2026-03-05.jsonl'])
+  })
+
+  it('are looked through for one line after another, so that two at once do not both delete the same file', async () => {
+    const timings = recording()
+    await timings.record(fold())
+    for (let day = 10; day < 30; day++) dayFile(`2026-01-${day}`)
+    await Promise.all([timings.record(fold()), timings.record(fold())])
+    expect(logged).toEqual([])
+    expect(lines()).toHaveLength(3)
   })
 
   it('are the only thing counted or deleted in the folder (AC-03)', async () => {

@@ -98,8 +98,7 @@ export class Timings {
     const note = (): void => rememberRequest(answered, { from, to: this.o.now() })
     const answer = run()
     // A refusal is no answer
-    if (answer instanceof Promise) void answer.then(note, () => undefined)
-    else note()
+    void Promise.resolve(answer).then(note, () => undefined)
     return answer
   }
 

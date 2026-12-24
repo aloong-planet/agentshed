@@ -90,8 +90,7 @@ export function GlobalSearchPane({
   const hits = area === 'hits' && data?.ok && grouped ? { grouped, needle: data.keyword } : null
   const asked = keyword.trim()
   // Until the keyword's own answer comes, the area shows the one before it
-  const answered = data?.keyword === asked && area !== 'blank' && area !== 'noSessions'
-  useShown('search-all', asked, answered ? data : undefined)
+  useShown('search-all', asked, data?.keyword === asked ? data : undefined)
 
   /** Changes the folds with one heading staying where it is on screen (global-search::US-005/AC-07): folding takes
    *  away cards scrolled past above it, so the same scroll position would show a later project */

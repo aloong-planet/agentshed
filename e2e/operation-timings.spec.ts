@@ -17,6 +17,7 @@ import { paneTab } from './support/pane-tab'
 import { projectRow } from './support/project-row'
 import { body, box, mkHome, searchItem } from './support/search-home'
 import { toProjects, toggle } from './support/side-link'
+import { scansLanded } from './support/waits'
 import { windowFocus } from './support/window-focus'
 
 const mainErrors = failOnMainErrors()
@@ -83,26 +84,30 @@ test('operation-timings::US-001/AC-01, REQ-001, CON-002: with the folder there, 
       expect(inOrder, `${name}, begun at ${from}`).toEqual([...inOrder].sort((a, b) => a - b))
     }
 
-    // Off to another app by a shortcut, whose keys are let go there, and back
-    await win.evaluate(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Meta' }))
-      window.dispatchEvent(new Event('blur'))
-    })
-    await windowFocus(app, 'blur')
-    await adds('return', ['noticed'], async () => {
-      await windowFocus(app, 'focus')
-      await win.evaluate(() => window.dispatchEvent(new Event('focus')))
-    })
-    const rescan = (): string[] => Object.keys(recorded(userData).find((r) => r.name === 'refresh')?.moments ?? {})
-    await expect.poll(rescan).toEqual(expect.arrayContaining(['scan-read', 'scan-sent', 'scan-received']))
+    /** Goes to another app by a shortcut, whose keys are let go there, and comes back, which starts a rescan */
+    const returns = async (): Promise<void> => {
+      await win.evaluate(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Meta' }))
+        window.dispatchEvent(new Event('blur'))
+      })
+      await windowFocus(app, 'blur')
+      await adds('return', ['noticed'], async () => {
+        await windowFocus(app, 'focus')
+        await win.evaluate(() => window.dispatchEvent(new Event('focus')))
+      })
+    }
+    const rescans = (): string[][] => recorded(userData).filter((r) => r.name === 'refresh').map((r) => Object.keys(r.moments))
 
     await toProjects(win)
+    await returns()
+    await expect.poll(rescans).toEqual([expect.arrayContaining(['scan-read', 'scan-sent', 'scan-received'])])
     await toggle(win).check()
     // The page of a project whose directory is gone asks for nothing
     await adds('open-project', [], () => projectRow(win, 'stale-proj').click())
     await adds('open-project', REQUEST, () => projectRow(win, 'target-proj').click())
     await paneTab(win, 'Sessions').click()
     await adds('search-project', REQUEST, () => win.locator('.sbar input').fill('xenon'))
+    await adds('search-project', REQUEST, () => win.locator('.sbar input').fill('xenon 2'))
     await adds('search-project', REQUEST, () => win.locator('.sbar .scope span', { hasText: 'Full text' }).click())
     await adds('open-session', REQUEST, () => win.locator('.hit').first().click())
 
@@ -110,12 +115,24 @@ test('operation-timings::US-001/AC-01, REQ-001, CON-002: with the folder there, 
     const allDays = win.locator('.qbar .lnk')
     await adds('fold', [], () => allDays.click())
     await adds('fold', [], () => allDays.click())
+    const drawn = win.evaluate(() => new Promise<number>((resolve) => {
+      const changed = new MutationObserver(() => {
+        changed.disconnect()
+        requestAnimationFrame(() => resolve(Date.now()))
+      })
+      changed.observe(document.querySelector('.qlist') as Element, { childList: true, subtree: true })
+    }))
     await adds('fold', [], () => win.locator('.dayhd').first().click())
+    expect(done(userData).at(-1)?.end, 'not before the frame with the change in it').toBeGreaterThanOrEqual(await drawn)
     const question = win.locator('.qlist .q').first()
     await adds('open-turn', REQUEST, () => question.click())
     await adds('fold', [], () => question.click())
 
+    // The search page shows none of a scan's figures, so there is no line for the scan that lands on it
     await searchItem(win).click()
+    const landed = scansLanded(win, 1)
+    await returns()
+    await landed
     await adds('search-all', REQUEST, () => box(win).press('x'))
     await adds('search-all', REQUEST, () => box(win).fill('notarize'))
     const heading = win.locator('.pg .ph').first()
@@ -135,6 +152,7 @@ test('operation-timings::US-001/AC-01, REQ-001, CON-002: with the folder there, 
     await expect(win.locator('.pane-body > .none')).toBeVisible()
     await searchItem(win).click()
     await adds('fold', [], () => heading.click())
+    expect(rescans()).toHaveLength(1)
   } finally {
     await closeApp(app)
     for (const dir of [home, userData]) rmSync(dir, { recursive: true, force: true })
