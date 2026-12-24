@@ -150,6 +150,9 @@ test('reading the question texts: the header hint while it runs, nothing in the 
   const { win } = l
   try {
     await expect(win.locator('.pane-head h1')).toHaveText('Agents')
+    // The startup skeleton has that title too. A search page opened before the first scan lands has no session to read,
+    // and that reading can be over before the checks below
+    await expect(win.locator('.startup-display-hint')).toHaveAttribute('data-state', 'ready', { timeout: 15000 })
     await searchItem(win).click()
     // Showing the page starts the reading, before anything is typed (REQ-002/AC-01); the hint slot says so in place
     // of the startup hint (REQ-002/AC-02), and the idle hint still shows for an empty keyword
