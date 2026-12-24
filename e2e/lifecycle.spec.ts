@@ -16,6 +16,7 @@ import { closeApp } from './close-app'
 import { mkUsageHome, questionLine } from './support/homes'
 import { makeUserData, launch, close, startApp, failOnMainErrors } from './support/launch'
 import { STORE_FILE, holdStoreWrites } from './support/token-store'
+import { windowFocus } from './support/window-focus'
 import { emptySnapshot } from '../src/shared/domain'
 
 const mainErrors = failOnMainErrors()
@@ -799,10 +800,6 @@ test('a failed startup scan keeps the saved display and retries automatically wi
 //
 // Gap: hiding, minimising and closing the window, which reach the store through their own events (src/main/index.ts),
 // are not driven; each is one line beside the blur, and closing ends the run (window-all-closed quits).
-
-/** The window gaining or losing focus, through the window's own event */
-const windowFocus = (app: ElectronApplication, event: 'focus' | 'blur'): Promise<void> =>
-  app.evaluate(({ BrowserWindow }, name) => { BrowserWindow.getAllWindows()[0]?.emit(name) }, event)
 
 interface CopyOnDisk { text: string; scannedAt: number | null; claude: number | null; details: string[] }
 
