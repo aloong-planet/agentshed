@@ -27,10 +27,8 @@ enforced-by = ["pnpm e2e"]
 [mutation-testing]
 enabled = false
 
-[docs-auto-merge]
+[auto-merge]
 enabled = true
-source = "docs/ops/ci.md"
-enforced-by = []
 
 [theming]
 enabled = true
