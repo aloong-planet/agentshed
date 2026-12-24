@@ -47,7 +47,8 @@ import {
 import { ERR, appError } from '@shared/errors'
 import { FALLBACK_LANGUAGE, isLanguage, type Language } from '@shared/i18n'
 import { trendChoiceFromArg, type TrendChoice } from '@shared/trend'
-import { APP_VERSION_ARG, LANG_ARG, SYS_LANGS_ARG, TREND_CHOICE_ARG, UPDATES_ARG } from '@shared/ipc'
+import { APP_VERSION_ARG, LANG_ARG, SYS_LANGS_ARG, TIMINGS_ARG, TREND_CHOICE_ARG, UPDATES_ARG } from '@shared/ipc'
+import { ASKS_ON, rememberRequest, requestWithin, type RequestSeen, type TimingReport } from '@shared/timings'
 
 // Contract validation at the renderer's entry: a snapshot from the main process that does not meet the
 // contract throws rather than silently rendering undefined
@@ -96,6 +97,31 @@ function checkedOutcome(raw: unknown): CheckOutcome {
   return o
 }
 
+// Operation timings (docs/specs/operation-timings.md): the moments only this side of the boundary sees, taken before what
+// arrives is checked and copied to the page. They are noted whether or not the run keeps a record
+const asked = new Map<string, RequestSeen[]>()
+/** Asks on a channel an operation waits on */
+async function ask(channel: string, arg: unknown): Promise<unknown> {
+  const from = Date.now()
+  const answer: unknown = await ipcRenderer.invoke(channel, arg)
+  const seen = asked.get(channel) ?? []
+  rememberRequest(seen, { from, to: Date.now() })
+  asked.set(channel, seen)
+  return answer
+}
+/** When a scan's figures last reached the page */
+let figuresReceived: number | undefined
+
+function recordTiming(seen: TimingReport): void {
+  const report = { ...seen }
+  if (report.operation === 'figures') report.received = figuresReceived
+  else if (report.operation !== 'fold' && report.operation !== 'return') {
+    const own = requestWithin(asked.get(ASKS_ON[report.operation]) ?? [], report.start, report.end)
+    if (own) Object.assign(report, { requested: own.from, received: own.to })
+  }
+  // Nothing on the page waits for it, and the main process logs a refusal
+  void ipcRenderer.invoke(CMD.recordTiming, report).catch(() => undefined)
+}
 
 /**
  * The effective language: the main process passes it in through the launch arguments at window creation,
@@ -142,11 +168,20 @@ const api = {
   appVersion: appVersion(),
   /** This run checks for app updates; false in a development run, where settings' controls are unavailable */
   updatesAvailable: process.argv.includes(`${UPDATES_ARG}1`),
-  getSnapshot: async (): Promise<Snapshot> => checked(await ipcRenderer.invoke(CMD.getSnapshot)),
+  /** Reports an operation the page saw end; null in a run that keeps no record (operation-timings::US-001/AC-02) */
+  recordTiming: process.argv.includes(`${TIMINGS_ARG}1`) ? recordTiming : null,
+  getSnapshot: async (): Promise<Snapshot> => {
+    const snap: unknown = await ipcRenderer.invoke(CMD.getSnapshot)
+    figuresReceived = Date.now()
+    return checked(snap)
+  },
   getStartup: async (): Promise<StartupData> => {
     const raw: unknown = await ipcRenderer.invoke(CMD.getStartup)
+    const received = Date.now()
     if (typeof raw !== 'object' || raw === null || !('display' in raw) || !('status' in raw) ||
       !['scanning', 'waiting', 'ready'].includes(String(raw.status))) throw appError(ERR.contractType, { path: 'startup', expect: 'StartupData' })
+    // Until a scan has completed they are the ones an earlier run saved
+    if (raw.status === 'ready') figuresReceived = received
     return { display: parseDisplayData(raw.display), status: raw.status as StartupStatus }
   },
   takeArchiveNotice: async (): Promise<boolean> => (await ipcRenderer.invoke(CMD.takeArchiveNotice)) === true,
@@ -163,7 +198,7 @@ const api = {
   // correct while the renderer receives
   // a missing field, which only this entry side can see.
   getProjectDetail: async (path: string): Promise<ProjectDetail> => {
-    const d: unknown = await ipcRenderer.invoke(CMD.getProjectDetail, path)
+    const d: unknown = await ask(CMD.getProjectDetail, path)
     const r = validateProjectDetail(d)
     if (!r.ok) throw contractError('projectDetail', r.failure)
     return d as ProjectDetail
@@ -171,7 +206,7 @@ const api = {
   // The session page: the same rule as the snapshot and detail, validated at each end (this side catches
   // structured clone's losses)
   getSessionPage: async (file: string): Promise<SessionPage> => {
-    const p: unknown = await ipcRenderer.invoke(CMD.getSessionPage, file)
+    const p: unknown = await ask(CMD.getSessionPage, file)
     const r = validateSessionPage(p)
     if (!r.ok) throw contractError('sessionPage', r.failure)
     return p as SessionPage
@@ -182,14 +217,14 @@ const api = {
   sessionFresh: (file: string): Promise<boolean> =>
     ipcRenderer.invoke(CMD.sessionFresh, file) as Promise<boolean>,
   getSessionTurn: async (args: SessionTurnArgs): Promise<SessionTurn> => {
-    const t: unknown = await ipcRenderer.invoke(CMD.getSessionTurn, args)
+    const t: unknown = await ask(CMD.getSessionTurn, args)
     const r = validateSessionTurn(t)
     if (!r.ok) throw contractError('sessionTurn', r.failure)
     return t as SessionTurn
   },
   // Ticket 08: project session search (validated at each end, the same rule as the snapshot)
   searchSessions: async (args: SearchSessionsArgs): Promise<SearchResult> => {
-    const r: unknown = await ipcRenderer.invoke(CMD.searchSessions, args)
+    const r: unknown = await ask(CMD.searchSessions, args)
     const v = validateSearchResult(r)
     if (!v.ok) throw contractError('searchResult', v.failure)
     return r as SearchResult
@@ -199,7 +234,7 @@ const api = {
     await ipcRenderer.invoke(CMD.readSearchQuestions)
   },
   globalSearch: async (needle: string): Promise<GlobalSearchResult> => {
-    const r: unknown = await ipcRenderer.invoke(CMD.globalSearch, needle)
+    const r: unknown = await ask(CMD.globalSearch, needle)
     const v = validateGlobalSearchResult(r)
     if (!v.ok) throw contractError('globalSearchResult', v.failure)
     return r as GlobalSearchResult
@@ -278,6 +313,7 @@ const api = {
    * arrival as on leaving the main process */
   onSnapshot: (cb: (snap: Snapshot, figures: ProjectFigures) => void): (() => void) => {
     const listener = (_e: unknown, snap: unknown, figures: unknown): void => {
+      figuresReceived = Date.now()
       assertProjectFigures(figures)
       cb(checked(snap), figures)
     }

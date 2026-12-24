@@ -64,6 +64,7 @@ import {
   sessionTurnArgs,
   skillFileArg,
   skillHoldingsArgs,
+  timingArg,
   uninstallSkillArgs,
   type GuardState,
   type Register
@@ -84,7 +85,7 @@ import { CodexOnline, USAGE_URL } from './codex-usage/online'
 import { CodexReadings, withCodexPlanUsage } from './codex-usage/pick'
 import { TOKEN_URL } from './codex-usage/sign-in'
 import { signInFile } from './codex-usage/write-back'
-import { APP_VERSION_ARG, KEPT_TURNS_ARG, LANG_ARG, SYS_LANGS_ARG, TREND_CHOICE_ARG, UPDATES_ARG } from '@shared/ipc'
+import { APP_VERSION_ARG, KEPT_TURNS_ARG, LANG_ARG, SYS_LANGS_ARG, TIMINGS_ARG, TREND_CHOICE_ARG, UPDATES_ARG } from '@shared/ipc'
 import { trendChoiceArg } from '@shared/trend'
 import { DEFAULT_PREFS } from '@shared/prefs'
 import { IDLE_UPDATE, parseSettingsCheck, parseUpdateNotice, parseUpdateState, type CheckOutcome, type SettingsCheck, type UpdateNotice, type UpdateState } from '@shared/update'
@@ -93,6 +94,7 @@ import { SettingsChecks } from './settings-check'
 import { recordRunVersion } from './run-version'
 import { chooseUpdateSource, electronUpdateSource, scriptedUpdateSource } from './update-source'
 import { systemPreferredLanguages } from './system-language'
+import { openTimings, type Timings } from './timings'
 import {
   listSkillPackageFiles,
   readSkillFileText,
@@ -162,6 +164,8 @@ let scans: ScanClient | null = null
 // after every scan; held in memory only
 let questionCorpus: QuestionCorpus | null = null
 let archive: UsageArchive | null = null
+/** The record of how long operations take, null in a run that keeps none (docs/specs/operation-timings.md) */
+let timings: Timings | null = null
 let perProjectStats = new Map<string, ProjectStats>()
 // The session read allow-list (ticket 04): an exact path Set the application's own scan produces, and the
 // only thing range reads honour.
@@ -307,6 +311,7 @@ async function doScan(): Promise<Snapshot> {
   // assigned, and every later trigger would join that rejected promise
   inflight = (async () => {
     try {
+      const timing = timings?.scan()
       // The seam's hold goes with the first scan's request, so that scan is under way on the worker while held
       const holdMs = firstScanDelayed ? 0 : SCAN_DELAY_MS
       firstScanDelayed = true
@@ -318,10 +323,11 @@ async function doScan(): Promise<Snapshot> {
       // display copy on its own: the scan's snapshot follows and is, and the next launch reads ahead again.
       // Codex's usage from OpenAI is read beside the scan, at most once a minute (plan-usage::REQ-011/AC-01)
       codexOnline?.start()
-      const ahead = readPlanUsageAhead(() => worker.planUsage(realRoots()), (read) => { showPlanUsage(read) })
+      const ahead = readPlanUsageAhead(() => worker.planUsage(realRoots()), (read) => { timing?.usageRead(); showPlanUsage(read) })
       // The scan worker reads the agents' data (ADR-0043). The archive merge, the figures derived from its
       // effective rows and everything the window is told stay here
       const out = await worker.scan(realRoots(), holdMs)
+      timing?.read()
       if (SCAN_END_DELAY_MS > 0) await new Promise((resolve) => setTimeout(resolve, SCAN_END_DELAY_MS))
       if (scanFailures > 0) { scanFailures--; throw new Error('Injected scan failure') }
       const settled = settleScan(out, usage, { forceAccept: ARCHIVE_FORCE_ACCEPT })
@@ -364,6 +370,7 @@ async function doScan(): Promise<Snapshot> {
       // (global-search REQ-004); a corpus never asked for is not built
       void questionCorpus?.refresh().catch((e: unknown) => console.error('[global-search] reading the question texts failed:', e))
       mainWindow?.webContents.send(EVT.snapshot, snap, figures)
+      timing?.sent()
       claudeRefresh?.scanned(snap.sides.claude.planUsage, claudeActivity)
       return snap
     } catch (error) {
@@ -391,7 +398,8 @@ async function doScan(): Promise<Snapshot> {
 const handle: Register = (channel, guard, run) => {
   ipcMain.handle(channel, (e, raw: unknown) => {
     assertTrustedSender(e.senderFrame?.url, process.env['ELECTRON_RENDERER_URL'])
-    return run(guard(raw, guardState()))
+    const admitted = guard(raw, guardState())
+    return timings ? timings.handled(channel, () => run(admitted)) : run(admitted)
   })
 }
 /** What a guard judges against, as it is at this moment: a scan can replace an allow-list across an await */
@@ -669,6 +677,7 @@ handle(CMD.setCodexUsageOnline, checkedByPrefsHandlers, (on) => prefsHandlers.se
 // The refresh of Claude Code's usage (plan-usage::REQ-013/AC-04): turned off, none starts; a run under way finishes
 handle(CMD.setClaudeUsageRefresh, checkedByPrefsHandlers, (on) => prefsHandlers.setClaudeUsageRefresh(on))
 handle(CMD.getCodexSignInRefused, noArgs, (): boolean => codexRefused)
+handle(CMD.recordTiming, timingArg, (seen) => timings?.record(seen))
 const PRELOAD = join(__dirname, '../preload/index.cjs')
 
 /** Rebuild the application menu in the currently effective language; must be called again after a
@@ -734,7 +743,8 @@ function createWindow(): void {
         `${LANG_ARG}${initialLanguage()}`,
         `${SYS_LANGS_ARG}${systemPreferredLanguages().join(',')}`,
         `${APP_VERSION_ARG}${app.getVersion()}`,
-        `${UPDATES_ARG}${updateChoice() ? 1 : 0}`
+        `${UPDATES_ARG}${updateChoice() ? 1 : 0}`,
+        `${TIMINGS_ARG}${timings ? 1 : 0}`
       ]
     }
   })
@@ -771,6 +781,7 @@ app.on('web-contents-created', (_e, contents) => {
 })
 
 void app.whenReady().then(() => {
+  const ready = Date.now()
   if (!gotTheLock) return
   // Packaged macOS apps use the bundle icon; unpackaged runs use the development artwork.
   if (process.platform === 'darwin' && !app.isPackaged) {
@@ -861,6 +872,17 @@ void app.whenReady().then(() => {
     }
   })
   claudeRefresh = startClaudeRefresh()
+  timings = openTimings({
+    dir: app.getPath('userData'),
+    version: app.getVersion(),
+    packaged: app.isPackaged,
+    env: process.env,
+    created: process.getCreationTime(),
+    ready,
+    now: Date.now,
+    log: (line) => console.error(`[timings] ${line}`)
+  })
+  powerMonitor.on('suspend', () => timings?.suspended())
   createWindow()
   applyMenu()
   void doScan().catch((error: unknown) => console.error('[startup] scan failed:', error))
@@ -883,8 +905,10 @@ void app.whenReady().then(() => {
   setInterval(autoScan, rescanIntervalMs(process.env['AGENTSHED_RESCAN_MS'], 300_000))
   const focusThrottleMs = rescanIntervalMs(process.env['AGENTSHED_FOCUS_RESCAN_MS'], 60_000)
   app.on('browser-window-focus', () => {
+    timings?.focused()
     if (shouldRescanOnFocus(Date.now(), lastScanAt, focusThrottleMs)) autoScan()
   })
+  app.on('browser-window-blur', () => timings?.blurred())
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

@@ -82,7 +82,9 @@ export const CMD = {
   setCodexUsageOnline: 'agentshed:set-codex-usage-online',
   setClaudeUsageRefresh: 'agentshed:set-claude-usage-refresh',
   /** Whether OpenAI has refused Codex's sign-in for good, read on mount (plan-usage::REQ-007/AC-04) */
-  getCodexSignInRefused: 'agentshed:get-codex-sign-in-refused'
+  getCodexSignInRefused: 'agentshed:get-codex-sign-in-refused',
+  /** An operation the page saw end, in a run that records timings (TimingReport; operation-timings::US-001) */
+  recordTiming: 'agentshed:record-timing'
 } as const
 
 export const EVT = {
@@ -220,6 +222,9 @@ export const APP_VERSION_ARG = '--agentshed-app-version='
  * source, `0` in a development run, where settings' update controls are unavailable (app-update::US-005/AC-02)
  */
 export const UPDATES_ARG = '--agentshed-updates='
+
+/** Whether this run records operation timings (operation-timings::US-001): `1` or `0`, fixed for the run */
+export const TIMINGS_ARG = '--agentshed-timings='
 
 export type { AppearanceMode, AppearanceTheme } from './appearance'
 export type { ErrorCode, ErrorParams } from './errors'

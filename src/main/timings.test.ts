@@ -1,0 +1,371 @@
+// Operation timings (docs/specs/operation-timings.md): which operations leave a line, what the line holds, and which files
+// stay. What the page reports and what the main process passes go in as the preload and index.ts give them, and the files
+// are read back as written. That each operation of the app gets here is e2e/operation-timings.spec.ts's to show.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { TimingReport } from '@shared/timings'
+import { openTimings, type Timings, type TimingsOptions } from './timings'
+
+/** 2026-03-05T10:00:00.000Z */
+const T = 1_772_704_800_000
+const DAY = 86_400_000
+
+let dir: string
+let folder: string
+let clock: number
+let logged: string[]
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'agentshed-timings-'))
+  folder = join(dir, 'timings')
+  clock = T
+  logged = []
+})
+afterEach(() => {
+  if (existsSync(folder)) chmodSync(folder, 0o755)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const at = (ms: number): void => { clock = T + ms }
+const open = (o: Partial<TimingsOptions> = {}): Timings | null =>
+  openTimings({ dir, version: '1.2.3', packaged: true, env: {}, created: T, ready: T + 400, now: () => clock, log: (line) => logged.push(line), ...o })
+/** The record of an installed copy whose user has made the folder */
+function recording(o: Partial<TimingsOptions> = {}): Timings {
+  mkdirSync(folder, { recursive: true })
+  const timings = open(o)
+  if (!timings) throw new Error('this run keeps no record')
+  return timings
+}
+/** A report with its times counted from T, as the ones below are */
+function report(operation: TimingReport['operation'], times: Omit<TimingReport, 'operation'>): TimingReport {
+  return { operation, ...(Object.fromEntries(Object.entries(times).map(([k, ms]) => [k, T + ms])) as typeof times) }
+}
+const fold = (start = 1_000, end = 1_020): TimingReport => report('fold', { start, end })
+/** A scan that runs from `ms` and whose figures the page then reports drawn */
+async function scanDrawn(timings: Timings, ms: number, more: Partial<TimingReport> = {}): Promise<void> {
+  at(ms)
+  const scan = timings.scan()
+  at(ms + 80)
+  scan.read()
+  at(ms + 90)
+  scan.sent()
+  await timings.record({ ...report('figures', { start: ms + 95, end: ms + 120, received: ms + 95 }), ...more })
+}
+
+interface Line { name: string; start: number; end: number; moments: [string, number][] }
+/** Every line of every file, oldest file first, with its times counted from T */
+function lines(): Line[] {
+  const ms = (nanos: string): number => Number(nanos.replace(/000000$/, '')) - T
+  return readdirSync(folder).sort().flatMap((file) => readFileSync(join(folder, file), 'utf8').split('\n').slice(0, -1)).map((line) => {
+    const { name, startTimeUnixNano, endTimeUnixNano, events } = (JSON.parse(line) as {
+      resourceSpans: [{ scopeSpans: [{ spans: [{ name: string; startTimeUnixNano: string; endTimeUnixNano: string; events: { timeUnixNano: string; name: string }[] }] }] }]
+    }).resourceSpans[0].scopeSpans[0].spans[0]
+    return { name, start: ms(startTimeUnixNano), end: ms(endTimeUnixNano), moments: events.map((e) => [e.name, ms(e.timeUnixNano)]) }
+  })
+}
+
+describe('whether a run keeps a record', () => {
+  it.each<[string, () => void, Partial<TimingsOptions>]>([
+    ['without the folder (US-001/AC-02)', () => undefined, {}],
+    ['with a file of that name', () => writeFileSync(folder, ''), {}],
+    ['with a link of that name, to a folder elsewhere', () => { mkdirSync(join(dir, 'elsewhere')); symlinkSync(join(dir, 'elsewhere'), folder) }, {}],
+    ['in a development run, with the folder (CON-002)', () => mkdirSync(folder), { packaged: false }]
+  ])('keeps none, and makes nothing, %s', (_, prepare, o) => {
+    prepare()
+    const before = readdirSync(dir)
+    expect(open(o)).toBeNull()
+    expect(readdirSync(dir)).toEqual(before)
+  })
+})
+
+describe('the figures of a scan', () => {
+  it('leave one line of the OpenTelemetry protocol, the first scan\'s as launch (REQ-001/AC-01, AC-10)', async () => {
+    const timings = recording({ created: T + 0.4 })
+    at(500)
+    const scan = timings.scan()
+    at(700)
+    scan.usageRead()
+    at(2_000)
+    scan.read()
+    at(2_100)
+    scan.sent()
+    await timings.record(report('figures', { start: 2_150, end: 2_300, received: 2_150, firstFrame: 650, savedShown: 680 }))
+    expect(readdirSync(folder)).toEqual(['2026-03-05.jsonl'])
+    const text = readFileSync(join(folder, '2026-03-05.jsonl'), 'utf8')
+    expect(text).toMatch(/^[^\n]+\n$/)
+    expect(JSON.parse(text)).toStrictEqual({
+      resourceSpans: [{
+        resource: { attributes: [
+          { key: 'service.name', value: { stringValue: 'agentshed' } },
+          { key: 'service.version', value: { stringValue: '1.2.3' } }
+        ] },
+        scopeSpans: [{
+          scope: { name: 'agentshed' },
+          spans: [{
+            traceId: expect.stringMatching(/^[0-9a-f]{32}$/) as unknown,
+            spanId: expect.stringMatching(/^[0-9a-f]{16}$/) as unknown,
+            name: 'launch',
+            kind: 1,
+            startTimeUnixNano: '1772704800000000000',
+            endTimeUnixNano: '1772704802300000000',
+            events: [
+              { timeUnixNano: '1772704800400000000', name: 'ready' },
+              { timeUnixNano: '1772704800500000000', name: 'scan-started' },
+              { timeUnixNano: '1772704800650000000', name: 'first-frame' },
+              { timeUnixNano: '1772704800680000000', name: 'saved-shown' },
+              { timeUnixNano: '1772704800700000000', name: 'usage-read' },
+              { timeUnixNano: '1772704802000000000', name: 'scan-read' },
+              { timeUnixNano: '1772704802100000000', name: 'scan-sent' },
+              { timeUnixNano: '1772704802150000000', name: 'scan-received' }
+            ]
+          }]
+        }]
+      }]
+    })
+  })
+
+  it('leave out the moments that did not come (REQ-001)', async () => {
+    await scanDrawn(recording(), 500)
+    expect(lines()).toEqual([{ name: 'launch', start: 0, end: 620, moments: [
+      ['ready', 400], ['scan-started', 500], ['scan-read', 580], ['scan-sent', 590], ['scan-received', 595]] }])
+  })
+
+  it('leave a refresh for a later scan, from its own start (REQ-001/AC-02)', async () => {
+    const timings = recording()
+    await scanDrawn(timings, 500)
+    at(60_000)
+    const scan = timings.scan()
+    at(60_010)
+    scan.usageRead()
+    at(60_080)
+    scan.read()
+    at(60_090)
+    scan.sent()
+    // The page still says when its first frame and the saved figures were drawn: they are the launch's
+    await timings.record(report('figures', { start: 60_095, end: 60_120, received: 60_095, firstFrame: 450, savedShown: 460 }))
+    expect(lines()[1]).toEqual({ name: 'refresh', start: 60_000, end: 60_120, moments: [
+      ['usage-read', 60_010], ['scan-read', 60_080], ['scan-sent', 60_090], ['scan-received', 60_095]] })
+  })
+
+  it('leave no launch when the first scan failed, and a refresh for the next (REQ-003/AC-03)', async () => {
+    const timings = recording()
+    timings.scan()
+    await scanDrawn(timings, 60_000)
+    expect(lines().map((l) => l.name)).toEqual(['refresh'])
+  })
+
+  it('leave nothing for the first scan when the system does not say when the process was created', async () => {
+    const timings = recording({ created: null })
+    await scanDrawn(timings, 500)
+    expect(lines()).toEqual([])
+    await scanDrawn(timings, 60_000)
+    expect(lines().map((l) => l.name)).toEqual(['refresh'])
+  })
+
+  it('leave one line, however often the page reports them, and none for a scan not yet sent when they arrived', async () => {
+    const timings = recording()
+    await scanDrawn(timings, 500)
+    await timings.record(report('figures', { start: 595, end: 640, received: 595 }))
+    at(60_000)
+    timings.scan().sent()
+    // Drawn late: these are still the first scan's
+    await timings.record(report('figures', { start: 595, end: 60_030, received: 595 }))
+    expect(lines().map((l) => l.name)).toEqual(['launch'])
+  })
+})
+
+describe('coming back to the window (REQ-001/AC-03)', () => {
+  const back = report('return', { start: 1_030, end: 1_050 })
+
+  it('is measured from the window getting the focus, with the moment the page learns of it', async () => {
+    const timings = recording()
+    timings.blurred()
+    at(1_000)
+    timings.focused()
+    await timings.record(back)
+    expect(lines()).toEqual([{ name: 'return', start: 1_000, end: 1_050, moments: [['noticed', 1_030]] }])
+  })
+
+  it.each<[string, (timings: Timings) => void]>([
+    ['the window never lost the focus, as when it opens', (t) => t.focused()],
+    ['the window has lost it again', (t) => { t.blurred(); t.focused(); t.blurred() }]
+  ])('leaves no line when %s', async (_, happen) => {
+    const timings = recording()
+    at(1_000)
+    happen(timings)
+    await timings.record(back)
+    expect(lines()).toEqual([])
+  })
+
+  it('leaves one line for each time the focus came back', async () => {
+    const timings = recording()
+    timings.blurred()
+    at(1_000)
+    timings.focused()
+    await timings.record(back)
+    await timings.record(report('return', { start: 1_100, end: 1_120 }))
+    expect(lines()).toHaveLength(1)
+  })
+})
+
+describe('an operation that waits for content (REQ-002)', () => {
+  /** The main process answering a request on a channel, from one moment to another */
+  async function answer(timings: Timings, channel: string, from: number, to: number, how: 'resolve' | 'reject' = 'resolve'): Promise<unknown> {
+    let settle = (): void => undefined
+    at(from)
+    const answered = timings.handled(channel, () => new Promise((resolve, reject) => {
+      settle = () => how === 'resolve' ? resolve('the page') : reject(new Error('refused'))
+    })).catch((e: unknown) => e)
+    at(to)
+    settle()
+    return answered
+  }
+
+  it.each<[TimingReport['operation'], string]>([
+    ['search-project', 'agentshed:search-sessions'],
+    ['search-all', 'agentshed:global-search'],
+    ['open-turn', 'agentshed:get-session-turn'],
+    ['open-project', 'agentshed:get-project-detail'],
+    ['open-session', 'agentshed:get-session-page']
+  ])('holds the four moments of the request %s was answered by', async (operation, channel) => {
+    const timings = recording()
+    await answer(timings, channel, 800, 900)
+    await answer(timings, channel, 1_010, 1_090)
+    await answer(timings, channel, 1_150, 1_160)
+    await timings.record(report(operation, { start: 1_000, end: 1_200, requested: 1_005, received: 1_100 }))
+    expect(lines()).toEqual([{ name: operation, start: 1_000, end: 1_200, moments: [
+      ['requested', 1_005], ['handling', 1_010], ['handled', 1_090], ['received', 1_100]] }])
+  })
+
+  it('holds none of them when the page did not wait for a request', async () => {
+    const timings = recording()
+    await answer(timings, 'agentshed:get-session-page', 1_010, 1_090)
+    await timings.record(report('open-session', { start: 1_000, end: 1_200 }))
+    expect(lines()).toEqual([{ name: 'open-session', start: 1_000, end: 1_200, moments: [] }])
+  })
+
+  it('gives the page the answer, or the refusal, of every channel as it is', async () => {
+    const timings = recording()
+    expect(await answer(timings, 'agentshed:get-session-page', 1_010, 1_090)).toBe('the page')
+    expect(await answer(timings, 'agentshed:get-session-page', 1_110, 1_190, 'reject')).toEqual(new Error('refused'))
+    expect(await answer(timings, 'agentshed:read-memory-file', 1_210, 1_290)).toBe('the page')
+    // A refusal is no answer to have waited for
+    await timings.record(report('open-session', { start: 1_100, end: 1_200, requested: 1_105, received: 1_195 }))
+    expect(lines()[0].moments).toEqual([])
+  })
+})
+
+describe('what is not recorded (REQ-003/AC-02)', () => {
+  it('is an operation the window was hidden during, and not one it was shown again before', async () => {
+    const timings = recording()
+    await scanDrawn(timings, 500, { shown: T + 300 })
+    await timings.record({ ...fold(), shown: T + 1_010 })
+    expect(lines()).toEqual([])
+    await timings.record({ ...fold(), shown: T + 999 })
+    expect(lines()).toHaveLength(1)
+  })
+
+  it('is not coming back to a window that was hidden until then', async () => {
+    const timings = recording()
+    timings.blurred()
+    at(1_000)
+    timings.focused()
+    await timings.record(report('return', { start: 1_030, end: 1_050, shown: 1_040 }))
+    expect(lines()).toHaveLength(1)
+  })
+
+  it('is an operation the computer slept during, and not one begun after', async () => {
+    const timings = recording()
+    at(1_010)
+    timings.suspended()
+    await timings.record(fold(1_000, 9_000))
+    expect(lines()).toEqual([])
+    await timings.record(fold(1_011, 1_030))
+    expect(lines()).toHaveLength(1)
+  })
+
+  it('is an operation that would end before it started, the clock having been set back', async () => {
+    const timings = recording()
+    await timings.record(fold(1_000, 999))
+    expect(lines()).toEqual([])
+  })
+})
+
+describe('the files (REQ-004)', () => {
+  /** A file of the record named for a day, holding `bytes` */
+  const dayFile = (day: string, bytes = 1): void => { writeFileSync(join(folder, `${day}.jsonl`), ''); truncateSync(join(folder, `${day}.jsonl`), bytes) }
+  const MIB_20 = 20_971_520
+
+  it('are one a day, named for the day in UTC a line is written on, each line with ids of its own (AC-01)', async () => {
+    const timings = recording()
+    clock = Date.parse('2026-03-05T23:59:59.999Z')
+    await Promise.all([timings.record(fold()), timings.record(fold())])
+    clock = Date.parse('2026-03-06T00:00:00.000Z')
+    await timings.record(fold())
+    expect(readdirSync(folder).sort()).toEqual(['2026-03-05.jsonl', '2026-03-06.jsonl'])
+    const text = readFileSync(join(folder, '2026-03-05.jsonl'), 'utf8')
+    expect(new Set(text.match(/"traceId":"[0-9a-f]+"/g)).size).toBe(2)
+    expect(lines()).toHaveLength(3)
+  })
+
+  it('stay for fourteen days, those past them leaving as a run starts and as a line is added (AC-02)', async () => {
+    mkdirSync(folder)
+    for (const day of ['2025-12-31', '2026-02-18', '2026-02-19', '2026-02-20']) dayFile(day)
+    const timings = recording()
+    await vi.waitFor(() => expect(readdirSync(folder)).toEqual(['2026-02-19.jsonl', '2026-02-20.jsonl']))
+    clock = T + DAY
+    await timings.record(fold())
+    expect(readdirSync(folder)).toEqual(['2026-02-20.jsonl', '2026-03-06.jsonl'])
+  })
+
+  it('hold 20 MiB together, the oldest leaving as a run starts and as a line is added (AC-02)', async () => {
+    mkdirSync(folder)
+    dayFile('2026-03-02', 2)
+    dayFile('2026-03-03', 1)
+    dayFile('2026-03-04', MIB_20 - 1)
+    const timings = recording()
+    await vi.waitFor(() => expect(readdirSync(folder)).toEqual(['2026-03-03.jsonl', '2026-03-04.jsonl']))
+    rmSync(join(folder, '2026-03-04.jsonl'))
+    await timings.record(fold())
+    const line = statSync(join(folder, '2026-03-05.jsonl')).size
+    dayFile('2026-03-03', MIB_20 - 2 * line)
+    await timings.record(fold())
+    expect(readdirSync(folder)).toEqual(['2026-03-03.jsonl', '2026-03-05.jsonl'])
+    await timings.record(fold())
+    expect(readdirSync(folder)).toEqual(['2026-03-05.jsonl'])
+  })
+
+  it('are the only thing counted or deleted in the folder (AC-03)', async () => {
+    mkdirSync(folder)
+    const others = ['2025-01-01.json', '2025-01-01.jsonl.bak', 'a2025-01-01.jsonl', 'notes.txt']
+    for (const name of others) { writeFileSync(join(folder, name), ''); truncateSync(join(folder, name), MIB_20) }
+    mkdirSync(join(folder, '2025-01-02.jsonl'))
+    symlinkSync(join(folder, 'notes.txt'), join(folder, '2025-01-03.jsonl'))
+    await recording().record(fold())
+    expect(readdirSync(folder).sort()).toEqual([...others, '2025-01-02.jsonl', '2025-01-03.jsonl', '2026-03-05.jsonl'].sort())
+  })
+
+  it.each<[string, () => void, () => void]>([
+    ['the folder is gone (US-001/AC-03)', () => rmSync(folder, { recursive: true }), () => {
+      expect(existsSync(folder)).toBe(false)
+      mkdirSync(folder)
+    }],
+    ['a line cannot be written', () => chmodSync(folder, 0o555), () => chmodSync(folder, 0o755)],
+    ['an old file cannot be deleted', () => { dayFile('2026-03-05', 0); dayFile('2025-01-01'); chmodSync(folder, 0o555) }, () => chmodSync(folder, 0o755)]
+  ])('take no more lines until the next start once %s, and the log says so once', async (_, breaks, mend) => {
+    const timings = recording()
+    await timings.record(fold())
+    rmSync(join(folder, '2026-03-05.jsonl'))
+    breaks()
+    await timings.record(fold())
+    expect(logged).toHaveLength(1)
+    mend()
+    rmSync(join(folder, '2026-03-05.jsonl'), { force: true })
+    await timings.record(fold())
+    expect(existsSync(join(folder, '2026-03-05.jsonl'))).toBe(false)
+    expect(logged).toHaveLength(1)
+  })
+})
