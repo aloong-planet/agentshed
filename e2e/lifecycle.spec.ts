@@ -43,6 +43,8 @@ test('an old-format JSON cache does not crash at startup (a production crash reg
   })
   const l = await launch(legacy, mkUsageHome())
   const win = await l.app.firstWindow()
+  // The first scan deletes the file, and the startup skeleton shown until it lands has this title and four cards too
+  await expect(win.locator('.startup-display-hint')).toHaveAttribute('data-state', 'ready', { timeout: 15_000 })
   await expect(win.locator('.pane-head h1')).toHaveText('Agents')
   await expect(win.locator('.pane-head .stats .stat')).toHaveCount(4)
   expect(existsSync(join(l.userData, 'token-cache.json'))).toBe(false)
@@ -112,6 +114,9 @@ test('automatic refresh: a new session appears on its own, and the detail page\'
     env: { AGENTSHED_RESCAN_MS: '1500' } // The E5 test seam: a shortened backstop interval drives the whole chain
   })
   const win = await app.firstWindow()
+  // t0 has to be the first scan's total: read off the startup skeleton it is a blank, and the first scan's own total
+  // would then pass below for one that changed by itself
+  await expect(win.locator('.startup-display-hint')).toHaveAttribute('data-state', 'ready', { timeout: 15_000 })
   const total = win.locator('.stats .v').first()
   await expect(total).not.toHaveText(/^0(\s|$)/, { timeout: 15_000 })
   const t0 = await total.textContent()
