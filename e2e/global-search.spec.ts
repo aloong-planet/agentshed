@@ -579,6 +579,42 @@ test('during the startup scan the search runs over the restored sessions, and th
   }
 })
 
+test('on a first launch a keyword typed before the first scan lands never reads as no hits: nothing to search, then the reading, then the results (S2)', async () => {
+  const { home } = mkHome()
+  const l = await launch(home, { AGENTSHED_SCAN_DELAY_MS: '6000', AGENTSHED_FETCH_DELAY_MS: '2000' })
+  const { win } = l
+  try {
+    await searchItem(win).click()
+    // What the page shows from here on: each text of the results area in order, and whether the reading hint came
+    await win.locator('.gsearch').evaluate((pane) => {
+      const shown = { results: [] as string[], reading: false }
+      const note = (): void => {
+        const text = pane.querySelector('.pane-body')?.textContent ?? ''
+        if (shown.results.at(-1) !== text) shown.results.push(text)
+        shown.reading ||= pane.querySelector('.reading-hint') !== null
+      }
+      note()
+      new MutationObserver(note).observe(pane, { childList: true, subtree: true, characterData: true })
+      Object.assign(window, { shown })
+    })
+    const shown = (): Promise<{ results: string[]; reading: boolean }> => win.evaluate(() => (window as unknown as { shown: { results: string[]; reading: boolean } }).shown)
+    await box(win).fill('stale')
+    // Past the typing pause, so a keyword that is searched would have been
+    await win.waitForTimeout(400)
+    await expect(body(win).locator('.gs-note')).toContainText('No sessions to search yet.')
+    await expect(win.locator('.gsearch .startup-display-hint')).toHaveAttribute('data-state', 'scanning')
+    expect((await shown()).reading).toBe(false)
+    await expect(body(win).locator('.ph .pn')).toHaveText('stale-proj', { timeout: 20000 })
+    const { results, reading } = await shown()
+    expect(results).toEqual([expect.stringContaining('No sessions to search yet.'), '', expect.stringContaining('stale-proj')])
+    expect(reading).toBe(true)
+    await expect(win.locator('.gsearch .shead').first()).toContainText('Found 1 hit · 1 session · 1 project')
+    expect(l.errors).toEqual([])
+  } finally {
+    await close(l, home)
+  }
+})
+
 // ── #272: the way back to the results from a hit's session, or on into its project (US-003, J3–J7) ──
 
 const LEFT = 'm15 18-6-6 6-6'

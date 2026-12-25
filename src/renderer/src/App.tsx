@@ -225,18 +225,28 @@ export function App(): JSX.Element {
     })
   }
 
+  /**
+   * A click on the project stage's page belongs to the project on screen. A switch to another project may be pending, so
+   * the update takes the stage and the list's highlight back to it: the later click wins (project-detail T14)
+   */
+  const turnInProject = (update: () => void): void => {
+    setSelected(shownProject)
+    startPaneTransition(() => {
+      setShownProject(shownProject)
+      update()
+    })
+  }
+
   /** Opening a session inside its project: from the project's page, or from another session's */
   const openInProject = (file: string, focusQ?: number): void => {
     timings?.began('open-session', file, paneTurning)
-    startPaneTransition(() => {
-      setOpenSession({ file, focusQ: focusQ ?? null, fromSearch: false })
-    })
+    turnInProject(() => setOpenSession({ file, focusQ: focusQ ?? null, fromSearch: false }))
   }
 
   /** Leaving the session page for its project's Sessions tab: the back control, and the way on into the
    * project from a session opened from global search (global-search US-003/AC-03) */
   const backToProject = (): void => {
-    startPaneTransition(() => {
+    turnInProject(() => {
       setOpenSession(null)
       setLandOnSessions(true)
     })

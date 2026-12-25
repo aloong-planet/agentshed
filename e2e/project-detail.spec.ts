@@ -697,6 +697,41 @@ test('project switch (query layer): rapid A → B → C never shows B, and B is 
   await close(l)
 })
 
+test('a session opened, or left for its project, while a switch to another project is pending stays in the project it is in (T14)', async () => {
+  const { home } = mkHome()
+  const l = await launchWindow(home, { AGENTSHED_FETCH_DELAY_MS: '1500' })
+  const { win } = l
+  try {
+    await win.locator('.rail .ri').nth(1).click()
+    await projectRow(win, 'target-proj').click()
+    await expect(win.locator('.pane-head h1')).toHaveText('target-proj')
+    await win.locator('.pane-head .tabs .tab', { hasText: 'Sessions' }).click()
+    const selected = win.locator('.side .row.sel .nm')
+
+    // Another project picked, then a session in the list still on screen: the later click wins, the highlight with it
+    await projectRow(win, 'filler-01').click()
+    await expect(selected).toHaveText('filler-01')
+    await win.locator('.pane-body .card .se', { hasText: 'xenon 1' }).click()
+    await expect(selected).toHaveText('target-proj')
+    await expect(win.locator('.pane-head .stitle')).toHaveText('xenon 1', { timeout: 10000 })
+    await expect(win.locator('.sback')).toHaveText('Back to target-proj · Sessions')
+
+    // The same from the session page: another project picked, then the way back
+    await projectRow(win, 'filler-02').click()
+    await expect(selected).toHaveText('filler-02')
+    await win.locator('.sback').click()
+    await expect(selected).toHaveText('target-proj')
+    await expect(win.locator('.pane-head h1')).toHaveText('target-proj')
+    await expect(win.locator('.pane-head .tabs .tab.on')).toHaveText('Sessions')
+    // Past the interrupted switch's fetch, still there
+    await win.waitForTimeout(2000)
+    await expect(win.locator('.pane-head h1')).toHaveText('target-proj')
+    expect(l.errors).toEqual([])
+  } finally {
+    await closeWindow(l, home)
+  }
+})
+
 test('leaving a project for a session page and coming back (query layer closeout): the project page is a cached visit landing on Sessions, then revalidates by transfusion', async () => {
   const home = mkUsageHome()
   const enc = join(home, 'demo-proj').replace(/[^a-zA-Z0-9]/g, '-')

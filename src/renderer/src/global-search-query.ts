@@ -27,13 +27,15 @@ export async function fetchGlobalSearch(
  * keyword's search is answering, the previous results stay rather than the area emptying between
  * keystrokes — each result carries its own keyword, so it is highlighted with the keyword it answers.
  * `kept` is the page's last answer, held for the run so a return shows it at once and revalidates it.
+ * With no session to search (`searchable` false) nothing is asked: the empty answer to that would stand as "no hits"
+ * once the first scan lists the sessions, until their questions were read (global-search S2).
  */
-export function useGlobalSearchQuery(keyword: string, kept: GlobalSearchQueryResult | null): GlobalSearchQueryResult | undefined {
+export function useGlobalSearchQuery(keyword: string, kept: GlobalSearchQueryResult | null, searchable: boolean): GlobalSearchQueryResult | undefined {
   const k = keyword.trim()
   const { data } = useQuery({
     queryKey: globalSearchQueryKey(k),
     queryFn: () => fetchGlobalSearch(k),
-    enabled: k !== '',
+    enabled: searchable && k !== '',
     initialData: kept !== null && kept.keyword === k ? kept : undefined,
     placeholderData: keepPreviousData
   })
@@ -69,9 +71,9 @@ export function questionReadingQuery(
 /**
  * Asks the main process to read the question texts when the page is shown (global-search REQ-002/AC-01), and
  * says whether that reading is still under way. Leaving the page does not stop it, and coming back joins it
- * (S16).
+ * (S16). It waits for a session to read: a reading of none would count as finished (S2).
  */
-export function useQuestionReading(): boolean {
-  const { isFetching } = useQuery(questionReadingQuery())
+export function useQuestionReading(searchable: boolean): boolean {
+  const { isFetching } = useQuery({ ...questionReadingQuery(), enabled: searchable })
   return isFetching
 }

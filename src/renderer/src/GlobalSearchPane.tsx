@@ -72,8 +72,12 @@ export function GlobalSearchPane({
     const h = setTimeout(() => setDebounced(keyword), 200)
     return () => clearTimeout(h)
   }, [keyword])
-  const reading = useQuestionReading()
-  const data = useGlobalSearchQuery(debounced, page.kept)
+  const projects = snap?.projects ?? []
+  const sessions = projects.reduce((n, p) => n + p.sessionCount, 0)
+  const searched = projects.filter((p) => p.sessionCount > 0).length
+  const searchable = sessions > 0
+  const reading = useQuestionReading(searchable)
+  const data = useGlobalSearchQuery(debounced, page.kept, searchable)
   useEffect(() => {
     if (data !== undefined && data.keyword === debounced.trim()) page.kept = data
   }, [data, debounced])
@@ -82,10 +86,7 @@ export function GlobalSearchPane({
     if (body.current) body.current.scrollTop = page.scrollTop
   }, [])
 
-  const projects = snap?.projects ?? []
-  const sessions = projects.reduce((n, p) => n + p.sessionCount, 0)
-  const searched = projects.filter((p) => p.sessionCount > 0).length
-  const area = resultsArea({ searchable: sessions > 0, keyword, reading, data })
+  const area = resultsArea({ searchable, keyword, reading, data })
   const grouped = useMemo(() => (data?.ok ? groupByProject(data.result.sessions, order) : null), [data, order])
   const hits = area === 'hits' && data?.ok && grouped ? { grouped, needle: data.keyword } : null
   const asked = keyword.trim()
@@ -133,7 +134,7 @@ export function GlobalSearchPane({
               const next = e.target.value.trim()
               if (next !== '' && next !== asked) timings?.began('search-all', next)
             }}
-            placeholder={sessions > 0 ? t.search.placeholder(searched, sessions) : t.search.placeholderNone}
+            placeholder={searchable ? t.search.placeholder(searched, sessions) : t.search.placeholderNone}
           />
         </div>
       </header>
