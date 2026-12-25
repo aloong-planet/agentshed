@@ -335,13 +335,22 @@ test('a rescan\'s reading replaces the one shown: arcs sweep on the first, a lat
       await win.locator('.rail .ri').nth(1).click()
       await expect(win.locator('.stat.side-claude')).toHaveCount(0)
     }
-    const transitions = (el: Locator): Promise<number> => el.evaluate((n) => n.getAnimations().filter((a) => a instanceof CSSTransition).length)
+    // Every arc transition as it starts, recorded from before the page returns: one still running when the test gets to
+    // look depends on the machine's speed
+    await win.evaluate(() => {
+      const moves: string[] = []
+      document.addEventListener('transitionrun', (e) => {
+        if (e.target instanceof Element && e.target.matches('.stat.side-claude .quota-arc')) moves.push(e.propertyName)
+      })
+      Object.assign(window, { arcMoves: moves })
+    })
+    const arcMoves = (): Promise<string[]> => win.evaluate(() => (window as unknown as { arcMoves: string[] }).arcMoves)
     await away()
     await win.locator('.rail .ri').nth(0).click()
     await expect(cl.locator('.quota-pct')).toHaveText(['45%', '27%'])
     expect(await cssAnimations(arc)).toEqual([])
-    expect(await transitions(arc)).toBe(0)
     expect(await dash()).toBe('41.47px')
+    expect(await arcMoves()).toEqual([])
 
     // A reading that came while the page was away: the arc moves from the share last shown to the new one, no sweep
     await away()
@@ -350,9 +359,10 @@ test('a rescan\'s reading replaces the one shown: arcs sweep on the first, a lat
     await win.locator('.rail .ri').nth(0).click()
     await expect(cl.locator('.quota-pct').first()).toHaveText('20%')
     expect(await cssAnimations(arc)).toEqual([])
-    expect(await transitions(arc)).toBe(1)
     // 2 * pi * 12 * (1 - 20 / 100)
     await expect.poll(dash).toBe('60.32px')
+    // The first arc's move alone: the second window's share did not change
+    expect(await arcMoves()).toEqual(['stroke-dashoffset'])
 
     // Both windows' resets pass: not started, full, and one line saying the next period starts with the next use
     const passed = Date.now() - MIN

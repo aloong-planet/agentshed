@@ -107,6 +107,9 @@ cached visits under project-detail::REQ-001)
   language (ADR-0001), so the cache is language-independent.
 - T13 Window focus refetches nothing by itself: the snapshot is the app's one refresh clock (the
   focus rescan produces a snapshot, which is T3).
+- T14 Opening a session from the page on screen, or leaving that page's session for its project, while a switch
+  to another project is pending: the later click wins. The session, or the project's Sessions tab, opens in the
+  project on screen, and the list highlight returns to that project at once.
 
 **Sequence S: the stale note page** (the product's stance is **hint only, never operate**: Agentshed
 never writes to any agent's registry; it tells the user what happened and hands them a line to send)

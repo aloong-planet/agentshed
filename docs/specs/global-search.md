@@ -232,6 +232,7 @@ with plural forms; no string enumerates the agent sides as a set.
   display data, the header hint follows global-search::REQ-002/AC-02, and the first scan's snapshot then
   updates the results by transfusion (global-search::REQ-004). On a first launch, with no saved display data,
   no session is known yet: the page is global-search::REQ-006's until the first scan's snapshot arrives.
+  Nothing is read or searched before then; if the page is still on screen it goes on from there as in S1.
 - S3 Type, then clear the box: the idle hint, at once; clearing never searches.
 - S4 A keyword of only spaces is empty (global-search::US-001/AC-02). A keyword longer than 200
   characters is refused at the IPC boundary as it is for a project's search, and the page shows the
