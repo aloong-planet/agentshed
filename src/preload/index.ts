@@ -109,8 +109,8 @@ async function ask(channel: string, arg: unknown): Promise<unknown> {
   asked.set(channel, seen)
   return answer
 }
-/** When a scan's figures last reached the page: with the scan's own message, which comes before the answer to a request made
- * meanwhile, or with that answer when the page was not listening yet */
+/** When a scan's figures last reached the page: with the scan's own message, which comes before any answer that holds them, or,
+ * when the page was not listening yet, with the answer to what there is to show as it starts */
 let figuresReceived: number | undefined
 
 function recordTiming(seen: TimingReport): void {
@@ -171,11 +171,7 @@ const api = {
   updatesAvailable: process.argv.includes(`${UPDATES_ARG}1`),
   /** Reports an operation the page saw end; null in a run that keeps no record (operation-timings::US-001/AC-02) */
   recordTiming: process.argv.includes(`${TIMINGS_ARG}1`) ? recordTiming : null,
-  getSnapshot: async (): Promise<Snapshot> => {
-    const snap: unknown = await ipcRenderer.invoke(CMD.getSnapshot)
-    figuresReceived ??= Date.now()
-    return checked(snap)
-  },
+  getSnapshot: async (): Promise<Snapshot> => checked(await ipcRenderer.invoke(CMD.getSnapshot)),
   getStartup: async (): Promise<StartupData> => {
     const raw: unknown = await ipcRenderer.invoke(CMD.getStartup)
     const received = Date.now()
