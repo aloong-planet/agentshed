@@ -30,6 +30,7 @@ import { useLanguage, useDict } from './language'
 import { GitFork } from './icons'
 import { useSessionSearchQuery } from './session-search-query'
 import { SessionHitCard } from './SessionHits'
+import { timings, useShown } from './timings'
 
 type Tab = 'ov' | 'instructions' | 'skills' | 'subagents' | 'plugins' | 'mcp' | 'memory' | 'sessions'
 
@@ -63,6 +64,7 @@ export function DetailPane({
   // pane stays mounted while a project is on the stage; a session page or another dimension unmounts it, and the next pane's
   // tab starts afresh (project-detail::REQ-004/AC-02)
   const [tab, setTab] = useState<Tab>(initialTab ?? 'ov')
+  useShown('open-project', path, entry?.stale ? { ok: true } : undefined)
 
   if (!entry) return <div className="empty">{t.detail.notInSnapshot}</div>
 
@@ -126,6 +128,7 @@ function DetailPaneBody({
     () => (fetched ? { ...fetched, stats: figuresFor(figures, fetched.path, fetched.stats) } : null),
     [fetched, figures]
   )
+  useShown('open-project', entry.path, result)
 
   return (
     <div className="pane">
@@ -355,20 +358,29 @@ function SessionsTab({
   // A rejected search falls back to "no results" rather than a distinct error state, as before —
   // the search box has never surfaced a fetch failure differently from an empty result.
   const result = searchQueryResult?.ok ? searchQueryResult.result : null
+  const asked = needle.trim()
+  // The answer on the page is to what the box holds once typing has paused
+  useShown('search-project', `${fullText}:${asked}`, debouncedNeedle.trim() === asked ? searchQueryResult : undefined)
+  const search = (text: string, full: boolean): void => {
+    setNeedle(text)
+    setFullText(full)
+    const next = text.trim()
+    if (next !== '' && (next !== asked || full !== fullText)) timings?.began('search-project', `${full}:${next}`)
+  }
 
   if (sessions.length === 0) {
     return <div className="none">{t.detail.noSessionsHint}</div>
   }
-  const searching = needle.trim() !== ''
+  const searching = asked !== ''
   const groups = result === null ? [] : recentFirst ? result.groups : [...result.groups].reverse()
   if (searching) {
     return (
       <div>
         <SearchBar
           needle={needle}
-          setNeedle={setNeedle}
+          setNeedle={(v) => search(v, fullText)}
           fullText={fullText}
-          setFullText={setFullText}
+          setFullText={(v) => search(needle, v)}
           count={sessions.length}
         />
         {result === null ? (
@@ -408,7 +420,7 @@ function SessionsTab({
                   inBody: h.inBody,
                   text: h.inBody && h.snippet !== null ? h.snippet : (h.text ?? t.placeholder.unreadableLine)
                 }))}
-                needle={needle.trim()}
+                needle={asked}
                 onOpen={() => onOpenSession(g.file)}
                 onOpenHit={(i) => onOpenSession(g.file, i)}
               />
@@ -422,9 +434,9 @@ function SessionsTab({
     <div>
       <SearchBar
         needle={needle}
-        setNeedle={setNeedle}
+        setNeedle={(v) => search(v, fullText)}
         fullText={fullText}
-        setFullText={setFullText}
+        setFullText={(v) => search(needle, v)}
         count={sessions.length}
       />
       <div className="grp-t">

@@ -9,6 +9,7 @@ import { useDict } from './language'
 import { RichText } from './RichText'
 import { SessionHitCard } from './SessionHits'
 import { ChevronRight, Folder, Inbox, RefreshCw, Search } from './icons'
+import { timings, useShown } from './timings'
 import {
   allFolded,
   groupByProject,
@@ -87,10 +88,14 @@ export function GlobalSearchPane({
   const area = resultsArea({ searchable: sessions > 0, keyword, reading, data })
   const grouped = useMemo(() => (data?.ok ? groupByProject(data.result.sessions, order) : null), [data, order])
   const hits = area === 'hits' && data?.ok && grouped ? { grouped, needle: data.keyword } : null
+  const asked = keyword.trim()
+  // Until the keyword's own answer comes, the area shows the one before it
+  useShown('search-all', asked, data?.keyword === asked ? data : undefined)
 
   /** Changes the folds with one heading staying where it is on screen (global-search::US-005/AC-07): folding takes
    *  away cards scrolled past above it, so the same scroll position would show a later project */
   const changeFolds = (next: ProjectFolds, heading: Element | undefined): void => {
+    timings?.folded()
     const top = heading?.getBoundingClientRect().top ?? 0
     flushSync(() => setFolds(next))
     page.folds = next
@@ -125,6 +130,8 @@ export function GlobalSearchPane({
             onChange={(e) => {
               setKeyword(e.target.value)
               page.keyword = e.target.value
+              const next = e.target.value.trim()
+              if (next !== '' && next !== asked) timings?.began('search-all', next)
             }}
             placeholder={sessions > 0 ? t.search.placeholder(searched, sessions) : t.search.placeholderNone}
           />

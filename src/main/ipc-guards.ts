@@ -22,6 +22,7 @@ import {
 } from '@shared/ipc'
 import type { ProjectEntry } from '@shared/domain'
 import { isListedProject } from '@shared/listed-project'
+import { SEEN_OPERATIONS, type TimingReport } from '@shared/timings'
 import { AGENT_SIDES } from '@shared/validate'
 import type { ReadRegistry } from './read-registrations'
 import { sessionReadTarget, sessionRevealTarget } from './security'
@@ -231,4 +232,18 @@ export const skillFileArg: Guard<string> = guard((args, at) => {
   if (!at.registry.admission('skillFiles', a.absPath)) throw appError(ERR.skillFileNotWhitelisted)
   if (at.registry.admission('skillFiles', a.absPath) === 'restored' && !at.regular(a.absPath)) throw appError(ERR.skillFileUnreadable)
   return a.absPath
+})
+
+const MOMENTS = ['shown', 'requested', 'received', 'firstFrame', 'savedShown'] as const
+/** An operation the page saw end: a name this app knows, and times, so that nothing else can reach the record
+ * (operation-timings::CON-001) */
+export const timingArg: Guard<TimingReport> = guard((raw) => {
+  const r = raw as TimingReport
+  if (!SEEN_OPERATIONS.has(r?.operation)) throw appError(ERR.badArgs, { channel: 'recordTiming', field: 'operation' })
+  const report: TimingReport = { operation: r.operation, start: r.start, end: r.end }
+  for (const moment of MOMENTS) if (r[moment] !== undefined) report[moment] = r[moment]
+  for (const field of ['start', 'end', ...MOMENTS] as const) {
+    if (field in report && !Number.isFinite(report[field])) throw appError(ERR.badArgs, { channel: 'recordTiming', field })
+  }
+  return report
 })

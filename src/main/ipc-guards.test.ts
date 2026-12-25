@@ -50,6 +50,7 @@ import {
   sessionTurnArgs,
   skillFileArg,
   skillHoldingsArgs,
+  timingArg,
   uninstallSkillArgs,
   type Guard,
   type GuardState,
@@ -384,6 +385,22 @@ describe('skillFileArg', () => {
   })
 })
 
+describe('timingArg', () => {
+  const fold = { operation: 'fold', start: 1, end: 2 }
+  it('admits an operation with the moments that came, and no others', () => {
+    expect(timingArg(fold, state())).toStrictEqual({ operation: 'fold', start: 1, end: 2 })
+    expect(timingArg({ ...fold, shown: undefined, received: 1.5 }, state())).toStrictEqual({ operation: 'fold', start: 1, end: 2, received: 1.5 })
+  })
+  it.each<[string, unknown]>([
+    ['operation', undefined], ['operation', { ...fold, operation: '/Users/me/project' }], ['operation', { ...fold, operation: 'launch' }],
+    ['start', { operation: 'fold', end: 2 }], ['start', { ...fold, start: '1' }], ['end', { ...fold, end: NaN }], ['end', { ...fold, end: Infinity }],
+    ['shown', { ...fold, shown: null }], ['requested', { ...fold, requested: '/x' }], ['received', { ...fold, received: [1] }],
+    ['firstFrame', { ...fold, firstFrame: {} }], ['savedShown', { ...fold, savedShown: 'x' }]
+  ])('refuses a report whose %s is not one: %j (operation-timings::CON-001)', (field, raw) => {
+    expect(refusal(() => timingArg(raw, state()))).toEqual(badArgs('recordTiming', field))
+  })
+})
+
 // What every guard returns is built from what it checked, never an object or an array the page sent (postmortem
 // 2026-11-22-a-key-read-strictly-built-from-what-the-page-sent). Each guard has a row in GUARDS saying what it takes:
 // - an object: it is sent its canonical arguments with a stray path at every level that holds an object or an array,
@@ -438,7 +455,12 @@ const GUARDS: Record<GuardName, Takes> = {
     sends: { name: 'tidy', side: 'claude', scope: 'project', projectPath: '/p' },
     returns: { name: 'tidy', side: 'claude', scope: 'project', projectPath: '/p' }
   },
-  skillFileArg: { takes: 'an object', sends: { absPath: file }, at: () => state({ registry: live({ skillFiles: [file] }), ...disk }), returns: file }
+  skillFileArg: { takes: 'an object', sends: { absPath: file }, at: () => state({ registry: live({ skillFiles: [file] }), ...disk }), returns: file },
+  timingArg: {
+    takes: 'an object',
+    sends: { operation: 'figures', start: 1, end: 7, shown: 2, requested: 3, received: 4, firstFrame: 5, savedShown: 6 },
+    returns: { operation: 'figures', start: 1, end: 7, shown: 2, requested: 3, received: 4, firstFrame: 5, savedShown: 6 }
+  }
 }
 
 /** A copy of what a page sends with a stray path at every level that holds an object or an array. Structured clone,
