@@ -27,8 +27,6 @@ export interface TimingsOptions {
   env: NodeJS.ProcessEnv
   /** When the app's process was created, null when the system does not say */
   created: number | null
-  /** When the app began its own work */
-  ready: number
   now: () => number
   log: (line: string) => void
 }
@@ -48,7 +46,8 @@ interface Operation {
   moments: Moment[]
 }
 
-/** This run's record, or null when it keeps none (operation-timings::US-001/AC-02, CON-002) */
+/** This run's record, or null when it keeps none (operation-timings::US-001/AC-02, CON-002). The app opens it ahead of all its
+ * other work, which is what `ready` says */
 export function openTimings(o: TimingsOptions): Timings | null {
   if (!o.packaged && o.env[TIMINGS_SEAM] !== '1') return null
   const folder = join(o.dir, 'timings')
@@ -67,10 +66,13 @@ export class Timings {
   /** When it came back since. The page can learn of it first, and even report before this is known */
   private focusedAt: number | null = null
   private suspendedAt = -Infinity
+  private reloadedAt = -Infinity
   private ended = false
   private writing: Promise<void> = Promise.resolve()
+  private readonly ready: number
 
   constructor(private readonly folder: string, private readonly o: TimingsOptions) {
+    this.ready = o.now()
     void this.whileRecording(() => this.tidy())
   }
 
@@ -116,14 +118,21 @@ export class Timings {
     this.suspendedAt = this.o.now()
   }
 
+  /** The window's page has been loaded anew */
+  reloaded(): void {
+    this.reloadedAt = this.o.now()
+  }
+
   /** Writes the line of an operation the page saw end, unless it does not count; resolves once that is done */
   async record(r: TimingReport): Promise<void> {
     const op = this.operation(r)
     // The clock was set back
     if (op === null || op.end < op.start) return
-    // operation-timings::REQ-003/AC-02
-    const outOfView = op.name !== 'return' && r.shown !== undefined && r.shown >= op.start
-    if (outOfView || this.suspendedAt >= op.start) return
+    // operation-timings::REQ-003/AC-02, AC-07
+    const cameIntoView = r.shown !== undefined && r.shown >= op.start
+    const hadFocus = this.focusedAt !== null && this.focusedAt <= op.start
+    const countsAnyway = op.name === 'return' || (op.name === 'refresh' && hadFocus)
+    if ((cameIntoView && !countsAnyway) || this.suspendedAt >= op.start) return
     await this.whileRecording(async () => {
       await appendFile(join(this.folder, fileOf(this.o.now())), lineOf(this.o.version, op))
       await this.tidy()
@@ -146,12 +155,17 @@ export class Timings {
     const sentAt = scan?.moments.at(-1)?.[1]
     if (!scan || sentAt === undefined || r.received === undefined || sentAt > r.received + CLOCK_SLACK_MS) return null
     this.sent = null
+    // The page that drew them was not there yet as the scan began (operation-timings::REQ-003/AC-06)
+    if (scan.started < this.reloadedAt) return null
     const moments: Moment[] = [...scan.moments, ['scan-received', r.received]]
-    if (!scan.first) return { name: 'refresh', start: scan.started, end: r.end, moments: moments.slice(1) }
+    if (!scan.first) {
+      if (r.shown !== undefined && r.shown > r.received) moments.push(['in-view', r.shown])
+      return { name: 'refresh', start: scan.started, end: r.end, moments: moments.slice(1) }
+    }
     if (this.o.created === null) return null
     if (r.firstFrame !== undefined) moments.push(['first-frame', r.firstFrame])
     if (r.savedShown !== undefined) moments.push(['saved-shown', r.savedShown])
-    return { name: 'launch', start: this.o.created, end: r.end, moments: [['ready', this.o.ready], ...moments] }
+    return { name: 'launch', start: this.o.created, end: r.end, moments: [['ready', this.ready], ...moments] }
   }
 
   /** The focus back. A report from before the window last lost it is of a focus that did not last until a frame
@@ -170,6 +184,8 @@ export class Timings {
     this.writing = this.writing.then(async () => {
       if (this.ended) return
       try {
+        // Checked each time, as at the start: old files are deleted here, and never from a folder a link leads to
+        if (!regularTarget(this.folder, true)) throw new Error('there is no folder named timings')
         await work()
       } catch (error) {
         this.ended = true

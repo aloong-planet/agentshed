@@ -109,7 +109,8 @@ async function ask(channel: string, arg: unknown): Promise<unknown> {
   asked.set(channel, seen)
   return answer
 }
-/** When a scan's figures last reached the page */
+/** When a scan's figures last reached the page: with the scan's own message, which comes before the answer to a request made
+ * meanwhile, or with that answer when the page was not listening yet */
 let figuresReceived: number | undefined
 
 function recordTiming(seen: TimingReport): void {
@@ -172,7 +173,7 @@ const api = {
   recordTiming: process.argv.includes(`${TIMINGS_ARG}1`) ? recordTiming : null,
   getSnapshot: async (): Promise<Snapshot> => {
     const snap: unknown = await ipcRenderer.invoke(CMD.getSnapshot)
-    figuresReceived = Date.now()
+    figuresReceived ??= Date.now()
     return checked(snap)
   },
   getStartup: async (): Promise<StartupData> => {
@@ -181,7 +182,7 @@ const api = {
     if (typeof raw !== 'object' || raw === null || !('display' in raw) || !('status' in raw) ||
       !['scanning', 'waiting', 'ready'].includes(String(raw.status))) throw appError(ERR.contractType, { path: 'startup', expect: 'StartupData' })
     // Until a scan has completed they are the ones an earlier run saved
-    if (raw.status === 'ready') figuresReceived = received
+    if (raw.status === 'ready') figuresReceived ??= received
     return { display: parseDisplayData(raw.display), status: raw.status as StartupStatus }
   },
   takeArchiveNotice: async (): Promise<boolean> => (await ipcRenderer.invoke(CMD.takeArchiveNotice)) === true,

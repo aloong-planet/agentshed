@@ -21,8 +21,9 @@ interface Input {
 }
 
 export class PageTimings {
-  /** The last key or pointer button to go down */
+  /** The last key or pointer button to go down, and the one before it */
   private pressedAt = -Infinity
+  private pressedBefore = -Infinity
   /** The key held down */
   private keyAt: number | null = null
   /** The last click, or change of a text box */
@@ -41,7 +42,10 @@ export class PageTimings {
 
   /** Every press, release, click and change of a text box, before the page handles it */
   saw({ type, timeStamp }: Pick<Event, 'type' | 'timeStamp'>): void {
-    if (type === 'keydown' || type === 'pointerdown') this.pressedAt = timeStamp
+    if (type === 'keydown' || type === 'pointerdown') {
+      this.pressedBefore = this.pressedAt
+      this.pressedAt = timeStamp
+    }
     if (type === 'keydown') this.keyAt = timeStamp
     else if (type === 'keyup' || type === 'blur') this.keyAt = null
     else if (type === 'click') this.inputAt = timeStamp
@@ -49,8 +53,16 @@ export class PageTimings {
     else if (type === 'input') this.inputAt = this.keyAt ?? timeStamp
   }
 
-  /** The input being handled begins an operation, which waits for `target` */
-  began(operation: AskingOperation, target: string): void {
+  /** The input being handled begins an operation, which waits for `target`. What the page draws next may be on its way
+   * already: with `onItsWay`, an input that asks for the target waited for leaves that operation running
+   * (operation-timings::REQ-003/AC-05) */
+  began(operation: AskingOperation, target: string, onItsWay = false): void {
+    const w = this.waiting
+    if (onItsWay && w?.operation === operation && w.target === target) {
+      // Its own press was the last one, and does not count; one before it that came after the operation's input does
+      if (this.pressedBefore <= w.input.at) w.input.at = this.inputAt
+      return
+    }
     this.waiting = { operation, target, input: this.input() }
   }
 

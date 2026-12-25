@@ -89,6 +89,30 @@ describe('an operation an input begins', () => {
     expect(p.reports).toEqual([])
   })
 
+  // operation-timings::REQ-003/AC-05
+  it.each<[string, [pressed: 'a' | 'a with Enter' | 'b' | 'a search for a' | 'Shift', at: number, onItsWay?: boolean][], number | null]>([
+    ['runs from the first time it was asked for, however often it is asked for again on its way', [['a', 600_000], ['a', 600_200, true], ['a', 601_000, true]], 600_000],
+    ['runs from the first time it was asked for with a key as well, whose click has the time of the key', [['a with Enter', 600_000], ['a with Enter', 600_200, true]], 600_000],
+    ['is not reported with something else pressed before it was asked for again', [['a', 600_000], ['Shift', 600_100], ['a', 600_200, true]], null],
+    ['is not reported with something else pressed after it was asked for again', [['a', 600_000], ['a', 600_200, true], ['Shift', 600_300]], null],
+    ['runs from the last time it was asked for when it was not on its way any more', [['a', 600_000], ['a', 600_200]], 600_200],
+    ['runs from when it was asked for with something else on its way', [['b', 600_000], ['a', 600_200, true]], 600_200],
+    ['runs from when it was asked for though a search for its name was waited for', [['a search for a', 600_000], ['a', 600_200, true]], 600_200]
+  ])('%s', (_name, inputs, start) => {
+    const p = page()
+    for (const [pressed, at, onItsWay] of inputs) {
+      const byKey = pressed === 'Shift' || pressed === 'a with Enter'
+      p.event(byKey ? 'keydown' : 'pointerdown', byKey ? at : at - 50)
+      if (pressed === 'Shift') continue
+      p.event('click', at)
+      if (pressed === 'a search for a') p.timings.began('search-all', 'a')
+      else p.timings.began('open-session', pressed === 'b' ? 'b' : 'a', onItsWay)
+    }
+    p.timings.ended('open-session', 'a', true)
+    p.draw(601_500)
+    expect(p.reports).toEqual(start === null ? [] : [{ operation: 'open-session', start, end: 601_500 }])
+  })
+
   // operation-timings::REQ-003/AC-03
   it('is not reported when its content fails to come, nor once the content comes after all', () => {
     const p = page()
@@ -176,6 +200,7 @@ describe("a snapshot's figures", () => {
     expect(p.reports).toEqual([{ operation: 'figures', start: 600_100, end: 600_100, firstFrame: 600_000 }])
   })
 
+  // operation-timings::REQ-003/AC-06
   it('that no page showed as they came are never reported', () => {
     const p = page()
     p.timings.took('saved')

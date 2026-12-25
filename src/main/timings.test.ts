@@ -21,7 +21,7 @@ let logged: string[]
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'agentshed-timings-'))
   folder = join(dir, 'timings')
-  clock = T
+  clock = T + 400
   logged = []
 })
 afterEach(() => {
@@ -30,8 +30,13 @@ afterEach(() => {
 })
 
 const at = (ms: number): void => { clock = T + ms }
+/** Takes each step at its own time, the earliest first */
+async function inTurn(steps: [ms: number, step: () => unknown][]): Promise<void> {
+  for (const [ms, step] of [...steps].sort((a, b) => a[0] - b[0])) { at(ms); await step() }
+}
+/** As the app does first of all its work, which is at T+400 here */
 const open = (o: Partial<TimingsOptions> = {}): Timings | null =>
-  openTimings({ dir, version: '1.2.3', packaged: true, env: {}, created: T, ready: T + 400, now: () => clock, log: (line) => logged.push(line), ...o })
+  openTimings({ dir, version: '1.2.3', packaged: true, env: {}, created: T, now: () => clock, log: (line) => logged.push(line), ...o })
 /** The record of an installed copy whose user has made the folder */
 function recording(o: Partial<TimingsOptions> = {}): Timings {
   mkdirSync(folder, { recursive: true })
@@ -176,6 +181,24 @@ describe('the figures of a scan', () => {
     expect(lines().map((l) => l.name)).toEqual(['launch'])
   })
 
+  // operation-timings::REQ-003/AC-06
+  it.each<[string, number, string[]]>([
+    ['while the first scan runs, leave no line for that one', 501, ['refresh']],
+    ['just before a later one begins, leave a line for each', 60_000, ['launch', 'refresh']],
+    ['while a later one runs, leave no line for that one', 60_001, ['launch']],
+    ['once a later one has sent them, leave no line for that one', 60_200, ['launch']]
+  ])('with the window loaded anew %s', async (_, ms, left) => {
+    const timings = recording()
+    let sent = (): void => undefined
+    const scan = (from: number): [number, () => unknown][] => [
+      [from, () => { sent = timings.scan().sent }],
+      [from + 90, () => sent()],
+      [from + 400, () => timings.record(report('figures', { start: from + 400, end: from + 420, received: from + 400 }))]
+    ]
+    await inTurn([[ms, () => timings.reloaded()], ...scan(500), ...scan(60_000)])
+    expect(lines().map((l) => l.name)).toEqual(left)
+  })
+
   it('are the scan\'s though the page has them 5 ms before they were sent, by its reading of the clock, and no earlier', async () => {
     for (const early of [6, 5]) {
       const timings = recording()
@@ -259,6 +282,41 @@ describe('coming back to the window (REQ-001/AC-03)', () => {
   })
 })
 
+describe('a refresh the window comes into view during (REQ-003/AC-07)', () => {
+  /** A scan from T+60,000 whose figures reach the page at T+60,095 and are drawn at T+60,120, with the window's focus coming and
+   * going at its own times */
+  async function refreshed(focus: ['focused' | 'blurred', number][], shown: number): Promise<Line[]> {
+    const timings = recording()
+    timings.scan()
+    let sent = (): void => undefined
+    await inTurn([
+      ...focus.map(([event, ms]): [number, () => void] => [ms, () => timings[event]()]),
+      [60_000, () => { sent = timings.scan().sent }],
+      [60_090, () => sent()]
+    ])
+    await timings.record(report('figures', { start: 60_095, end: 60_120, received: 60_095, shown }))
+    return lines()
+  }
+  const refresh = (...inView: [string, number][]): Line[] =>
+    [{ name: 'refresh', start: 60_000, end: 60_120, moments: [['scan-sent', 60_090], ['scan-received', 60_095], ...inView] }]
+
+  // As a window under another app's comes back: it has the focus, the app starts the scan at once, and it is in view after
+  it.each<[string, number, Line[]]>([
+    ['before the figures have reached it, which leaves no moment', 60_028, refresh()],
+    ['after the figures have reached it, with that moment', 60_100, refresh(['in-view', 60_100])]
+  ])('is recorded with the focus there from the start: %s', async (_, shown, line) => {
+    expect(await refreshed([['blurred', 59_000], ['focused', 60_000]], shown)).toEqual(line)
+  })
+
+  it.each<[string, ['focused' | 'blurred', number][]]>([
+    ['the focus came after the scan had begun', [['blurred', 59_000], ['focused', 60_001]]],
+    ['the focus was away for a while', [['focused', 59_000], ['blurred', 60_040], ['focused', 60_050]]],
+    ['the focus was gone before the figures were drawn', [['focused', 59_000], ['blurred', 60_110]]]
+  ])('is not recorded when %s', async (_, focus) => {
+    expect(await refreshed(focus, 60_028)).toEqual([])
+  })
+})
+
 describe('an operation that waits for content (REQ-002)', () => {
   /** The main process answering a request on a channel, from one moment to another */
   async function answer(timings: Timings, channel: string, from: number, to: number, how: 'resolve' | 'reject' = 'resolve'): Promise<unknown> {
@@ -315,8 +373,9 @@ describe('an operation that waits for content (REQ-002)', () => {
 })
 
 describe('what is not recorded (REQ-003/AC-02)', () => {
-  it('is an operation the window was hidden during, and not one it was shown again before', async () => {
+  it('is an operation the window was hidden during, with the focus or without, and not one it was shown again before', async () => {
     const timings = recording()
+    timings.focused()
     await scanDrawn(timings, 500, { shown: T + 300 })
     await timings.record({ ...fold(), shown: T + 1_010 })
     expect(lines()).toEqual([])
@@ -407,6 +466,16 @@ describe('the files (REQ-004)', () => {
   it.each<[string, () => void, () => void]>([
     ['the folder is gone (US-001/AC-03)', () => rmSync(folder, { recursive: true }), () => {
       expect(existsSync(folder)).toBe(false)
+      mkdirSync(folder)
+    }],
+    ['a link to a folder elsewhere is in the folder\'s place', () => {
+      rmSync(folder, { recursive: true })
+      mkdirSync(join(dir, 'elsewhere'))
+      writeFileSync(join(dir, 'elsewhere', '2025-01-01.jsonl'), '')
+      symlinkSync(join(dir, 'elsewhere'), folder)
+    }, () => {
+      expect(readdirSync(join(dir, 'elsewhere'))).toEqual(['2025-01-01.jsonl'])
+      rmSync(folder)
       mkdirSync(folder)
     }],
     ['a line cannot be written', () => chmodSync(folder, 0o555), () => chmodSync(folder, 0o755)],

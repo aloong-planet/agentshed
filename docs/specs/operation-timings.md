@@ -38,7 +38,8 @@ click or a key begins starts at the time the system gives that input.
   first scan are drawn. Its moments: `ready`, the app begins its own work; `first-frame`, the window's first frame is drawn;
   `saved-shown`, the figures an earlier run saved are drawn; and the scan's (operation-timings::REQ-001/AC-10).
 - operation-timings::REQ-001/AC-02: `refresh` runs from the start of a scan after the first until that scan's figures are
-  drawn. Its moments: the scan's, except `scan-started`.
+  drawn. Its moments: the scan's, except `scan-started`; and `in-view` (operation-timings::REQ-001/AC-03), when it comes
+  after the figures have reached the window.
 - operation-timings::REQ-001/AC-03: `return` runs from the window's getting the focus back, having lost it, until the next
   frame is drawn. Its moments: `noticed`, the page learns of the focus; and `in-view`, the window comes into view, having
   been hidden, minimised or covered entirely.
@@ -70,11 +71,18 @@ All four are recorded when the page asked and was answered between the operation
 
 - operation-timings::REQ-003/AC-01: An operation that a click or a key begins is not recorded once another key or pointer
   button is pressed before it ends.
-- operation-timings::REQ-003/AC-02: No operation is recorded during which the computer slept, nor any but `return` during
-  which the window was hidden, minimised or covered entirely.
+- operation-timings::REQ-003/AC-02: No operation is recorded during which the computer slept. Nor is one during which the
+  window was hidden, minimised or covered entirely, except a `return`, and a `refresh` under
+  operation-timings::REQ-003/AC-07.
 - operation-timings::REQ-003/AC-03: An operation that ends in a failure is not recorded, nor is the `launch` of a run whose
   first scan fails; the scans after that one are recorded as `refresh`.
 - operation-timings::REQ-003/AC-04: A `return` is not recorded once the window loses the focus again before it ends.
+- operation-timings::REQ-003/AC-05: Selecting the project, or opening the session, whose page is the next to be drawn begins
+  no operation, and is not another press under operation-timings::REQ-003/AC-01.
+- operation-timings::REQ-003/AC-06: A scan leaves no line when its figures reach the window while it shows the search page or
+  the settings page, or when the window is reloaded after the scan has begun and before they are drawn.
+- operation-timings::REQ-003/AC-07: A `refresh` during which the window comes into view is recorded when the window has the
+  focus from the start of the scan until the figures are drawn.
 
 ### operation-timings::REQ-004 The files
 
@@ -100,7 +108,7 @@ Applies to: the whole record. A development run records nothing, with the folder
 
 - When a line cannot be written or an old file cannot be deleted, the folder read-only or the disk full, the recording ends
   as it does when the folder is gone (operation-timings::US-001/AC-03). The app's log says so once and the user is not told.
-- Something named `timings` that is not a folder counts as no folder.
+- Something named `timings` that is not a folder counts as no folder, and so does a link to a folder.
 - When the system does not give the time the process was created, the run's first scan is recorded neither as `launch` nor as
   `refresh`.
 - An operation that would end before it started, because the clock was set back, is not recorded.

@@ -757,6 +757,10 @@ function createWindow(): void {
     mainWindow = null
     displayStore?.focusChanged(false)
   })
+  // The page is loaded once as the window opens, and anew each time after that
+  mainWindow.webContents.once('did-navigate', () => {
+    mainWindow?.webContents.on('did-navigate', () => timings?.reloaded())
+  })
   if (process.env['ELECTRON_RENDERER_URL']) {
     void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
@@ -781,8 +785,18 @@ app.on('web-contents-created', (_e, contents) => {
 })
 
 void app.whenReady().then(() => {
-  const ready = Date.now()
   if (!gotTheLock) return
+  // Ahead of everything below: it notes when the app's own work begins (operation-timings::REQ-001/AC-01)
+  timings = openTimings({
+    dir: app.getPath('userData'),
+    version: app.getVersion(),
+    packaged: app.isPackaged,
+    env: process.env,
+    created: process.getCreationTime(),
+    now: Date.now,
+    log: (line) => console.error(`[timings] ${line}`)
+  })
+  powerMonitor.on('suspend', () => timings?.suspended())
   // Packaged macOS apps use the bundle icon; unpackaged runs use the development artwork.
   if (process.platform === 'darwin' && !app.isPackaged) {
     const icon = nativeImage.createFromPath(join(__dirname, '../../build/icon-dev.png'))
@@ -872,17 +886,6 @@ void app.whenReady().then(() => {
     }
   })
   claudeRefresh = startClaudeRefresh()
-  timings = openTimings({
-    dir: app.getPath('userData'),
-    version: app.getVersion(),
-    packaged: app.isPackaged,
-    env: process.env,
-    created: process.getCreationTime(),
-    ready,
-    now: Date.now,
-    log: (line) => console.error(`[timings] ${line}`)
-  })
-  powerMonitor.on('suspend', () => timings?.suspended())
   createWindow()
   applyMenu()
   void doScan().catch((error: unknown) => console.error('[startup] scan failed:', error))

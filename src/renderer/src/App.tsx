@@ -90,7 +90,7 @@ export function App(): JSX.Element {
   // detail slot's Suspense boundary renders.
   const [selected, setSelected] = useState<string | null>(null)
   const [shownProject, setShownProject] = useState<string | null>(null)
-  const [, startPaneTransition] = useTransition()
+  const [paneTurning, startPaneTransition] = useTransition()
   // Session page view state (ticket 04): when non-empty, the project detail area is replaced wholesale
   // by the session page; switching project exits it
   const [openSession, setOpenSession] = useState<OpenSession | null>(null)
@@ -106,6 +106,9 @@ export function App(): JSX.Element {
   const [listArrival, setListArrival] = useState<ListArrival | null>(null)
   // The pending jump from a global search hit: a later click, or leaving the search page, supersedes it
   const jumpSeq = useRef(0)
+  // The number the last jump got. While it is still the current one, a hit can be clicked only with that jump's session on
+  // its way: once the session is open no hit is on screen, and every way back to one takes a new number
+  const lastJump = useRef(-1)
   // The application menu's "Search Sessions…" asks the search page's box for the focus: a request the page
   // answers whether it mounts now or is already on screen (global-search US-004/AC-01)
   const [searchFocus, setSearchFocus] = useState(0)
@@ -167,8 +170,9 @@ export function App(): JSX.Element {
    * drawn whole; a session with a saved or cached page opens at once (US-002/AC-03, session-view P1, P4).
    */
   const openFromSearch = (project: string, file: string, q: number | null): void => {
-    timings?.began('open-session', file)
+    timings?.began('open-session', file, jumpSeq.current === lastJump.current)
     const seq = ++jumpSeq.current
+    lastJump.current = seq
     const go = (): void => {
       if (seq !== jumpSeq.current) return // a later click won; its page is kept in the cache (P8)
       startPaneTransition(() => {
@@ -209,7 +213,7 @@ export function App(): JSX.Element {
 
   const selectProject = (p: string | null): void => {
     // The page already on the stage is nothing to wait for
-    if (p !== null && (p !== shownProject || openSession !== null)) timings?.began('open-project', p)
+    if (p !== null && (p !== shownProject || openSession !== null)) timings?.began('open-project', p, paneTurning)
     setSelected(p)
     // From a session page the project's pane is new, and lands on Sessions. With a project on the stage, its tabs on screen
     // or not, the pane stays mounted and keeps its tab, whatever this says
@@ -223,7 +227,7 @@ export function App(): JSX.Element {
 
   /** Opening a session inside its project: from the project's page, or from another session's */
   const openInProject = (file: string, focusQ?: number): void => {
-    timings?.began('open-session', file)
+    timings?.began('open-session', file, paneTurning)
     startPaneTransition(() => {
       setOpenSession({ file, focusQ: focusQ ?? null, fromSearch: false })
     })
