@@ -188,54 +188,74 @@ describe('the figures of a scan', () => {
 })
 
 describe('coming back to the window (REQ-001/AC-03)', () => {
-  const back = report('return', { start: 1_030, end: 1_050 })
-
-  it('is measured from the window getting the focus, with the moment the page learns of it', async () => {
+  // As a window of Electron 43 on macOS 27 did it: the page learns of the focus first, and is mostly out of view as it does
+  it.each<[string, { page: number; main: number; shown: number; drawn: number }]>([
+    ['under another app\'s', { page: 7_665, main: 7_673, shown: 7_701, drawn: 7_702 }],
+    ['in the Dock', { page: 13_892, main: 13_897, shown: 13_892, drawn: 13_892 }],
+    ['hidden with its app', { page: 19_682, main: 19_694, shown: 19_690, drawn: 19_693 }]
+  ])('that was %s is measured until its next frame, with the moment it comes into view', async (_, { page, main, shown, drawn }) => {
     const timings = recording()
+    at(3_623)
+    timings.blurred()
+    at(main)
+    timings.focused()
+    await timings.record(report('return', { start: page, end: drawn, shown }))
+    expect(lines()).toEqual([{ name: 'return', start: page, end: drawn, moments: [['noticed', page], ['in-view', shown]] }])
+  })
+
+  it('is measured from the page learning of the focus when its report is here before the window\'s own word', async () => {
+    const timings = recording()
+    // The focus the window opens with, which has nothing to do with the one that comes back
+    at(100)
+    timings.focused()
+    at(900)
+    timings.blurred()
+    await timings.record(report('return', { start: 1_000, end: 1_002 }))
+    expect(lines()).toEqual([{ name: 'return', start: 1_000, end: 1_002, moments: [['noticed', 1_000]] }])
+  })
+
+  it('is measured from the window getting the focus when the page learns of it late, and has no moment of coming into view when it was in view', async () => {
+    const timings = recording()
+    at(900)
     timings.blurred()
     at(1_000)
     timings.focused()
-    await timings.record(back)
+    await timings.record(report('return', { start: 1_030, end: 1_050, shown: 999 }))
     expect(lines()).toEqual([{ name: 'return', start: 1_000, end: 1_050, moments: [['noticed', 1_030]] }])
   })
 
-  it.each<[string, (timings: Timings) => void]>([
-    ['the window never lost the focus, as when it opens', (t) => t.focused()],
-    ['the window has lost it again', (t) => { t.blurred(); t.focused(); t.blurred() }]
-  ])('leaves no line when %s', async (_, happen) => {
+  // operation-timings::REQ-003/AC-04
+  it('leaves no line when the window loses the focus again before the frame, and one for the next time', async () => {
     const timings = recording()
+    at(900)
+    timings.blurred()
     at(1_000)
-    happen(timings)
-    await timings.record(back)
+    timings.focused()
+    at(1_040)
+    timings.blurred()
+    at(5_008)
+    timings.focused()
+    // The frame both waited for
+    await timings.record(report('return', { start: 1_030, end: 5_016 }))
     expect(lines()).toEqual([])
+    await timings.record(report('return', { start: 5_000, end: 5_016 }))
+    expect(lines()).toEqual([{ name: 'return', start: 5_000, end: 5_016, moments: [['noticed', 5_000]] }])
   })
 
-  it('leaves one line for each time the focus came back', async () => {
+  it('leaves one line for each time the focus was lost, and none for a focus that was not, as when the window opens', async () => {
     const timings = recording()
-    timings.blurred()
-    at(1_000)
+    at(500)
     timings.focused()
-    await timings.record(back)
-    await timings.record(report('return', { start: 1_100, end: 1_120 }))
-    // Told of a focus it had not lost
-    at(1_190)
-    timings.focused()
-    await timings.record(report('return', { start: 1_200, end: 1_220 }))
-    expect(lines()).toHaveLength(1)
-  })
-
-  it('that was left and came back to again is measured from the last time, which the page can learn of 5 ms before by its reading of the clock', async () => {
-    const timings = recording()
-    timings.blurred()
-    at(1_000)
-    timings.focused()
-    timings.blurred()
-    at(1_036)
-    timings.focused()
-    await timings.record(back)
+    await timings.record(report('return', { start: 500, end: 520 }))
     expect(lines()).toEqual([])
-    await timings.record(report('return', { start: 1_031, end: 1_060 }))
-    expect(lines()).toEqual([{ name: 'return', start: 1_031, end: 1_060, moments: [['noticed', 1_031]] }])
+    at(900)
+    timings.blurred()
+    for (const start of [1_000, 1_100]) {
+      at(start)
+      timings.focused()
+      await timings.record(report('return', { start, end: start + 20 }))
+    }
+    expect(lines().map((l) => l.start)).toEqual([1_000])
   })
 })
 
@@ -301,15 +321,6 @@ describe('what is not recorded (REQ-003/AC-02)', () => {
     await timings.record({ ...fold(), shown: T + 1_010 })
     expect(lines()).toEqual([])
     await timings.record({ ...fold(), shown: T + 999 })
-    expect(lines()).toHaveLength(1)
-  })
-
-  it('is not coming back to a window that was hidden until then', async () => {
-    const timings = recording()
-    timings.blurred()
-    at(1_000)
-    timings.focused()
-    await timings.record(report('return', { start: 1_030, end: 1_050, shown: 1_040 }))
     expect(lines()).toHaveLength(1)
   })
 

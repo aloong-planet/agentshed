@@ -62,8 +62,9 @@ export class Timings {
   private scanned = false
   /** The scan whose figures went to the window last, until the page reports them drawn */
   private sent: { first: boolean; started: number; moments: Moment[] } | null = null
-  private unfocused = false
-  /** When the window got back a focus it had lost, until the page reports the frame after it */
+  /** When the window last lost the focus, until the page reports the frame after it came back */
+  private lostAt: number | null = null
+  /** When it came back since. The page can learn of it first, and even report before this is known */
   private focusedAt: number | null = null
   private suspendedAt = -Infinity
   private ended = false
@@ -103,12 +104,11 @@ export class Timings {
   }
 
   focused(): void {
-    if (this.unfocused) this.focusedAt = this.o.now()
-    this.unfocused = false
+    this.focusedAt = this.o.now()
   }
 
   blurred(): void {
-    this.unfocused = true
+    this.lostAt = this.o.now()
     this.focusedAt = null
   }
 
@@ -119,10 +119,11 @@ export class Timings {
   /** Writes the line of an operation the page saw end, unless it does not count; resolves once that is done */
   async record(r: TimingReport): Promise<void> {
     const op = this.operation(r)
-    // The clock was set back, or the computer slept meanwhile (operation-timings::REQ-003/AC-02)
-    if (op === null || op.end < op.start || this.suspendedAt >= op.start) return
-    // A window that gets the focus back was mostly hidden until then, so for `return` that does not tell
-    if (op.name !== 'return' && r.shown !== undefined && r.shown >= op.start) return
+    // The clock was set back
+    if (op === null || op.end < op.start) return
+    // operation-timings::REQ-003/AC-02
+    const outOfView = op.name !== 'return' && r.shown !== undefined && r.shown >= op.start
+    if (outOfView || this.suspendedAt >= op.start) return
     await this.whileRecording(async () => {
       await appendFile(join(this.folder, fileOf(this.o.now())), lineOf(this.o.version, op))
       await this.tidy()
@@ -153,11 +154,15 @@ export class Timings {
     return { name: 'launch', start: this.o.created, end: r.end, moments: [['ready', this.o.ready], ...moments] }
   }
 
+  /** The focus back. A report from before the window last lost it is of a focus that did not last until a frame
+   * (operation-timings::REQ-003/AC-04) */
   private returned(r: TimingReport): Operation | null {
-    const focusedAt = this.focusedAt
-    if (focusedAt === null || focusedAt > r.start + CLOCK_SLACK_MS) return null
-    this.focusedAt = null
-    return { name: 'return', start: Math.min(focusedAt, r.start), end: r.end, moments: [['noticed', r.start]] }
+    if (this.lostAt === null || r.start < this.lostAt) return null
+    this.lostAt = null
+    const start = Math.min(this.focusedAt ?? r.start, r.start)
+    const moments: Moment[] = [['noticed', r.start]]
+    if (r.shown !== undefined && r.shown >= start) moments.push(['in-view', r.shown])
+    return { name: 'return', start, end: r.end, moments }
   }
 
   /** One piece of work on the files after another, none once one has failed (operation-timings::US-001/AC-03) */

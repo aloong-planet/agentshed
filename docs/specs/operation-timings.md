@@ -40,7 +40,8 @@ click or a key begins starts at the time the system gives that input.
 - operation-timings::REQ-001/AC-02: `refresh` runs from the start of a scan after the first until that scan's figures are
   drawn. Its moments: the scan's, except `scan-started`.
 - operation-timings::REQ-001/AC-03: `return` runs from the window's getting the focus back, having lost it, until the next
-  frame is drawn. Its moment: `noticed`, the page learns of the focus.
+  frame is drawn. Its moments: `noticed`, the page learns of the focus; and `in-view`, the window comes into view, having
+  been hidden, minimised or covered entirely.
 - operation-timings::REQ-001/AC-04: `search-project` runs from the last change to the keyword, or to what is searched, on a
   project's Sessions tab until the results, or that there are none, are drawn. Its moments: the request's
   (operation-timings::REQ-002).
@@ -69,10 +70,11 @@ All four are recorded when the page asked and was answered between the operation
 
 - operation-timings::REQ-003/AC-01: An operation that a click or a key begins is not recorded once another key or pointer
   button is pressed before it ends.
-- operation-timings::REQ-003/AC-02: No operation is recorded during which the window was hidden, minimised or covered
-  entirely, or the computer slept. For `return`, only what happens after the page learns of the focus counts as during it.
+- operation-timings::REQ-003/AC-02: No operation is recorded during which the computer slept, nor any but `return` during
+  which the window was hidden, minimised or covered entirely.
 - operation-timings::REQ-003/AC-03: An operation that ends in a failure is not recorded, nor is the `launch` of a run whose
   first scan fails; the scans after that one are recorded as `refresh`.
+- operation-timings::REQ-003/AC-04: A `return` is not recorded once the window loses the focus again before it ends.
 
 ### operation-timings::REQ-004 The files
 

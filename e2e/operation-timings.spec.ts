@@ -4,10 +4,11 @@ import type {} from '../src/renderer/src/env'
 // holds, what counts as disturbing and how the files are kept are src/main/timings.test.ts's; when an operation begins and
 // ends is src/renderer/src/timings.test.ts's.
 //
-// Gap: that the system sends the events these cases send themselves. On macOS the test window is never shown
-// (AGENTSHED_NO_FOREGROUND), so it gains and loses no real focus and is never covered, and no case puts the computer to
-// sleep. A launch is checked for its moments and not for its times: Linux says when a process was created only to about a
-// second.
+// Gap: that the system sends the events these cases send themselves, and in what order. On macOS the test window is never
+// shown (AGENTSHED_NO_FOREGROUND), so it gains and loses no real focus and is never covered, and no case puts the computer
+// to sleep. How a window shown on macOS is told of the focus was read off one by hand: src/main/timings.test.ts has the
+// times. Do that again, on each system, when what is recorded of a return changes. A launch is checked for its moments and
+// not for its times: Linux says when a process was created only to about a second.
 import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test, expect, type ElectronApplication } from '@playwright/test'
@@ -85,21 +86,30 @@ test('operation-timings::US-001/AC-01, REQ-001, CON-002: with the folder there, 
     }
 
     /** Goes to another app by a shortcut, whose keys are let go there, and comes back, which starts a rescan */
-    const returns = async (): Promise<void> => {
+    const returns = async (focus: () => Promise<unknown>): Promise<void> => {
       await win.evaluate(() => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Meta' }))
         window.dispatchEvent(new Event('blur'))
       })
       await windowFocus(app, 'blur')
-      await adds('return', ['noticed'], async () => {
-        await windowFocus(app, 'focus')
-        await win.evaluate(() => window.dispatchEvent(new Event('focus')))
-      })
+      await adds('return', ['noticed'], focus)
     }
+    /** The page learns of the focus, once its clock has gone past a moment */
+    const pageFocus = (after = 0): Promise<void> => win.evaluate((ms) => {
+      while (Date.now() <= ms);
+      window.dispatchEvent(new Event('focus'))
+    }, after)
     const rescans = (): string[][] => recorded(userData).filter((r) => r.name === 'refresh').map((r) => Object.keys(r.moments))
 
     await toProjects(win)
-    await returns()
+    // A page that is late: the time the window got the focus is the main process's to say
+    let given = 0
+    await returns(async () => {
+      await windowFocus(app, 'focus')
+      given = Date.now()
+      await pageFocus(given)
+    })
+    expect(done(userData).at(-1)?.start).toBeLessThanOrEqual(given)
     await expect.poll(rescans).toEqual([expect.arrayContaining(['scan-read', 'scan-sent', 'scan-received'])])
     await toggle(win).check()
     // The page of a project whose directory is gone asks for nothing
@@ -131,7 +141,11 @@ test('operation-timings::US-001/AC-01, REQ-001, CON-002: with the folder there, 
     // The search page shows none of a scan's figures, so there is no line for the scan that lands on it
     await searchItem(win).click()
     const landed = scansLanded(win, 1)
-    await returns()
+    // The order they come in on macOS
+    await returns(async () => {
+      await pageFocus()
+      await windowFocus(app, 'focus')
+    })
     await landed
     await adds('search-all', REQUEST, () => box(win).press('x'))
     await adds('search-all', REQUEST, () => box(win).fill('notarize'))
