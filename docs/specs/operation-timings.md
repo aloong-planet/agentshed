@@ -78,8 +78,8 @@ All four are recorded when the page asked and was answered between the operation
   first scan fails; the scans after that one are recorded as `refresh`.
 - operation-timings::REQ-003/AC-04: A `return` is not recorded once the window loses the focus again before it ends.
 - operation-timings::REQ-003/AC-05: Selecting the project, or opening the session, whose page is the next to be drawn begins
-  no operation, and for the operation waiting for that page it is not another press under
-  operation-timings::REQ-003/AC-01.
+  no operation. Done before that page's content is on the page, it is also not another press under
+  operation-timings::REQ-003/AC-01 for the operation waiting for that page.
 - operation-timings::REQ-003/AC-06: A scan leaves no line when its figures reach the window while it shows the search page or
   the settings page, or when the window is reloaded after the scan has begun and before they are drawn.
 - operation-timings::REQ-003/AC-07: A `refresh` during which the window comes into view is recorded when the window has the
