@@ -41,7 +41,7 @@ export interface SupersededEntry {
 }
 
 interface ObservedEntry {
-  /** The live side total the latest scan produced; from a restore until the next scan, the total the restore replaced */
+  /** The live side total the latest scan produced; for a pair a restore made retained, the total it replaced until then */
   total: number
   /** The stamp that observation was made under */
   stamp: string

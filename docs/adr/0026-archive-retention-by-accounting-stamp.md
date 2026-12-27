@@ -52,14 +52,14 @@ We adopt **option 1**.
 
 - Positive: a past (day, side) cannot fall without a new stamp, nor under any once it is retained, and what an
   accepted fall replaced can be recovered. One side's loss does not touch another side's rows.
-- Positive: an accounting fix of ours still corrects every past day not retained, once it ships under a new stamp.
+- Positive: under a new stamp, an accounting fix still corrects every past day not retained whose files remain.
 - Negative: a fix of ours never lowers a retained day, which keeps the rules its rows were written under. A day
   retained while its files were whole can read too high, with nothing saying so.
 - Negative: the archive's format carries a version, a stamp per (day, side) and a trail of superseded values.
 - Negative: a decrease made by accounting code that moves neither version component is retained as a loss, so a
   developer needs the forced-accept override (token-stats C15).
-- Negative: a loss in the same window as an application update is accepted as a correction for a day not retained
-  before, recoverable only through the superseded values.
+- Negative: a partial loss in the same window as an application update is accepted as a correction for a day not
+  retained before, recoverable only through the superseded values.
 - Negative: the interface cannot tell a retained day from a live one, so the observed values in the file are the only
   trace of a retained loss.
 - Neutral: the file grows as often as past days change (token-stats C13).

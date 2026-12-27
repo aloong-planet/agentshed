@@ -250,25 +250,25 @@ all of them.
   separate current-time anchor (G2). The first scan after midnight therefore treats yesterday as a past
   day from then on.
 - C12 A retained (day, side) stays retained, across restarts and under every stamp, until a live
-  total at or above the archive's arrives, C15 accepts a lower one, or the day is the scan's own again
-  (C20); from then on C10 judges it as a pair never retained. A lower total only moves the observed
-  value, whether more of the day's data went or a correction of ours moved the figure, so the pair
-  keeps the figure of the rules its rows were written under. A scan with no live row for the pair
-  changes nothing.
+  total at or above the archive's arrives, C15 accepts a lower one, or C20 replaces its rows; from
+  then on C10 judges it as a pair never retained. A lower total only moves the observed value,
+  whether more of the day's data went or a correction of ours moved the figure, so the pair keeps the
+  figure of the rules its rows were written under. A scan with no live row for the pair changes
+  nothing.
 - C13 Superseded values are kept without a cap, each with the stamp and scan time that replaced it.
 - C14 An archive file written before stamps existed reads back with every row treated as written
   under an unknown stamp, which differs from every real one: the first scan accepts whatever it finds
   and stamps the rows. Nothing is retained against a file that had no stamp to compare with.
 - C15 A developer changing accounting code without changing either version component will see a
   legitimate decrease retained as if it were a loss. A forced-accept override, injected from the
-  environment the way the rescan intervals are (E5), accepts every live figure for one scan and is
-  never set in production.
+  environment the way the rescan intervals are (E5), accepts every live figure while the run it is
+  set for lasts and is never set in production.
 - C16 A restore from a cache snapshot writes past-day rows as accepted changes under the current
   stamp, keeping what they replace as superseded values, for one side over one day range; it reports
   what it would write before writing (dry run by default), and it never touches the scan's own day or
-  any other side. A pair the restore raises is retained (C12) from then on, its observed value being the
-  total it had before, and a pair retained already stays retained. A restore made while the
-  application is running is seen by its next scan, not overwritten by what the application had in
+  any other side. A pair retained already keeps its observed value; any other the restore raises is
+  retained (C12) from then on, its observed value being the total it had before. A restore made while
+  the application is running is seen by its next scan, not overwritten by what the application had in
   memory. A snapshot is a copy of the token store; the script reads it without writing to it, and
   reads no other kind of file — a JSON cache file is not a snapshot. The script refuses a snapshot
   whose cache structure version differs from the current one: a restore across a bump needs the
@@ -277,12 +277,11 @@ all of them.
   cannot convert exactly is unrecoverable through the script. The script also refuses a snapshot of
   the current version that holds an entry that is not well formed, a converted one included
   (Implementation Decisions, Restore).
-- C17 A user deleting their own session files does not lower a past day: the deletion is a
-  same-stamp decrease, so the archive's rows are retained and the deleted figure shows as the
-  observed value.
-- C18 A loss that lands between the last scan of one application version and the first scan of the next
-  is accepted by C10's different-stamp branch when the pair was not retained before it. The loss is
-  visible in the superseded values and recoverable through them; it is not prevented.
+- C17 A user deleting their own session files does not lower a past day, C18's case apart: with
+  nothing left of it the pair is archived-only (C6), and with something left C10 retains it.
+- C18 A partial loss that lands between the last scan of one application version and the first scan of
+  the next is accepted by C10's different-stamp branch when the pair was not retained before it. The
+  loss is visible in the superseded values and recoverable through them; it is not prevented.
 - C19 The comparison is per (day, side), so a project's loss offset by another project's growth on
   the same past day is accepted.
 - C20 The own-day exemption follows the anchor even when the anchor's day moves backwards (a

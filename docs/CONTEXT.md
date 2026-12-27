@@ -205,7 +205,8 @@ archive's values stand. It is an accounting state, never a display state.
 _Avoid_: frozen, protected, locked (all suggest a manual act; retention is the rule's own verdict)
 
 **Observed value**:
-The latest live figure a scan produced for a retained (day, side), recorded beside the archive's values.
+The latest live figure a scan produced for a retained (day, side), recorded beside the archive's values;
+where a restore made the pair retained, it is the total the restore replaced until a scan next produces one.
 _Avoid_: actual value, real value (both imply the retained value is the wrong one)
 
 **Superseded value**:
