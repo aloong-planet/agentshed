@@ -1,7 +1,8 @@
 // The archive: persist daily aggregates so history survives the agent cleaning up — or rewriting — the
 // source files. Granularity is day × side × project × model. The conflict rule is ADR-0026's: liveness is
-// judged per (day, side); a past day's figure never falls under the same accounting stamp; superseded
-// values are kept. The seam is the archive's public interface with the stamp and the clock injected.
+// judged per (day, side); a past day's figure never falls under the same accounting stamp, nor under any
+// stamp once the day is retained; superseded values are kept. The seam is the archive's public interface with the
+// stamp and the clock injected.
 //
 // A file a newer build wrote (token-stats::REQ-005, token-stats::REQ-006) is seeded at the file boundary, the
 // only way rows of a side this build does not know can reach it. Not asserted here: that no notice appears on a
@@ -100,21 +101,51 @@ describe('UsageArchive', () => {
     expect(open('v2+c15').superseded()).toHaveLength(1)
   })
 
-  it('C10/C12: a new stamp accepts a decrease only if the observed figure moved — the same figure stays retained across a release', () => {
-    const a = open('v1+c14')
-    a.merge([row('2026-07-01', '/p1', 'm1', 1000, 'codex')], ANCHOR)
-    // The rewrite: 30 under the same stamp → retained, 30 recorded as the observed value
-    a.merge([row('2026-07-01', '/p1', 'm1', 30, 'codex')], ANCHOR)
-    // A release: the new stamp observes the very same 30 — nothing was corrected, still retained
+  it('C12: a retained day never falls, whatever stamp the lower figure comes under and however often its files shrink', () => {
+    const D = '2026-07-01'
+    const live = (total: number): UsageRow[] => [row(D, '/p1', 'm1', total), row('2026-07-02', '/p1', 'm1', 5)]
+    const shown = (a: UsageArchive, rows: UsageRow[]): number[] => a.merge(rows, ANCHOR).rows.filter((x) => x.day === D).map((x) => x.total)
+    const old = open('v1+c14')
+    old.merge(live(1000), ANCHOR)
+    // Some of the day's session files go: 800 under the same stamp, so the day is retained
+    expect(shown(old, live(800))).toEqual([1000])
+    // A release that counts the same files the same
     const b = open('v2+c14')
-    const r1 = b.merge([row('2026-07-01', '/p1', 'm1', 30, 'codex')], ANCHOR)
-    expect(r1.rows.filter((x) => x.day === '2026-07-01').map((x) => x.total)).toEqual([1000])
-    expect(b.superseded()).toHaveLength(0)
-    // The next release's rules produce a different (still lower) figure — that is a correction, accepted
+    expect(shown(b, live(800))).toEqual([1000])
+    // While it runs more files go, for one scan all of the day's
+    expect(shown(b, live(200))).toEqual([1000])
+    expect(shown(b, live(200).slice(1))).toEqual([1000])
+    expect(shown(b, live(200))).toEqual([1000])
+    // The next release's first scan finds yet another lower figure: counted from what is left of the day, it is no
+    // correction of the whole of it, whether the files or the rules moved it
     const c = open('v3+c15')
-    const r2 = c.merge([row('2026-07-01', '/p1', 'm1', 25, 'codex')], ANCHOR)
-    expect(r2.rows.filter((x) => x.day === '2026-07-01').map((x) => x.total)).toEqual([25])
-    expect(c.superseded().map((s) => [s.stamp, s.replacedBy, s.rows[0].total])).toEqual([['v1+c14', 'v3+c15', 1000]])
+    expect(shown(c, live(150))).toEqual([1000])
+    expect(c.superseded()).toEqual([])
+    // What the file says of the day: the latest live figure, and the rules its rows were written under
+    const file = onDisk()
+    expect(file.observed).toEqual({ [`${D}\x00claude`]: { total: 150, stamp: 'v3+c15', at: ANCHOR } })
+    expect(file.stamps[`${D}\x00claude`]).toBe('v1+c14')
+  })
+
+  it('C12: a retained day whose live figure is back at the archive\'s is retained no longer, so a later correction reaches it', () => {
+    const a = open('v1+c14')
+    a.merge([row('2026-07-01', '/p1', 'm1', 1000)], ANCHOR)
+    a.merge([row('2026-07-01', '/p1', 'm1', 300)], ANCHOR)
+    a.merge([row('2026-07-01', '/p1', 'm1', 1000)], ANCHOR)
+    const b = open('v2+c15')
+    const r = b.merge([row('2026-07-01', '/p1', 'm1', 950)], ANCHOR)
+    expect(r.rows.map((x) => x.total)).toEqual([950])
+    expect(b.superseded().map((s) => [s.stamp, s.replacedBy, s.rows[0].total])).toEqual([['v1+c14', 'v2+c15', 1000]])
+  })
+
+  it('C20: a retained day that the anchor moves back to is the own day again: its rows are replaced, with nothing kept as superseded', () => {
+    const at = (local: string): number => new Date(local).getTime()
+    const a = open('v1+c14')
+    const shown = (total: number, anchor: number): number[] => a.merge([row('2026-08-14', '/p1', 'm1', total)], anchor).rows.map((x) => x.total)
+    expect(shown(1000, at('2026-08-14T22:00:00'))).toEqual([1000])
+    expect(shown(200, at('2026-08-15T00:30:00'))).toEqual([1000])
+    expect(shown(200, at('2026-08-14T21:40:00'))).toEqual([200])
+    expect(a.superseded()).toEqual([])
   })
 
   it("C11: the scan's own day is exempt — its rows are replaced on every scan, decreases included, and nothing is kept as superseded", () => {
@@ -143,9 +174,10 @@ describe('UsageArchive', () => {
     expect(r2.rows.filter((x) => x.day === '2026-07-01').map((x) => x.total)).toEqual([30])
   })
 
-  it('C15: the forced-accept override accepts a same-stamp decrease on a past day (the developer path), still keeping the replaced rows', () => {
+  it('C15: the forced-accept override accepts a same-stamp decrease on a past day, a retained one included (the developer path), still keeping the replaced rows', () => {
     const a = open()
     a.merge([row('2026-07-01', '/p1', 'm1', 1000, 'codex')], ANCHOR)
+    a.merge([row('2026-07-01', '/p1', 'm1', 30, 'codex')], ANCHOR)
     const r = a.merge([row('2026-07-01', '/p1', 'm1', 30, 'codex')], ANCHOR, { forceAccept: true })
     expect(r.rows.filter((x) => x.day === '2026-07-01').map((x) => x.total)).toEqual([30])
     expect(a.superseded().map((s) => s.rows[0].total)).toEqual([1000])
@@ -168,6 +200,20 @@ describe('UsageArchive', () => {
     // The next scan still sees the compacted 30 under the same stamp: retained against the restored rows
     const r = a.merge([row('2026-07-01', '/p1', 'm1', 30, 'codex')], ANCHOR)
     expect(r.rows.filter((x) => x.day === '2026-07-01').reduce((s, x) => s + x.total, 0)).toBe(1000)
+  })
+
+  it('C16: a day a restore raised keeps the restored figure when another version scans next, whether it was retained before or had fallen; a day it lowered is corrected as before', () => {
+    const [KEPT, FELL, LOWERED] = ['2026-07-01', '2026-07-02', '2026-07-03']
+    const days = (kept: number, fell: number, lowered: number): UsageRow[] => [row(KEPT, '/p1', 'm1', kept), row(FELL, '/p1', 'm1', fell), row(LOWERED, '/p1', 'm1', lowered)]
+    open('v1+c14').merge(days(1000, 200, 1000), ANCHOR)
+    // KEPT loses files while v1 runs and is retained; FELL lost them in an update, so what is left is all the archive has
+    open('v1+c14').merge(days(200, 200, 1000), ANCHOR)
+    open('v2+c14').restore(days(1100, 1000, 900), ANCHOR)
+    // Until the next scan the file holds the figures seen before the restore, under the stamps they were seen with
+    const seen = { total: 200, stamp: 'v1+c14', at: ANCHOR }
+    expect(onDisk().observed).toEqual({ [`${KEPT}\x00claude`]: seen, [`${FELL}\x00claude`]: seen })
+    const r = open('v3+c14').merge(days(200, 200, 850), ANCHOR)
+    expect(r.rows.map((x) => [x.day, x.total]).sort()).toEqual([[KEPT, 1100], [FELL, 1000], [LOWERED, 850]])
   })
 
   it('a restore written by another instance (the script, while the app runs) is picked up by the next merge instead of being overwritten from memory', () => {

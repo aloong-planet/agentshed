@@ -188,9 +188,8 @@ all of them.
 
 **Sequence C: cache and archive**
 - C1 A token store of another structure version, older or newer, does not crash: it is replaced by an
-  empty store of this version and every file is parsed again, apart from the one upgrade C26 imports —
-  **the structure definition and the version number are two halves of the same change** (see
-  postmortems/cache-version-crash). The version is recorded in the store itself.
+  empty store of this version and every file is parsed again, apart from the one upgrade C26 imports.
+  The version is recorded in the store itself.
 - C2 A store that will not open, is not a database, or whose tables are not the shape its version
   has, is garbage: it is replaced and every file is parsed again. Within a store of this version, an
   entry that is not well formed is a miss, and only its file is parsed again (Implementation Decisions,
@@ -203,17 +202,16 @@ all of them.
   parses again the files whose entries did not land and combines their groups again
   (token-stats::QR-002/AC-02). The store's log and shared-memory files sit beside it in the settings
   directory and are the store's own.
-- C4 The archive is written on the first merge; a new instance reads it back. **A failed write does not
-  fail the scan** (a settings directory gone read-only or full, ADR-0039): the effective rows computed in
-  memory go out as usual and the failure is logged. Each later scan writes again, so the file catches up
-  with no restart once the directory is writable, and carries what the failed merges moved in memory.
-  The user is told once per run, in a toast in the current UI language: usage history cannot be saved
-  right now, because its file in the settings directory cannot be read or written. The sentence states
-  no system error and no path. A first scan's failure shows it too, and reloading the window does not
-  repeat it. With the window unfocused the toast waits until the window has focus: a background scan's
-  failure would otherwise come and go unseen, and nothing tells the user again that run. A failure that
-  has cleared by then tells nothing, since the sentence says "right now", and a later failure in that run
-  still tells.
+- C4 The archive is written on the first merge; a new instance reads it back. **A failed write does
+  not fail the scan** (a settings directory gone read-only or full, ADR-0039): the effective rows
+  computed in memory go out as usual and the failure is logged. Each later scan writes again, so the
+  file catches up with no restart once the directory is writable, and carries what the failed merges
+  moved in memory. The user is told once per run, in a toast in the current UI language: usage
+  history cannot be saved right now, because its file in the settings directory cannot be read or
+  written. The sentence states no system error and no path. A first scan's failure shows it too, and
+  reloading the window does not repeat it. With the window unfocused the toast waits until the window
+  has focus. A failure that has cleared by then tells nothing, and a later failure in that run still
+  tells.
 - C5 **Liveness is judged per (day, side)** (ADR-0026). A side is live on a day when this scan
   produced at least one row for it on that day. For a live (day, side) the live rows replace the
   archive's — subject to C10 for past days — so an accounting fix still corrects history
@@ -223,87 +221,72 @@ all of them.
   are not wiped by this scan finding nothing for that side, even when other sides are live that
   day (the case the per-day reading got wrong).
 - C7 Within one day, rows are split by side × project × model and do not overwrite one another.
-- C8 Archive writes are atomic with no temporary files left in the directory, whichever step of a write
-  failed, and a failed write leaves the file as the last good archive. A corrupt archive file, one that
-  reads and does not parse, degrades to empty without crashing (the next scan starts accumulating
-  again). A file of a newer format is not corrupt: token-stats::REQ-006 governs it. **Nor is a file that
-  exists and cannot be read** (ADR-0039): degrading it to empty would overwrite history that is only out
-  of reach. Its effective rows are the live rows, no day is archived-only, nothing is written and a
-  restore (C16) refuses, as for a newer format. The read is tried again at each scan, because a change of
-  mode does not move the file's signature, and once it can be read the next scan reads it with its
-  history whole and C10 applies again. The failure is logged and C4's toast tells the user, since the
-  figures now lack the archived days.
+- C8 Archive writes are atomic with no temporary files left in the directory, whichever step of a
+  write failed, and a failed write leaves the file as the last good archive. A corrupt archive file,
+  one that reads and does not parse, degrades to empty without crashing (the next scan starts
+  accumulating again). A file of a newer format is not corrupt: token-stats::REQ-006 governs it.
+  **Nor is a file that exists and cannot be read** (ADR-0039). Its effective rows are the live rows,
+  no day is archived-only, nothing is written and a restore (C16) refuses, as for a newer format. The
+  read is tried again at each scan, and once it can be read the next scan reads it with its history
+  whole and C10 applies again. The failure is logged and C4's toast tells the user, since the figures
+  now lack the archived days.
 - C9 The set of archived-only **days** — a day the archive holds rows for and no side has live rows
   on — stays queryable, for the existing hatching and note. Retained (day, side) pairs are **not**
   exposed to the interface: retention is accounting-only (ADR-0026), and a day on which one side is
   archived-only while another is live carries no marking either.
-- C10 **A past (day, side) never falls silently** (ADR-0026, the invariant in AGENTS.md) — within an
-  archive this build reads; a corrupt or unreadable one (C8) or one of a newer format
-  (token-stats::REQ-006) gives the rule nothing to hold. Every
-  archive row carries the accounting stamp it was written under — the application version and the
-  cache structure version, combined. When a past (day, side) is live and its live total is **lower**
-  than the archive's: under a **different** stamp the live rows are accepted (a correction of ours),
-  and the rows they replace are kept as superseded values; under the **same** stamp the archive's
-  rows are **retained**, and the live total is recorded as the observed value. A live total equal to
-  or higher than the archive's is always accepted, and its predecessor kept as a superseded value
-  when it differs. "Total" here is the side's total over the day, so a shift between projects or
-  models on a day with an unchanged total is accepted as an ordinary rewrite.
-  **A new stamp accepts a decrease only if the figure moved.** A retained pair carries the observed
-  value the old stamp recorded; if the first scan under a new stamp observes that same figure, our
-  code produced the same number as before on the same data, nothing was corrected, and the pair
-  stays retained.
+- C10 **A past (day, side) never falls silently** (ADR-0026) — within an archive this build reads; a
+  corrupt or unreadable one (C8) or one of a newer format (token-stats::REQ-006) gives the rule nothing
+  to hold. Every archive row carries the accounting stamp it was written under — the application version
+  and the cache structure version, combined. When a past (day, side) is live and its live total is
+  **lower** than the archive's: under the **same** stamp, or when the pair is retained already (C12), the
+  archive's rows are **retained** and the live total is recorded as the observed value; under a
+  **different** stamp the live rows of a pair not retained are accepted (a correction of ours), and the
+  rows they replace are kept as superseded values. A live total equal to or higher than the archive's is
+  always accepted, and its predecessor kept as a superseded value when it differs. "Total" here is the
+  side's total over the day, so a shift between projects or models on a day with an unchanged total is
+  accepted as an ordinary rewrite.
 - C11 The scan's own day is exempt from C10: its rows are replaced on every scan and no superseded
-  value is kept, because they change on every scan while a session is active. "Own day" is the
-  local calendar day of the scan anchor; display windows use their separate current-time anchor (G2). The first scan after
-  midnight therefore treats yesterday as a past day from then on.
-- C12 A retained (day, side) stays retained until a scan under a different stamp observes a figure
-  other than the recorded observed value, or a live total at or above the archive's arrives. It is
-  re-judged on every scan: the observed value tracks the latest live figure, and retention holds no
-  state beyond the archive rows, their stamp and the observed value.
+  value is kept. "Own day" is the local calendar day of the scan anchor; display windows use their
+  separate current-time anchor (G2). The first scan after midnight therefore treats yesterday as a past
+  day from then on.
+- C12 A retained (day, side) stays retained, across restarts and under every stamp, until a live
+  total at or above the archive's arrives, C15 accepts a lower one, or C20 replaces its rows; from
+  then on C10 judges it as a pair never retained. A lower total only moves the observed value,
+  whether more of the day's data went or a correction of ours moved the figure, so the pair keeps the
+  figure of the rules its rows were written under. A scan with no live row for the pair changes
+  nothing.
 - C13 Superseded values are kept without a cap, each with the stamp and scan time that replaced it.
-  Growth is bounded by how rarely past days change; the point to revisit the cap is the archive file
-  passing about 5 MB.
 - C14 An archive file written before stamps existed reads back with every row treated as written
-  under an unknown stamp, which differs from every real one: the first scan accepts whatever it
-  finds, exactly as before, and stamps the rows. Nothing is retained against a file that had no
-  stamp to compare with.
+  under an unknown stamp, which differs from every real one: the first scan accepts whatever it finds
+  and stamps the rows. Nothing is retained against a file that had no stamp to compare with.
 - C15 A developer changing accounting code without changing either version component will see a
   legitimate decrease retained as if it were a loss. A forced-accept override, injected from the
-  environment the way the rescan intervals are (E5), accepts every live figure for one scan and is
-  never set in production.
+  environment the way the rescan intervals are (E5), accepts every live figure while the run it is
+  set for lasts and is never set in production.
 - C16 A restore from a cache snapshot writes past-day rows as accepted changes under the current
-  stamp, keeping what they replace as superseded values, for one side over one day range; it
-  reports what it would write before writing (dry run by default), and it never touches the scan's
-  own day or any other side. The next scan then judges those rows by C10 like any others: the
-  compacted live figures are lower under the same stamp, so the restored rows are retained. A
-  restore made while the application is running is seen by its next scan, not overwritten by what
-  the application had in memory. A snapshot is a copy of the token store; the script reads it without
-  writing to it, and reads no other kind of file — a JSON cache file is not a snapshot. The script
-  refuses a snapshot whose cache structure version differs from the current one — the aggregation only
-  understands the shape it was written for, and a restore from a shape it misreads would write plausible
-  nonsense. The consequence: every cache structure bump orphans the snapshots written before it, and a
-  restore across a bump needs the snapshot converted first, by hand, per version step — a conversion is
-  exact only when the step's change to the per-file aggregate has a known value for the old entries.
-  Automating the conversion is not planned; a snapshot a step cannot convert exactly is unrecoverable
-  through the script. The script also refuses a snapshot of the current version that holds an entry that
-  is not well formed, a converted one included (Implementation Decisions, Restore).
-- C17 A user deleting their own session files does not lower a past day: the deletion is a
-  same-stamp decrease, so the archive's rows are retained and the deleted figure shows as the
-  observed value. This is ADR-0007's purpose (history survives the source files) applied to a
-  deletion by hand rather than by the agent.
-- C18 An upstream rewrite that lands in the same window as an application update is accepted by
-  C10's different-stamp branch, because no observed value exists yet to compare with. The loss is
-  visible in the superseded values and recoverable through them; it is not prevented.
+  stamp, keeping what they replace as superseded values, for one side over one day range; it reports
+  what it would write before writing (dry run by default), and it never touches the scan's own day or
+  any other side. A pair retained already keeps its observed value; any other the restore raises is
+  retained (C12) from then on, its observed value being the total it had before. A restore made while
+  the application is running is seen by its next scan, not overwritten by what the application had in
+  memory. A snapshot is a copy of the token store; the script reads it without writing to it, and
+  reads no other kind of file — a JSON cache file is not a snapshot. The script refuses a snapshot
+  whose cache structure version differs from the current one: a restore across a bump needs the
+  snapshot converted first, by hand, per version step — a conversion is exact only when the step's
+  change to the per-file aggregate has a known value for the old entries, and a snapshot a step
+  cannot convert exactly is unrecoverable through the script. The script also refuses a snapshot of
+  the current version that holds an entry that is not well formed, a converted one included
+  (Implementation Decisions, Restore).
+- C17 A user deleting their own session files does not lower a past day, C18's case apart: with
+  nothing left of it the pair is archived-only (C6), and with something left C10 retains it.
+- C18 A partial loss that lands between the last scan of one application version and the first scan of
+  the next is accepted by C10's different-stamp branch when the pair was not retained before it. The
+  loss is visible in the superseded values and recoverable through them; it is not prevented.
 - C19 The comparison is per (day, side), so a project's loss offset by another project's growth on
   the same past day is accepted.
 - C20 The own-day exemption follows the anchor even when the anchor's day moves backwards (a
   westward time-zone change late in the day): yesterday becomes the own day again and is replaced
-  without superseded values. Accepted as a rare edge with no data at risk beyond that one day.
-- C21 A correction of ours that lands while a loss stands retained is accepted: the new stamp
-  observes a figure that moved (the corrected rules produce a slightly different lower number), so
-  C10's different-stamp branch takes it and the retained value becomes a superseded value. The
-  restore is then re-applied by hand (C16), after which the observed value is recorded under the new
-  stamp and retention holds again.
+  without superseded values.
 - C22 **While a write is blocked, the file is what counts as the archive** (ADR-0039). Within the run
   memory holds the effective rows: C10 retains a lower past figure, and writes that fail and are tried
   again keep one superseded value (C13). A restart reads the last good file and compares against that, so
@@ -1077,7 +1060,7 @@ read with macOS `footprint`.
   usage boundary as it goes; the per-file aggregate keeps its list of per-event increments and the
   boundary index beside it, so that the replay stripping can stop at the legacy span — a shape change
   and a computation change, both of which bump the cache structure version (Cache version bumps, above),
-  and the version is part of the accounting stamp (C21). Reading a cold rollout puts a zstd decompression stream in front of the
+  and the version is part of the accounting stamp (C10). Reading a cold rollout puts a zstd decompression stream in front of the
   line reader; the byte offsets the question index records for it are offsets in the decompressed
   stream.
 - **Segmentation and axis**: see ADR-0008/0009.
@@ -1206,8 +1189,8 @@ read with macOS `footprint`.
   primary model). The other sides are exact, so the per-model table mixes exact and
   approximate figures without saying which is which; this asymmetry is known and accepted.
 - Sessions from before this application first ran that the agent has already cleaned up (unrecoverable).
-- Telling a correction from a loss by magnitude. The stamp is the only discriminator (ADR-0026);
-  no threshold, however chosen, distinguishes a 30% fix from a 30% loss.
+- Telling a correction from a loss by magnitude (ADR-0026): no threshold, however chosen, distinguishes
+  a 30% fix from a 30% loss.
 - Detecting an agent's format change on its own. The archive reacts to what the figures do, not to
   why; recognising a rewritten record format is the parsers' job.
 - Marking a compacted window or a compacted session anywhere in the interface: past days are

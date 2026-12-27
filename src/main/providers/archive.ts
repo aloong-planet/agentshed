@@ -6,7 +6,8 @@
 // Granularity: day × agent side × project × model — it can be aggregated up, never split down.
 // The conflict rule (ADR-0026): liveness is judged per (day, side); a past day's figure is accepted when it
 // rose, or when it fell under a **different accounting stamp** (our rules changed); under the same stamp
-// a lower figure means the data shrank and the archive's value is retained. Whatever an accepted change
+// a lower figure means the data shrank and the archive's value is retained. A retained pair takes no lower
+// figure under any stamp: what is left of its data cannot correct the whole day. Whatever an accepted change
 // replaces is kept as a superseded value. The scan's own day is rewritten freely.
 //
 // A file that cannot be written or read stops no scan (ADR-0039): the figures go out from memory, or from the live rows
@@ -40,7 +41,7 @@ export interface SupersededEntry {
 }
 
 interface ObservedEntry {
-  /** The live side total the scan produced while the pair stayed retained */
+  /** The live side total the latest scan produced; for a pair a restore made retained, the total it replaced until then */
   total: number
   /** The stamp that observation was made under */
   stamp: string
@@ -91,6 +92,8 @@ function pairKey(day: string, side: AgentSide): string {
 
 /** The stamp recorded for rows that came from a file written before stamps existed (spec C14) */
 const UNKNOWN_STAMP = 'unknown'
+
+const total = (rows: UsageRow[]): number => rows.reduce((s, r) => s + r.total, 0)
 
 /** Whether two row sets of one pair carry the same figures (order-insensitive) */
 function sameRows(a: UsageRow[], b: UsageRow[]): boolean {
@@ -245,7 +248,6 @@ export class UsageArchive {
       if (list) list.push(r)
       else livePairs.set(k, [r])
     }
-    const total = (rows: UsageRow[]): number => rows.reduce((s, r) => s + r.total, 0)
     // The scan's own day is exempt from retention and keeps no superseded values (spec C11): its rows
     // change on every scan while a session is active
     const ownDay = localDay(anchorMs)
@@ -254,12 +256,13 @@ export class UsageArchive {
       const pastDay = rows[0].day !== ownDay
       // The conflict rule (spec C10): a lower side total on a past day under the same stamp means the
       // data shrank, not the rules — retain the archive's rows and record what was observed. A new
-      // stamp accepts the decrease only if the figure moved: the same figure under new rules is the same
-      // data, not a correction (C12), so a release does not re-apply a loss retained once.
+      // stamp accepts the decrease unless the pair is retained already (C12): its data is known to be
+      // short, so a lower figure is counted from what is left, whether the rules moved it or more of the
+      // data went, and a retained pair keeps the stamp its rows were written under through every release.
       if (pastDay && cur.length > 0 && total(rows) < total(cur) && !opts.forceAccept) {
         const sameStamp = this.stamps.get(k) === this.stamp
-        const sameFigure = this.observed.get(k)?.total === total(rows)
-        if (sameStamp || sameFigure) {
+        const retained = this.observed.has(k)
+        if (sameStamp || retained) {
           this.observed.set(k, { total: total(rows), stamp: this.stamp, at: this.now() })
           continue
         }
@@ -299,8 +302,9 @@ export class UsageArchive {
   /**
    * Restore past-day rows from a snapshot (spec C16): each (day, side) pair in `rows` is written as an
    * accepted change under the current stamp, what it replaces is kept as a superseded value, and the
-   * scan's own day is left alone. The next scan judges the restored rows by the ordinary rule — a
-   * compacted live figure is lower under the same stamp, so they are retained.
+   * scan's own day is left alone. A pair the restore raises is retained from here, not from the next scan: what
+   * the archive held before is known to be short of the day, and the next scan may come from another version of
+   * the application, whose stamp would take it for a correction. A pair retained already stays so.
    */
   restore(rows: UsageRow[], anchorMs: number): { pairs: number; skippedOwnDay: number } {
     this.reloadIfChanged()
@@ -333,10 +337,12 @@ export class UsageArchive {
           rows: cur
         })
       }
+      if (!this.observed.has(k) && total(cur) < total(next)) {
+        this.observed.set(k, { total: total(cur), stamp: this.stamps.get(k) ?? UNKNOWN_STAMP, at: this.now() })
+      }
       for (const r of cur) this.map.delete(keyOf(r))
       for (const r of next) this.map.set(keyOf(r), r)
       this.stamps.set(k, this.stamp)
-      this.observed.delete(k)
       written++
     }
     if (written > 0) this.persist()
@@ -360,7 +366,8 @@ export class UsageArchive {
     return [...this.map.values()]
   }
 
-  /** The trail of values accepted changes replaced (spec C13) */
+  /** The trail of values accepted changes replaced (spec C13). It has no cap, since past days change rarely; the point to
+   * think of one again is the file passing about 5 MB */
   superseded(): SupersededEntry[] {
     return [...this.supersededList]
   }
