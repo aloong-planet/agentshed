@@ -1,72 +1,72 @@
 # ADR-0026: Archive retention by accounting stamp, liveness per (day, side)
 
-- Status: Accepted (2026-09-10)
+- Status: Accepted (2026-12-28)
 
 ## Context
 
 The archive (ADR-0007) must take a lower live figure for a past day when it comes from an accounting fix of ours, and
-keep what it holds when an agent rewrites or compacts its own files and the live figure falls with them; the figure
-alone cannot tell the two apart. The sides are scanned together, so a day can be live for one side while another
-side's rows for it are gone. A past day's rows change rarely, while the scan's own day changes at every scan of an
-active session.
+keep what it holds when the figure falls because the session files were rewritten, compacted or deleted; the figure
+alone cannot tell the two apart. The sides are scanned together, so a day can be live for one side while another's
+rows for it are gone. A past day's rows change rarely, the scan's own day's at every scan of an active session.
 
 ## Options
 
-1. **Retain by accounting stamp, judge liveness per (day, side), keep superseded values for past days, and let a
-   project's own page read the archive** — chosen.
+1. **Retain by accounting stamp, and under every stamp once retained; judge liveness per (day, side); keep superseded
+   values; let a project's own page read the archive** — chosen.
 2. A threshold on how far the live figure falls — rejected: a 30% fix and a 30% loss look the same, and nobody can
    justify the threshold itself.
 3. Overwrite every live day with its live values, a day being live when any side has rows on it — rejected: one side's
-   activity lets another side's vanished rows be replaced with nothing, and an upstream loss is overwritten as a
-   correction is, recoverable only if someone notices it.
-4. Version every row on every change, the scan day included — rejected: it makes hundreds of meaningless versions a
-   day of the scan day's rows, which change every five minutes and on focus.
-5. Dated backups of the whole archive file — rejected: nothing would show which day was altered, recovery would be
-   by hand, and how many to keep is a decision with no grounding.
+   activity lets another side's vanished rows be replaced with nothing, and a loss is overwritten as a correction is.
+4. Version every row on every change, the scan day included — rejected: hundreds of meaningless versions a day.
+5. Dated backups of the whole archive file — rejected: nothing would show which day was altered, and recovery would be
+   by hand.
 6. Compare per (day, side, project) — rejected: a project whose rows move to a new key would be retained under the old
-   key and accepted under the new one, counting the day twice, worse than a masked offsetting loss. The loss measured,
-   a whole side dropping at once, is one the per-side comparison catches.
+   key and accepted under the new one, counting the day twice.
 7. Mark a retained day in the interface, showing its observed value — rejected: the marking, prototyped, was judged
-   visually poor, and the observed value serves the stamp rule alone.
-8. Accept every decrease under a new stamp — rejected: each release would re-apply an upstream loss already retained
-   once, and the restore would have to be repeated after every update.
+   visually poor.
+8. Accept every decrease under a new stamp — rejected: each release would re-apply a loss already retained once.
+9. Let a new stamp lower a retained (day, side) once its live figure has moved — rejected: a further loss moves it as
+   a correction does, and either replaces the whole day with what is left of it.
+10. Leave the application version out of the stamp — rejected: the next change of the cache structure would still
+    accept a further loss, and a change to how files are combined would need a version someone must remember to move.
+11. Record the files each (day, side) was counted from, and retain when one is gone — rejected: pairs archived without
+    that record need option 1 all the same.
 
 ## Decision
 
 We adopt **option 1**.
 
-- **Liveness is per (day, side)**: a side with no live rows on a day keeps the rows the archive holds for it, whatever
-  the other sides did.
+- **Liveness is per (day, side)**: a side with no live rows on a day keeps its archived rows, whatever the other sides
+  did.
 - **Every row the archive holds carries its accounting stamp.** A past (day, side) whose live total is lower than the
-  archive's is accepted only under a different stamp, and for a retained one only when the live figure differs from its
-  observed value; otherwise the archive's rows are retained and the live total is recorded as the observed value.
-  Increases are always accepted, and the scan's own day is rewritten freely.
+  archive's is accepted only under a different stamp and only while it is not retained; otherwise the archive's rows
+  are retained and the live total is recorded as the observed value. Increases are always accepted and end the
+  retention, and the scan's own day is rewritten freely.
 - **An accepted change to a past day keeps what it replaced** as a superseded value, with no cap.
 - **Retention is accounting-only**: a retained day is drawn like any other, and the observed value is never shown. A
   project's own page reads the archive as the cross-project view does.
-- **A repository script restores** past-day rows from a snapshot of the token store through the scan's own
-  aggregation, as accepted changes under the current stamp.
+- **A repository script restores** past-day rows from a token store snapshot through the scan's own aggregation, as
+  accepted changes under the current stamp.
 
 ## Consequences
 
-- Positive: a past (day, side) cannot fall without a new stamp, and what it replaced stays as a superseded value, so an
-  upstream rewrite is recoverable from the archive itself; one side's loss or cleanup no longer touches another side's
-  rows.
-- Positive: an accounting fix of ours still corrects every past day whose files remain, once it ships under a new
-  stamp, and the cross-project view and a project's own page give a day the same figure.
+- Positive: a past (day, side) cannot fall without a new stamp, nor under any once it is retained, and what an
+  accepted fall replaced can be recovered from the archive itself. One side's loss does not touch another side's rows.
+- Positive: an accounting fix of ours still corrects every past day not retained, once it ships under a new stamp.
+- Negative: a fix of ours never lowers a retained day, which keeps the rules its rows were written under. A day
+  retained while its files were whole can read too high, with nothing saying so.
 - Negative: the archive's format carries a version, a stamp per (day, side) and a trail of superseded values.
 - Negative: a decrease made by accounting code that moves neither version component is retained as a loss, so a
   developer needs the forced-accept override (token-stats C15).
-- Negative: an upstream shrink that lands in the same window as an application update is accepted as a correction,
-  recoverable only through the superseded values.
-- Negative: the interface cannot tell a retained day from a live one, so the superseded values are the only trace of a
-  retained loss.
-- Neutral: superseded values have no cap, so the file grows as often as past days change (token-stats C13).
+- Negative: a loss in the same window as an application update is accepted as a correction for a day not retained
+  before, recoverable only through the superseded values.
+- Negative: the interface cannot tell a retained day from a live one, so the observed values in the file are the only
+  trace of a retained loss.
+- Neutral: the file grows as often as past days change (token-stats C13).
 
 ## Sources
 
-Issue #161: on 2026-09-09 a Codex history migration rewrote 1329 of 1335 rollouts on this machine into a compacted
-format, and the live Codex figures fell to between 1% and 74% of their real values for every day from 2026-08-11 to
-2026-09-08 (against the cache snapshot of 2026-09-09 09:57); over one afternoon of scans that day only the scan day's
-rows changed, and the archive held 871 rows over 76 days (176 KB). The user's ruling of 2026-09-10 on the prototyped
-marking. ADR-0007; token-stats sequence C and G6.
+Issue #161: on 2026-09-09 a Codex history migration rewrote 1329 of 1335 rollouts on one machine, and its live Codex
+figures for the four weeks before fell to between 1% and 74% of their real values. The same machine's archive on
+2026-12-28: under option 9, 21 retained Claude Code days had fallen by 15.8 billion tokens as more session files were
+deleted. ADR-0007; token-stats sequence C, G6.

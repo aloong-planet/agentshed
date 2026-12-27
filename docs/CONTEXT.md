@@ -199,14 +199,13 @@ stand in for source files that are gone.
 _Avoid_: historical day, hatched day, cleaned-up day
 
 **Retained (day, side)**:
-A past (day, side) whose live rows add up to less than the archive holds under the same accounting
-stamp, so the archive's values are kept and the live figure is recorded only as the observed value. It
-is an accounting state, never a display state.
+A past (day, side) whose live rows were once seen to add up to less than the archive holds under the same
+accounting stamp and have not reached the archive's total since, so the archive's values stand. It is an
+accounting state, never a display state.
 _Avoid_: frozen, protected, locked (all suggest a manual act; retention is the rule's own verdict)
 
 **Observed value**:
-The live figure a scan produced for a retained (day, side), recorded so that a later stamp change can
-tell a moved figure from the same figure under new rules.
+The latest live figure a scan produced for a retained (day, side), recorded beside the archive's values.
 _Avoid_: actual value, real value (both imply the retained value is the wrong one)
 
 **Superseded value**:

@@ -6,7 +6,8 @@
 // Granularity: day × agent side × project × model — it can be aggregated up, never split down.
 // The conflict rule (ADR-0026): liveness is judged per (day, side); a past day's figure is accepted when it
 // rose, or when it fell under a **different accounting stamp** (our rules changed); under the same stamp
-// a lower figure means the data shrank and the archive's value is retained. Whatever an accepted change
+// a lower figure means the data shrank and the archive's value is retained. A retained pair takes no lower
+// figure under any stamp: what is left of its data cannot correct the whole day. Whatever an accepted change
 // replaces is kept as a superseded value. The scan's own day is rewritten freely.
 //
 // A file that cannot be written or read stops no scan (ADR-0039): the figures go out from memory, or from the live rows
@@ -254,12 +255,13 @@ export class UsageArchive {
       const pastDay = rows[0].day !== ownDay
       // The conflict rule (spec C10): a lower side total on a past day under the same stamp means the
       // data shrank, not the rules — retain the archive's rows and record what was observed. A new
-      // stamp accepts the decrease only if the figure moved: the same figure under new rules is the same
-      // data, not a correction (C12), so a release does not re-apply a loss retained once.
+      // stamp accepts the decrease unless the pair is retained already (C12): its data is known to be
+      // short, so a lower figure is counted from what is left, whether the rules moved it or more of the
+      // data went, and a retained pair keeps the stamp its rows were written under through every release.
       if (pastDay && cur.length > 0 && total(rows) < total(cur) && !opts.forceAccept) {
         const sameStamp = this.stamps.get(k) === this.stamp
-        const sameFigure = this.observed.get(k)?.total === total(rows)
-        if (sameStamp || sameFigure) {
+        const retained = this.observed.has(k)
+        if (sameStamp || retained) {
           this.observed.set(k, { total: total(rows), stamp: this.stamp, at: this.now() })
           continue
         }
@@ -360,7 +362,8 @@ export class UsageArchive {
     return [...this.map.values()]
   }
 
-  /** The trail of values accepted changes replaced (spec C13) */
+  /** The trail of values accepted changes replaced (spec C13). It has no cap, since past days change rarely; the point to
+   * think of one again is the file passing about 5 MB */
   superseded(): SupersededEntry[] {
     return [...this.supersededList]
   }
