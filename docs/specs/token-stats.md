@@ -250,10 +250,11 @@ all of them.
   separate current-time anchor (G2). The first scan after midnight therefore treats yesterday as a past
   day from then on.
 - C12 A retained (day, side) stays retained, across restarts and under every stamp, until a live
-  total at or above the archive's arrives, or C15 or C16 replaces its rows; from then on C10 judges
-  it as a pair never retained. A lower total only moves the observed value, whether more of the day's
-  data went or a correction of ours moved the figure, so the pair keeps the figure of the rules its
-  rows were written under. A scan with no live row for the pair changes nothing.
+  total at or above the archive's arrives, C15 accepts a lower one, or the day is the scan's own again
+  (C20); from then on C10 judges it as a pair never retained. A lower total only moves the observed
+  value, whether more of the day's data went or a correction of ours moved the figure, so the pair
+  keeps the figure of the rules its rows were written under. A scan with no live row for the pair
+  changes nothing.
 - C13 Superseded values are kept without a cap, each with the stamp and scan time that replaced it.
 - C14 An archive file written before stamps existed reads back with every row treated as written
   under an unknown stamp, which differs from every real one: the first scan accepts whatever it finds
@@ -265,8 +266,8 @@ all of them.
 - C16 A restore from a cache snapshot writes past-day rows as accepted changes under the current
   stamp, keeping what they replace as superseded values, for one side over one day range; it reports
   what it would write before writing (dry run by default), and it never touches the scan's own day or
-  any other side. The next scan then judges those rows by C10 like any others: the compacted live
-  figures are lower under the same stamp, so the restored rows are retained. A restore made while the
+  any other side. A pair the restore raises is retained (C12) from then on, its observed value being the
+  total it had before, and a pair retained already stays retained. A restore made while the
   application is running is seen by its next scan, not overwritten by what the application had in
   memory. A snapshot is a copy of the token store; the script reads it without writing to it, and
   reads no other kind of file — a JSON cache file is not a snapshot. The script refuses a snapshot

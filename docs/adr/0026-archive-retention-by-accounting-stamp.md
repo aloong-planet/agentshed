@@ -46,12 +46,12 @@ We adopt **option 1**.
 - **Retention is accounting-only**: a retained day is drawn like any other, and the observed value is never shown. A
   project's own page reads the archive as the cross-project view does.
 - **A repository script restores** past-day rows from a token store snapshot through the scan's own aggregation, as
-  accepted changes under the current stamp.
+  accepted changes under the current stamp. A day it raises is retained from then on.
 
 ## Consequences
 
 - Positive: a past (day, side) cannot fall without a new stamp, nor under any once it is retained, and what an
-  accepted fall replaced can be recovered from the archive itself. One side's loss does not touch another side's rows.
+  accepted fall replaced can be recovered. One side's loss does not touch another side's rows.
 - Positive: an accounting fix of ours still corrects every past day not retained, once it ships under a new stamp.
 - Negative: a fix of ours never lowers a retained day, which keeps the rules its rows were written under. A day
   retained while its files were whole can read too high, with nothing saying so.

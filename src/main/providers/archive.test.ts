@@ -121,6 +121,10 @@ describe('UsageArchive', () => {
     const c = open('v3+c15')
     expect(shown(c, live(150))).toEqual([1000])
     expect(c.superseded()).toEqual([])
+    // What the file says of the day: the latest live figure, and the rules its rows were written under
+    const file = onDisk()
+    expect(file.observed).toEqual({ [`${D}\x00claude`]: { total: 150, stamp: 'v3+c15', at: ANCHOR } })
+    expect(file.stamps[`${D}\x00claude`]).toBe('v1+c14')
   })
 
   it('C12: a retained day whose live figure is back at the archive\'s is retained no longer, so a later correction reaches it', () => {
@@ -132,6 +136,16 @@ describe('UsageArchive', () => {
     const r = b.merge([row('2026-07-01', '/p1', 'm1', 950)], ANCHOR)
     expect(r.rows.map((x) => x.total)).toEqual([950])
     expect(b.superseded().map((s) => [s.stamp, s.replacedBy, s.rows[0].total])).toEqual([['v1+c14', 'v2+c15', 1000]])
+  })
+
+  it('C20: a retained day that the anchor moves back to is the own day again: its rows are replaced, with nothing kept as superseded', () => {
+    const at = (local: string): number => new Date(local).getTime()
+    const a = open('v1+c14')
+    const shown = (total: number, anchor: number): number[] => a.merge([row('2026-08-14', '/p1', 'm1', total)], anchor).rows.map((x) => x.total)
+    expect(shown(1000, at('2026-08-14T22:00:00'))).toEqual([1000])
+    expect(shown(200, at('2026-08-15T00:30:00'))).toEqual([1000])
+    expect(shown(200, at('2026-08-14T21:40:00'))).toEqual([200])
+    expect(a.superseded()).toEqual([])
   })
 
   it("C11: the scan's own day is exempt — its rows are replaced on every scan, decreases included, and nothing is kept as superseded", () => {
@@ -186,6 +200,20 @@ describe('UsageArchive', () => {
     // The next scan still sees the compacted 30 under the same stamp: retained against the restored rows
     const r = a.merge([row('2026-07-01', '/p1', 'm1', 30, 'codex')], ANCHOR)
     expect(r.rows.filter((x) => x.day === '2026-07-01').reduce((s, x) => s + x.total, 0)).toBe(1000)
+  })
+
+  it('C16: a day a restore raised keeps the restored figure when another version scans next, whether it was retained before or had fallen; a day it lowered is corrected as before', () => {
+    const [KEPT, FELL, LOWERED] = ['2026-07-01', '2026-07-02', '2026-07-03']
+    const days = (kept: number, fell: number, lowered: number): UsageRow[] => [row(KEPT, '/p1', 'm1', kept), row(FELL, '/p1', 'm1', fell), row(LOWERED, '/p1', 'm1', lowered)]
+    open('v1+c14').merge(days(1000, 200, 1000), ANCHOR)
+    // KEPT loses files while v1 runs and is retained; FELL lost them in an update, so what is left is all the archive has
+    open('v1+c14').merge(days(200, 200, 1000), ANCHOR)
+    open('v2+c14').restore(days(1100, 1000, 900), ANCHOR)
+    // Until the next scan the file holds the figures seen before the restore, under the stamps they were seen with
+    const seen = { total: 200, stamp: 'v1+c14', at: ANCHOR }
+    expect(onDisk().observed).toEqual({ [`${KEPT}\x00claude`]: seen, [`${FELL}\x00claude`]: seen })
+    const r = open('v3+c14').merge(days(200, 200, 850), ANCHOR)
+    expect(r.rows.map((x) => [x.day, x.total]).sort()).toEqual([[KEPT, 1100], [FELL, 1000], [LOWERED, 850]])
   })
 
   it('a restore written by another instance (the script, while the app runs) is picked up by the next merge instead of being overwritten from memory', () => {

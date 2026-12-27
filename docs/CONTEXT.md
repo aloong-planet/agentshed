@@ -199,9 +199,9 @@ stand in for source files that are gone.
 _Avoid_: historical day, hatched day, cleaned-up day
 
 **Retained (day, side)**:
-A past (day, side) whose live rows were once seen to add up to less than the archive holds under the same
-accounting stamp and have not reached the archive's total since, so the archive's values stand. It is an
-accounting state, never a display state.
+A past (day, side) whose live rows were once seen to add up to less than the archive holds, under the same
+accounting stamp or before a restore raised it, and have not reached the archive's total since, so the
+archive's values stand. It is an accounting state, never a display state.
 _Avoid_: frozen, protected, locked (all suggest a manual act; retention is the rule's own verdict)
 
 **Observed value**:

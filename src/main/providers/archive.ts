@@ -41,7 +41,7 @@ export interface SupersededEntry {
 }
 
 interface ObservedEntry {
-  /** The live side total the scan produced while the pair stayed retained */
+  /** The live side total the latest scan produced; from a restore until the next scan, the total the restore replaced */
   total: number
   /** The stamp that observation was made under */
   stamp: string
@@ -92,6 +92,8 @@ function pairKey(day: string, side: AgentSide): string {
 
 /** The stamp recorded for rows that came from a file written before stamps existed (spec C14) */
 const UNKNOWN_STAMP = 'unknown'
+
+const total = (rows: UsageRow[]): number => rows.reduce((s, r) => s + r.total, 0)
 
 /** Whether two row sets of one pair carry the same figures (order-insensitive) */
 function sameRows(a: UsageRow[], b: UsageRow[]): boolean {
@@ -246,7 +248,6 @@ export class UsageArchive {
       if (list) list.push(r)
       else livePairs.set(k, [r])
     }
-    const total = (rows: UsageRow[]): number => rows.reduce((s, r) => s + r.total, 0)
     // The scan's own day is exempt from retention and keeps no superseded values (spec C11): its rows
     // change on every scan while a session is active
     const ownDay = localDay(anchorMs)
@@ -301,8 +302,9 @@ export class UsageArchive {
   /**
    * Restore past-day rows from a snapshot (spec C16): each (day, side) pair in `rows` is written as an
    * accepted change under the current stamp, what it replaces is kept as a superseded value, and the
-   * scan's own day is left alone. The next scan judges the restored rows by the ordinary rule — a
-   * compacted live figure is lower under the same stamp, so they are retained.
+   * scan's own day is left alone. A pair the restore raises is retained from here, not from the next scan: what
+   * the archive held before is known to be short of the day, and the next scan may come from another version of
+   * the application, whose stamp would take it for a correction. A pair retained already stays so.
    */
   restore(rows: UsageRow[], anchorMs: number): { pairs: number; skippedOwnDay: number } {
     this.reloadIfChanged()
@@ -335,10 +337,12 @@ export class UsageArchive {
           rows: cur
         })
       }
+      if (!this.observed.has(k) && total(cur) < total(next)) {
+        this.observed.set(k, { total: total(cur), stamp: this.stamps.get(k) ?? UNKNOWN_STAMP, at: this.now() })
+      }
       for (const r of cur) this.map.delete(keyOf(r))
       for (const r of next) this.map.set(keyOf(r), r)
       this.stamps.set(k, this.stamp)
-      this.observed.delete(k)
       written++
     }
     if (written > 0) this.persist()
