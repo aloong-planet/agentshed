@@ -1600,10 +1600,12 @@ test('token-stats::REQ-008/AC-04: at the minimum width every span keeps its bars
   const home = mkEmptyProjectHome()
   const dir = join(home, '.claude', 'projects', '-every-day')
   mkdirSync(dir, { recursive: true })
-  // Six years of use on two sides' models, so that `all` draws hundreds of weeks
+  // Six years of use on two sides' models, so that `all` draws hundreds of weeks. Ten models, so that the list under
+  // the chart leaves the page room to scroll any bar's top to the pane's header: the bar of a week or a month that
+  // has only begun is low, and at the end of a shorter page it stays below the header.
   writeFileSync(join(dir, 'a.jsonl'), Array.from({ length: 2200 }, (_, ago) => JSON.stringify({
     type: 'assistant', timestamp: localDayOffset(ago).toISOString(),
-    message: { model: ago % 2 ? 'claude-fable-5' : 'gemini-3.8-flash', usage: { input_tokens: 123_456_789, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }
+    message: { model: `${ago % 2 ? 'claude' : 'gemini'}-${Math.floor(ago / 2) % 5}`, usage: { input_tokens: 123_456_789, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }
   })).join('\n') + '\n')
   const l = await launch(undefined, home)
   try {
