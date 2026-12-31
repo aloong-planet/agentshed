@@ -7,7 +7,8 @@
 //
 // **Unit symbols (B / KB / MB / ms) are not translated**: they are notation rather than natural
 // language, handled the same way as type notation
-// (`string|null`) and provider names, and do not enter the dictionaries.
+// (`string|null`) and provider names, and do not enter the dictionaries. Token amounts are the exception, by the
+// owner's ruling of 2026-12-31: Chinese writes them in its own units (`formatTokens`).
 import { dictOf, type Language } from './i18n'
 
 /**
@@ -69,6 +70,33 @@ export function dayLabel(lang: Language, ms: number): string {
 export function formatCount(lang: Language, n: number): string {
   if (!isFinite_(n)) return DASH
   return new Intl.NumberFormat(tag(lang)).format(n)
+}
+
+/**
+ * An amount in Chinese's own units, ten thousand (wan) and a hundred million (yi), with at most one decimal; plain below
+ * ten thousand. Rounding up to the next unit takes that unit: 99,999,999 is 1.0 yi, never 10000.0 wan.
+ */
+export function inMyriads(n: number, minDecimals: 0 | 1): string {
+  return new Intl.NumberFormat(tag('zh'), {
+    notation: 'compact',
+    minimumFractionDigits: minDecimals,
+    maximumFractionDigits: 1
+  }).format(n)
+}
+
+/**
+ * A token amount, rounded to be read at a glance (i18n::REQ-004): in Chinese's own units in Chinese; `12k`, `3.4M`
+ * and `1.2B` in every other language, as notation of the same kind as KB / MB.
+ */
+export function formatTokens(lang: Language, n: number): string {
+  if (!isFinite_(n)) return DASH
+  if (lang === 'zh') return inMyriads(n, n < 10_000 ? 0 : 1)
+  // The billions tier must be checked before the millions tier: otherwise 12.4B displays as 12400.0M, and
+  // five digits do not read as a magnitude
+  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B`
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 1_000) return `${Math.round(n / 1_000)}k`
+  return String(n)
 }
 
 /**

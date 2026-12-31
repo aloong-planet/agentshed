@@ -7,7 +7,8 @@
 // So assertions about "what it looks like" pin only **structural properties** (which number it contains,
 // which characters it does not, that two languages differ),
 // and never hard-code Intl's output string: that string changes with the ICU version, and pinning it
-// would tie the test to a runtime version.
+// would tie the test to a runtime version. The Chinese token amounts are the exception: how they read is the
+// requirement itself (i18n::REQ-004), so a runtime that writes them otherwise has to fail.
 //
 // **Gap (2026-10-21):** Chinese and English group digits alike (`1,234,567`) and order a month/day label
 // alike (`8/4`), measured that day. So for `formatCount` and `monthDay` no test can tell "follows the
@@ -16,7 +17,7 @@
 // them back when a language that groups or orders differently is added.
 import { describe, it, expect } from 'vitest'
 import { LANGUAGES } from './i18n'
-import { relativeDays, dayLabel, formatCount, formatBytes, monthDay } from './format'
+import { relativeDays, dayLabel, formatCount, formatBytes, formatTokens, monthDay } from './format'
 
 describe('relativeDays (relative time)', () => {
   it('today and yesterday have their own expressions rather than "0 days ago"', () => {
@@ -92,6 +93,48 @@ describe('formatCount (number grouping)', () => {
     expect(formatCount('zh', NaN)).toBe('—')
     expect(formatCount('zh', Infinity)).toBe('—')
     expect(formatCount('zh', -5)).toContain('5')
+  })
+})
+
+describe('formatTokens (token amounts, i18n::REQ-004)', () => {
+  it.each([
+    [0, '0'],
+    [999, '999'],
+    [1_000, '1k'],
+    [12_400, '12k'],
+    [999_000, '999k'],
+    [1_000_000, '1.0M'],
+    [1_200_000, '1.2M'],
+    [999_900_000, '999.9M'],
+    [1_000_000_000, '1.0B'],
+    [12_400_000_000, '12.4B']
+  ])('English writes %i in k, M and B', (n, expected) => {
+    expect(formatTokens('en', n)).toBe(expected)
+  })
+
+  it.each([
+    [0, '0'],
+    [999, '999'],
+    [1_000, '1000'],
+    [9_999, '9999'],
+    [10_000, '1.0万'],
+    [12_400, '1.2万'],
+    [1_234_567, '123.5万'],
+    [50_000_000, '5000.0万'],
+    // Rounding up to a unit takes that unit
+    [99_999_999, '1.0亿'],
+    [100_000_000, '1.0亿'],
+    [12_400_000_000, '124.0亿'],
+    [1_230_000_000_000, '1.2万亿']
+  ])('Chinese writes %i in its own units', (n, expected) => {
+    expect(formatTokens('zh', n)).toBe(expected)
+  })
+
+  it('NaN and Infinity degrade in every language', () => {
+    for (const lang of LANGUAGES) {
+      expect(formatTokens(lang, NaN)).toBe('—')
+      expect(formatTokens(lang, Infinity)).toBe('—')
+    }
   })
 })
 

@@ -358,7 +358,7 @@ test('the trend chart: the vertical axis measures the bars and follows the view 
         usage: { input_tokens: tokens, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
       }
     })
-  writeFileSync(join(dir, 'a.jsonl'), [used(75, 490_000_000), used(2, 240_000), used(1, 100_000)].join('\n') + '\n')
+  writeFileSync(join(dir, 'a.jsonl'), [used(75, 490_000_000), used(45, 49_000_000), used(2, 240_000), used(1, 100_000)].join('\n') + '\n')
   const l = await launch(undefined, home)
   try {
     const win = await l.app.firstWindow()
@@ -392,17 +392,31 @@ test('the trend chart: the vertical axis measures the bars and follows the view 
     await expect.poll(() => win.evaluate(() => window.innerWidth)).toBe(800)
     await win.locator('.trend-span-choice', { hasText: '90' }).click()
     await expect(labels).toHaveText(['0', '100M', '200M', '300M', '400M'])
-    const box = await win.evaluate(() => {
-      const rect = (el: Element): DOMRect => el.getBoundingClientRect()
-      const chart = rect(document.querySelector('.chart')!)
-      const texts = [...document.querySelectorAll('.chart .ytick span')].map(rect)
-      return {
-        inside: texts.every((r) => r.left > chart.left && r.top > chart.top && r.bottom < chart.bottom),
-        clearOfBars: Math.max(...texts.map((r) => r.right)) < rect(document.querySelector('.chart .col')!).left,
-        apart: texts.slice(1).every((r, i) => r.bottom < texts[i].top)
-      }
-    })
-    expect(box).toEqual({ inside: true, clearOfBars: true, apart: true })
+    const box = (): Promise<{ inside: boolean; clearOfBars: boolean; apart: boolean }> =>
+      win.evaluate(() => {
+        const rect = (el: Element): DOMRect => el.getBoundingClientRect()
+        const chartEl = document.querySelector('.chart')!
+        const chart = rect(chartEl)
+        const innerLeft = chart.left + chartEl.clientLeft // past the border: a label on it is not inside
+        const texts = [...document.querySelectorAll('.chart .ytick span')].map(rect)
+        return {
+          inside: texts.every((r) => r.left > innerLeft && r.top > chart.top && r.bottom < chart.bottom),
+          clearOfBars: Math.max(...texts.map((r) => r.right)) < rect(document.querySelector('.chart .col')!).left,
+          apart: texts.slice(1).every((r, i) => r.bottom < texts[i].top)
+        }
+      })
+    expect(await box()).toEqual({ inside: true, clearOfBars: true, apart: true })
+
+    // Chinese writes the amounts in its own units (i18n::REQ-004), and its longest kind of label fits too. The card's figure is
+    // the same total, rounded
+    await win.locator('.ri.set').click()
+    await win.getByTestId('language-trigger').click()
+    await win.getByTestId('language-pop').locator('[data-lang="zh"]').click()
+    await win.locator('.rail .ri').first().click()
+    await win.locator('.trend-span-choice', { hasText: '60' }).click()
+    await expect(labels).toHaveText(['0', '1000万', '2000万', '3000万', '4000万'])
+    await expect(win.locator('.tot-c .v').first()).toHaveText('5.4亿')
+    expect(await box()).toEqual({ inside: true, clearOfBars: true, apart: true })
     expect(l.errors).toEqual([])
   } finally {
     await close(l)

@@ -260,6 +260,7 @@ const RULES = [
       f === 'src/renderer/src/update-toasts.test.ts' ||
       f === 'src/shared/error-text.test.ts' ||
       f === 'src/shared/format.test.ts' ||
+      f === 'src/shared/value-axis.test.ts' ||
       f === 'src/shared/i18n/index.test.ts' ||
       f === 'src/shared/i18n/zh-script.test.ts' ||
       f === 'src/shared/i18n/types.ts' ||

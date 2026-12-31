@@ -11,13 +11,12 @@ import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { SIDE_BADGE, SIDE_FULL_NAME } from './side-badge'
 import type { SessionPage } from '@shared/domain'
 import { fmtAgo } from './ProjectsPane'
-import { fmtTok } from './TokenViz'
 import { dayGroups, groupable, type QuestionOrder } from './question-groups'
 import { BlockView } from './TurnBlocks'
 import { errorText } from '@shared/error-text'
 import { useDict, useLanguage } from './language'
 import { RichText } from './RichText'
-import { formatBytes } from '@shared/format'
+import { formatBytes, formatTokens } from '@shared/format'
 import { Bot, ChevronLeft, ChevronRight, GitFork, Terminal } from './icons'
 import { useSessionPageQuery } from './session-page-query'
 import { useTurnContentQuery } from './turn-content-query'
@@ -201,7 +200,7 @@ export function SessionPane({
               {t.session.headMeta(
                 SIDE_FULL_NAME[result.page.side],
                 result.page.questions.length,
-                fmtTok(result.page.tokens),
+                formatTokens(lang, result.page.tokens),
                 formatBytes(lang, result.page.bytes),
                 fmtAgo(lang, result.page.at, now)
               )}

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
+import type { Language } from './i18n'
 import { valueTicks } from './value-axis'
 
-const texts = (largest: number): string[] => valueTicks(largest).map((t) => t.text)
+const texts = (largest: number, lang: Language = 'en'): string[] => valueTicks(lang, largest).map((t) => t.text)
 
 describe('valueTicks', () => {
   it.each([
@@ -19,11 +20,22 @@ describe('valueTicks', () => {
     expect(texts(largest)).toEqual(expected)
   })
 
+  it.each([
+    [2_500, ['0', '500', '1000', '1500', '2000', '2500']],
+    [10_000, ['0', '2000', '4000', '6000', '8000', '1万']],
+    [25_000, ['0', '5000', '1万', '1.5万', '2万', '2.5万']],
+    [49_000_000, ['0', '1000万', '2000万', '3000万', '4000万']],
+    [100_000_000, ['0', '2000万', '4000万', '6000万', '8000万', '1亿']],
+    [250_000_000, ['0', '5000万', '1亿', '1.5亿', '2亿', '2.5亿']]
+  ])('a largest day of %i, in Chinese', (largest, expected) => {
+    expect(texts(largest, 'zh')).toEqual(expected)
+  })
+
   it('each label carries the amount it is drawn at', () => {
-    expect(valueTicks(1_700).map((t) => t.value)).toEqual([0, 500, 1_000, 1_500])
+    expect(valueTicks('en', 1_700).map((t) => t.value)).toEqual([0, 500, 1_000, 1_500])
   })
 
   it('no usage: no labels', () => {
-    expect(valueTicks(0)).toEqual([])
+    expect(valueTicks('en', 0)).toEqual([])
   })
 })
