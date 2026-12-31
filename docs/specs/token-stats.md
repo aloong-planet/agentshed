@@ -534,8 +534,8 @@ Applies to every Token trend chart.
 - token-stats::REQ-007/AC-03: The largest bar is taken from the bars in view, so the labels change with the
   trend choice and the side filter, and not with the totals card. The axis leaves the bar heights of
   token-stats::REQ-002/AC-03 as they are: the tallest bar can rise above the last label.
-- token-stats::REQ-007/AC-04: A label writes its amount exactly, in k, M or B from a thousand, a million and a
-  billion up, with no trailing zero (`500k`, `1.5M`, `2B`), the same in every UI language.
+- token-stats::REQ-007/AC-04: A label writes its amount exactly, in the units of
+  [i18n::REQ-004](i18n.md), with no trailing zero (`500k`, `1.5M`, `2B`).
 - token-stats::REQ-007/AC-05: A view with no usage has no labels and no lines, and its bars keep the same
   horizontal positions as a view with usage.
 - token-stats::REQ-007/AC-06: Under the conditions of token-stats::REQ-002/AC-06 no label overlaps another

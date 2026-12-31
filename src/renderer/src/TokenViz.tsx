@@ -9,21 +9,6 @@ import type { ModelUsage, TokenStats, UsageRow } from '@shared/domain'
 import { sliceUsage, USAGE_WINDOWS, windowStart, type UsageSlice, type UsageWindow } from '@shared/usage'
 
 /**
- * Compact notation for token counts. **Deliberately not localised** (settled 2026-08-09): k / M / B are
- * notation of the same kind as KB / MB / ms
- * and are common to every language; switching to Intl's compact form would render other languages in
- * their own myriad-based groupings, which is a separate product decision.
- */
-export function fmtTok(n: number): string {
-  // The billions tier must be checked before the millions tier: otherwise 12.4B displays as 12400.0M, and
-  // five digits do not read as a magnitude
-  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B`
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `${Math.round(n / 1_000)}k`
-  return String(n)
-}
-
-/**
  * The four time windows **are** the selector (spec G1): each card shows that window's total and
  * clicking it scopes the page. Below them, outside any card, the composition of whichever window is
  * selected — it cuts the same number the side figures cut, along a different axis, so the two are
@@ -63,6 +48,7 @@ export function TotalsCards({
   onWindow: (w: UsageWindow) => void
 }): JSX.Element {
   const t = useDict()
+  const lang = useLanguage()
   const label = useWindowLabel()
   const { choice } = useTrendChoice()
   // Every window's own total, so a card can show it without being selected. Cheap on the measured
@@ -93,7 +79,7 @@ export function TotalsCards({
             onClick={() => onWindow(w)}
           >
             <div className="k">{label(w)}</div>
-            <div className="v">{fmtTok(totals[w])}</div>
+            <div className="v">{formatTokens(lang, totals[w])}</div>
           </button>
         ))}
       </div>
@@ -108,15 +94,15 @@ export function TotalsCards({
           {/* The smallest bucket is a fraction of a percent on real data, so the legend — not the
               width — is where its number can actually be read (G9) */}
           <div className="comp-lg">
-            <span title={t.token.compTipCacheRead(fmtTok(c.cacheRead))}>
+            <span title={t.token.compTipCacheRead(formatTokens(lang, c.cacheRead))}>
               <i className="comp-rd" />
               {t.token.compCacheRead} <b>{share(c.cacheRead)}</b>
             </span>
-            <span title={t.token.compTipUncached(fmtTok(c.uncachedInput))}>
+            <span title={t.token.compTipUncached(formatTokens(lang, c.uncachedInput))}>
               <i className="comp-in" />
               {t.token.compUncached} <b>{share(c.uncachedInput)}</b>
             </span>
-            <span title={t.token.compTipOutput(fmtTok(c.output))}>
+            <span title={t.token.compTipOutput(formatTokens(lang, c.output))}>
               <i className="comp-ou" />
               {t.token.compOutput} <b>{share(c.output)}</b>
             </span>
@@ -143,7 +129,7 @@ import { layoutAxisLabels } from '@shared/axis'
 import { valueTicks } from '@shared/value-axis'
 import { PROVIDER_ORDER, PROVIDER_LABEL, providerOf } from '@shared/provider'
 import type { Locale } from '@shared/i18n'
-import { localDay } from '@shared/format'
+import { formatTokens, localDay } from '@shared/format'
 import { useDict, useLanguage } from './language'
 
 /** provider → a CSS class suffix (the colours are in theme.css) */
@@ -232,7 +218,7 @@ export function TrendChart({
   )
   const unit = choice.trendUnit
   const today = localDay(anchor)
-  const tips = new Map(bars.map((b) => [b.from, barTip(b, unit, today, lang, fmtTok)]))
+  const tips = new Map(bars.map((b) => [b.from, barTip(b, unit, today, lang, (n) => formatTokens(lang, n))]))
   // The hovered bar, by its first day; a scan or another choice can take the bar away under the pointer
   const [hovered, setHovered] = useState<string | null>(null)
   const tip = hovered === null ? undefined : tips.get(hovered)
@@ -286,7 +272,7 @@ export function TrendChart({
       >
         {/* First, so that the bars paint over its lines */}
         <div className="yaxis">
-          {valueTicks(largest).map((tick) => (
+          {valueTicks(lang, largest).map((tick) => (
             <div key={tick.value} className="ytick" style={{ bottom: `${(tick.value / max) * 100}%` }}>
               <span>{tick.text}</span>
             </div>
@@ -391,13 +377,14 @@ export function BarRow({ cls, mono, name, title, total, max }: {
   total: number
   max: number
 }): JSX.Element {
+  const lang = useLanguage()
   return (
     <div className={`m ${cls}`}>
       <span className={mono ? 'nm2 mono' : 'nm2'} title={title}>{name}</span>
       <span className="tr">
         <i style={{ width: `${Math.max(1, Math.round((total / max) * 100))}%` }} />
       </span>
-      <span className="num">{fmtTok(total)}</span>
+      <span className="num">{formatTokens(lang, total)}</span>
     </div>
   )
 }

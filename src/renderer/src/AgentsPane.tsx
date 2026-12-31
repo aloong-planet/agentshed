@@ -9,7 +9,7 @@ import { InstructionsSection } from './InstructionsSection'
 import type { AgentSide, GlobalSkill, PlanUsage, ProjectEntry, Snapshot } from '@shared/domain'
 import type { SkillHoldings, SkillLibraryDirs } from '@shared/ipc'
 import { skillLandings, type SkillLanding } from '@shared/skill-landing'
-import { fmtTok, TotalsCards, TrendChart } from './TokenViz'
+import { TotalsCards, TrendChart } from './TokenViz'
 import { UsageLists } from './UsageLists'
 import { sliceUsage, type UsageWindow } from '@shared/usage'
 import { GlobalSubagentsTab } from './SubagentsView'
@@ -23,6 +23,7 @@ import { SkillExpandBlock } from './SkillExpandBlock'
 import { SkillSearch } from './SkillSearch'
 import { filterByName } from './skill-filter'
 import { errorText } from '@shared/error-text'
+import { formatTokens } from '@shared/format'
 import { ERR, appError, type AppError } from '@shared/errors'
 import type { Locale } from '@shared/i18n'
 import { useLanguage, useDict } from './language'
@@ -178,7 +179,7 @@ function SideCard({
               <span className="stat-plan" title={planUsage.plan}>{planUsage.plan}</span>
             )}
           </div>
-          <div className="v">{fmtTok(total)}</div>
+          <div className="v">{formatTokens(lang, total)}</div>
           {/* The third line: the side's error explanation (A3) first; else the count of conversations the scan could
               not read, in the warning colour with its reason on hover, the figure above staying
               (agents-overview::REQ-003/AC-02, the owner's ruling of 2026-10-28); else the side's project count */}

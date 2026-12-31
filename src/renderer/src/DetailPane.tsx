@@ -13,7 +13,7 @@ import { figuresFor, type WindowFigures } from './project-figures'
 import { SIDE_BADGE, SIDE_CHIP_LABEL, SIDE_FULL_NAME, SIDE_ORDER } from './side-badge'
 import { ProjectPath } from './ProjectPath'
 import { StaleNote } from './StaleNote'
-import { fmtTok, ModelBars, TotalsCards, TrendChart, useWindowLabel } from './TokenViz'
+import { ModelBars, TotalsCards, TrendChart, useWindowLabel } from './TokenViz'
 import { sliceUsage, type UsageWindow } from '@shared/usage'
 import { ProjectSubagentsTab } from './SubagentsView'
 import { ProjectMemoryTab } from './MemoryView'
@@ -25,6 +25,7 @@ import { SkillExpandBlock } from './SkillExpandBlock'
 import { SkillSearch } from './SkillSearch'
 import { filterByName } from './skill-filter'
 import { errorText } from '@shared/error-text'
+import { formatTokens } from '@shared/format'
 import { appError } from '@shared/errors'
 import { useLanguage, useDict } from './language'
 import { GitFork } from './icons'
@@ -262,7 +263,7 @@ function OverviewTab({
           : SIDE_ORDER.map((side) => (
               <span key={side} className={slice.bySide[side] ? '' : 'off'}>
                 <span className={`badge ${SIDE_BADGE[side].cls}`}>{SIDE_BADGE[side].label}</span>
-                <b>{fmtTok(slice.bySide[side])}</b>
+                <b>{formatTokens(lang, slice.bySide[side])}</b>
               </span>
             ))}
       </div>
@@ -286,7 +287,7 @@ function OverviewTab({
               <button className="se row-btn" key={s.file} onClick={() => onOpenSession(s.file)}>
                 <span className={`badge ${SIDE_BADGE[s.side].cls}`}>{SIDE_BADGE[s.side].label}</span>
                 <span className="t">{s.title ?? t.placeholder.untitledSession}</span>
-                <span className="tok">{fmtTok(s.tokens)}</span>
+                <span className="tok">{formatTokens(lang, s.tokens)}</span>
                 <span className="d">{fmtAgo(lang, s.at, now)}</span>
               </button>
             ))}
@@ -466,7 +467,7 @@ function SessionsTab({
               </span>
             )}
             <span className="n">{t.detail.questionCount(s.questionCount)}</span>
-            <span className="tok">{fmtTok(s.tokens)}</span>
+            <span className="tok">{formatTokens(lang, s.tokens)}</span>
             <span className="d">{fmtAgo(lang, s.at, now)}</span>
           </button>
         ))}

@@ -1679,6 +1679,10 @@ body {
   padding: 10px 10px 10px var(--yaxis-room);
   margin-bottom: 14px;
 }
+/* Chinese's longest label is four digits and a unit as wide as two more, where English's is three digits and a letter */
+.chart:lang(zh) {
+  --yaxis-room: 46px;
+}
 /* The vertical axis lies exactly over the bars' area (the insets are .chart's padding), so a tick's percentage and
    a bar's are of the same height. Out of flow: it is no flex item and takes no gap. */
 .yaxis {
