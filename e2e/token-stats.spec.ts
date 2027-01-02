@@ -1627,6 +1627,12 @@ test('token-stats::REQ-008/AC-04: at the minimum width every span keeps its bars
     await l.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 520))
     await expect.poll(() => win.evaluate(() => window.innerWidth)).toBe(800)
     const bars = win.locator('.chart .col')
+    // With the bar's top scrolled up to the pane's header, the scrolling body has less room above it than its tooltip
+    // needs. The scroll's event comes with a later frame, and would take away a tooltip shown before it.
+    const toHeader = (bar: Locator): Promise<void> => bar.evaluate(async (e) => {
+      e.scrollIntoView({ block: 'start' })
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+    })
     for (const [name, count] of [['Day', 180], ['Week', 13], ['Week', 52], ['Week', 'all'], ['Month', 12], ['Month', 'all']] as const) {
       await unit(win, name).click()
       await choice(win, count).click()
@@ -1647,23 +1653,22 @@ test('token-stats::REQ-008/AC-04: at the minimum width every span keeps its bars
         }
       }), where).toEqual({ labelled: true, apart: true, inside: true, bars: true })
       for (const end of [bars.first(), bars.last()]) {
-        // With the bar's top scrolled up to the pane's header, the scrolling body has less room above it than its
-        // tooltip needs. The scroll's event comes with a later frame, and would take away a tooltip shown before it.
-        await end.evaluate(async (e) => {
-          e.scrollIntoView({ block: 'start' })
-          for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
-        })
+        await toHeader(end)
         const tip = await hoverTip(end)
         expect(tip, where).toMatchObject({ whole: true, inPane: true, text: await end.getAttribute('data-tip') })
         expect(tip.room, where).toBeLessThan(tip.height)
       }
     }
     // The page scrolls under a resting pointer that stays on the bar: the tooltip no longer points at it, and goes,
-    // until the pointer moves again
-    const last = (await bars.last().boundingBox())!
+    // until the pointer moves again. On the last whole month's bar: in a month's first days its own bar is lower than
+    // the scroll, and the pointer would leave it.
+    const month = bars.nth((await bars.count()) - 2)
+    await toHeader(month)
+    await hoverTip(month)
+    const box = (await month.boundingBox())!
     await win.mouse.wheel(0, -10)
     await expect(win.getByTestId('bar-tip')).toHaveCount(0)
-    await win.mouse.move(last.x + last.width / 2, last.y + last.height / 2 + 1)
+    await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 1)
     await expect(win.getByTestId('bar-tip')).toBeVisible()
     expect(l.errors).toEqual([])
   } finally {
